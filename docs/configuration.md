@@ -302,6 +302,7 @@ name = "App Store"                     # the window's title, and its name in the
 organisation = "Darwinism"              # the GitHub organisation whose apps it offers
 topic = "darwinism-app"                 # the topic that makes a repository an app
 extensions_repository = "darwinism-extensions"   # the repository whose releases offer extensions; empty for none
+apps_repository = "darwinism-apps"      # the repository whose releases offer more apps, many in one; empty for none
 
 [app_store.words]
 featured = "Featured"                  # the tabs

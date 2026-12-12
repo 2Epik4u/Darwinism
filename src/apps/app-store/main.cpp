@@ -70,7 +70,8 @@ int main(int argc, char** argv)
         settings.value(QStringLiteral("config")).toMap().value(QStringLiteral("app_store")).toMap();
     Store store(wishes.value(QStringLiteral("organisation"), QStringLiteral("Darwinism")).toString(),
         wishes.value(QStringLiteral("topic"), QStringLiteral("darwinism-app")).toString(),
-        wishes.value(QStringLiteral("extensions_repository"), QStringLiteral("darwinism-extensions")).toString());
+        wishes.value(QStringLiteral("extensions_repository"), QStringLiteral("darwinism-extensions")).toString(),
+        wishes.value(QStringLiteral("apps_repository"), QStringLiteral("darwinism-apps")).toString());
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("theme-icon"), new ThemeIconProvider);
