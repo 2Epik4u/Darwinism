@@ -346,3 +346,11 @@ table = "animation.menu_close"
 key = "blink_ms"
 was = 60
 now = 0
+
+# Mavericks' own toolbar pictures for the apps of the App Store's darwinism-apps
+# (a new import cuts them out of the installer; until then they draw stand-ins).
+[[update]]
+revision = 13
+import_brings = [
+    "Apps from the App Store made for Sea Lion, such as TextEdit and Activity Monitor, get Mavericks' own toolbar buttons.",
+]
