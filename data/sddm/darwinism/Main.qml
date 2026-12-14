@@ -353,8 +353,7 @@ Item {
                     radius: 27
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: powerMouse.containsMouse && modelData.enabled ? "#40ffffff" : "#22ffffff"
-                    border.width: powerImg.status === Image.Ready ? 0 : 2
-                    border.color: "#ccffffff"
+                    border.width: 0
 
                     Image {
                         id: powerImg
@@ -368,8 +367,8 @@ Item {
                         anchors.centerIn: parent
                         visible: powerImg.status !== Image.Ready
                         text: modelData.glyph
-                        color: "#ffffff"
-                        font.pixelSize: 34
+                        color: "#e6ffffff"
+                        font.pixelSize: 42
                     }
 
                     MouseArea {
