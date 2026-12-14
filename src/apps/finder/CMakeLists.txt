@@ -88,7 +88,6 @@ include(GNUInstallDirs)
 install(TARGETS darwinism-finder RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/darwinism-finder.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES data/darwinism-macintosh-hd.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(PROGRAMS shell-patch/darwinism-restart-shell shell-patch/darwinism-check-desktop-menu DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(TARGET Qt${QT_VERSION_MAJOR}::DBus)
     configure_file(data/org.freedesktop.impl.portal.desktop.darwinism.service.in
                    ${CMAKE_CURRENT_BINARY_DIR}/org.freedesktop.impl.portal.desktop.darwinism.service @ONLY)
