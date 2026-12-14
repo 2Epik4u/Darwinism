@@ -9,7 +9,7 @@ Item {
 
     readonly property bool isSeaLion: (config.look ? String(config.look) : "mojave") === "sea-lion"
     readonly property string bgPath: config.background ? String(config.background) : ""
-    readonly property real bgBlur: config.blur !== undefined ? Number(config.blur) : (isSeaLion ? 0.0 : 0.55)
+    readonly property real bgBlur: config.blur !== undefined ? Number(config.blur) : 0.0
     readonly property string fontFamily: config.fontFamily ? String(config.fontFamily) : "Sans"
     readonly property string clockFormat: config.clockFormat ? String(config.clockFormat) : (isSeaLion ? "ddd HH:mm" : "ddd h:mm AP")
 
@@ -352,15 +352,15 @@ Item {
                     height: 48
                     radius: 24
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: powerMouse.containsMouse && modelData.enabled ? "#38ffffff" : "#18ffffff"
-                    border.width: 2
+                    color: powerMouse.containsMouse && modelData.enabled ? "#28ffffff" : "transparent"
+                    border.width: powerImg.status === Image.Ready ? 0 : 2
                     border.color: "#ccffffff"
 
                     Image {
                         id: powerImg
                         anchors.centerIn: parent
-                        width: 32
-                        height: 32
+                        width: 42
+                        height: 42
                         fillMode: Image.PreserveAspectFit
                         source: modelData.icon
                         visible: status === Image.Ready
