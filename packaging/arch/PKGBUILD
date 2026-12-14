@@ -1,11 +1,11 @@
-# Maintainer: pruefsumme <194605914+pruefsumme@users.noreply.github.com>
+# Maintainer: Davit-2100
 
-pkgname=mavernix
-pkgver=0.6.2
+pkgname=darwinism
+pkgver=0.6.8.6
 pkgrel=1
 pkgdesc='A lightweight Wayland desktop session with a classic look'
 arch=('x86_64')
-url='https://github.com/Mavernix/mavernix'
+url='https://github.com/Davit-2100/Darwinism/'
 license=('GPL-3.0-or-later' 'MIT')
 depends=(
   'wayfire>=0.11.0' 'wayfire<0.12'
