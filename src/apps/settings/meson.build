@@ -6,7 +6,7 @@ moc_sources = qt.compile_moc(
         'trackpad-pane.hpp', 'mouse-pane.hpp', 'network-pane.hpp', 'picture-chooser.hpp', 'energy-pane.hpp', 'display-pane.hpp',
         'desktops-pane.hpp', 'windows-pane.hpp', 'toolkits-pane.hpp', 'extensions-pane.hpp', 'source-list-delegate.hpp', 'bluetooth-pane.hpp',
         'icons-pane.hpp', 'keyboard-pane.hpp', 'defaults-pane.hpp', 'shortcut-editor.hpp', 'program-shortcut-dialog.hpp',
-        'shortcut-recorder.hpp', 'compositor-link.hpp', 'input-sources-pane.hpp', 'icon-chooser.hpp', 'startup-pane.hpp', 'notifications-pane.hpp', 'classic-app-styles.hpp', 'display-modes.hpp', 'screen-arrangement.hpp'],
+        'shortcut-recorder.hpp', 'compositor-link.hpp', 'input-sources-pane.hpp', 'icon-chooser.hpp', 'startup-pane.hpp', 'notifications-pane.hpp', 'classic-app-styles.hpp', 'display-modes.hpp', 'screen-arrangement.hpp', 'printers-pane.hpp'],
     dependencies: qt_widgets,
 )
 
@@ -34,6 +34,7 @@ executable(
         'extensions-pane.cpp',
         'source-list-delegate.cpp',
         'bluetooth-pane.cpp',
+        'printers-pane.cpp',
         'icons-pane.cpp',
         'icon-chooser.cpp',
         'icon-theme-names.cpp',

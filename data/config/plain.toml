@@ -517,7 +517,7 @@ name = "Settings"
 groups = [
     ["theme", "desktop", "dock", "icons", "desktops", "windows", "defaults", "startup", "toolkits"],
     ["display", "energy", "keyboard", "mouse", "trackpad", "sound"],
-    ["network", "bluetooth"],
+    ["network", "bluetooth", "printers"],
     ["extensions"],
 ]
 

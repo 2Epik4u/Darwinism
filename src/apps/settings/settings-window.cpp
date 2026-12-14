@@ -47,6 +47,7 @@
 #include "icons-pane.hpp"
 #include "mouse-pane.hpp"
 #include "network-pane.hpp"
+#include "printers-pane.hpp"
 #include "trackpad-pane.hpp"
 #include "toolkits-pane.hpp"
 #include "windows-pane.hpp"
@@ -109,6 +110,8 @@ static const KnownPane known_panes[] = {
     {"network", "preferences-system-network", "Network",
         "wifi wi-fi wlan wireless internet ethernet cable lan ip router password"},
     {"bluetooth", "preferences-system-bluetooth", "Bluetooth", "pair headphones keyboard mouse speaker devices"},
+    {"printers", "preferences-devices-printer", "Printers & Scanners",
+        "printer print scanner scan queue cups pdf default add remove"},
     {"keyboard", "input-keyboard", "Keyboard", "shortcuts keys hotkeys layout language input sources typing repeat"},
     {"defaults", "applications-other", "Default Apps", "default programs browser mail open with"},
     {"startup", "preferences-system-startup", "Startup", "login autostart start programs items"},
@@ -242,7 +245,7 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
                     "darwinism-settings: the config asks for a pane \"%s\", "
                     "which this program does not have; known: theme, desktop, dock, icons, sound, trackpad, mouse, "
                     "energy, "
-                    "display, desktops, windows, toolkits, extensions, network, bluetooth, keyboard, defaults\n",
+                    "display, desktops, windows, toolkits, extensions, network, bluetooth, printers, keyboard, defaults\n",
                     qPrintable(name));
                 continue;
             }
@@ -523,6 +526,10 @@ QWidget* SettingsWindow::makePane(const QString& name)
     if (name == QLatin1String("bluetooth"))
     {
         return new BluetoothPane(choices);
+    }
+    if (name == QLatin1String("printers"))
+    {
+        return new PrintersPane(choices);
     }
     if (name == QLatin1String("keyboard"))
     {
