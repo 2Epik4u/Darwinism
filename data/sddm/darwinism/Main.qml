@@ -348,18 +348,17 @@ Item {
                 opacity: modelData.enabled ? 1.0 : 0.85
 
                 Rectangle {
-                    width: 56
-                    height: 56
-                    radius: 28
+                    width: 54
+                    height: 54
+                    radius: 27
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: powerMouse.containsMouse && modelData.enabled ? "#28ffffff" : "transparent"
-                    border.width: 0
+                    color: powerMouse.containsMouse && modelData.enabled ? "#40ffffff" : "#22ffffff"
+                    border.width: powerImg.status === Image.Ready ? 0 : 2
+                    border.color: "#ccffffff"
 
                     Image {
                         id: powerImg
-                        anchors.centerIn: parent
-                        width: 54
-                        height: 54
+                        anchors.fill: parent
                         fillMode: Image.PreserveAspectFit
                         source: modelData.icon
                         visible: status === Image.Ready
@@ -370,7 +369,7 @@ Item {
                         visible: powerImg.status !== Image.Ready
                         text: modelData.glyph
                         color: "#ffffff"
-                        font.pixelSize: 32
+                        font.pixelSize: 26
                     }
 
                     MouseArea {

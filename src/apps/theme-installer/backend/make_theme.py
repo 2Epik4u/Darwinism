@@ -2248,10 +2248,13 @@ def make_login_pictures(root: Path, images_dir: Path) -> None:
     luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
     if not luik.is_dir():
         return
-    for name, dest in (("sleep", "login-sleep.png"), ("restart", "login-restart.png"), ("shutdown", "login-shutdown.png")):
-        matches = sorted(luik.rglob(f"*{name}*@2x.png")) or sorted(luik.rglob(f"*{name}*.png"))
-        if matches:
-            shutil.copyfile(matches[0], images_dir / dest)
+    all_pngs = sorted(luik.rglob("*.png"))
+    for keys, dest in ((("sleep",), "login-sleep.png"), (("restart",), "login-restart.png"), (("shutdown", "shut_down", "power"), "login-shutdown.png")):
+        cands = [p for p in all_pngs if any(k in p.name.lower() for k in keys)]
+        hi = [p for p in cands if "@2x" in p.name.lower()]
+        pick = hi[0] if hi else (cands[0] if cands else None)
+        if pick:
+            shutil.copyfile(pick, images_dir / dest)
     logos = sorted(luik.rglob("apple_s1@2x.png")) or sorted(luik.rglob("apple_s1.png"))
     if not logos:
         return

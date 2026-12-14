@@ -2195,10 +2195,13 @@ def extract_login_assets(root: Path, output: Path, images_dir: Path, wallpaper_n
     """Copies LoginUIKit sleep/restart/shutdown icons and links login-wallpaper."""
     luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
     if luik.is_dir():
-        for name, dest in (("sleep", "login-sleep.png"), ("restart", "login-restart.png"), ("shutdown", "login-shutdown.png")):
-            matches = sorted(luik.rglob(f"*{name}*@2x.png")) or sorted(luik.rglob(f"*{name}*.png"))
-            if matches:
-                shutil.copyfile(matches[0], images_dir / dest)
+        all_pngs = sorted(luik.rglob("*.png"))
+        for keys, dest in ((("sleep",), "login-sleep.png"), (("restart",), "login-restart.png"), (("shutdown", "shut_down", "power"), "login-shutdown.png")):
+            cands = [p for p in all_pngs if any(k in p.name.lower() for k in keys)]
+            hi = [p for p in cands if "@2x" in p.name.lower()]
+            pick = hi[0] if hi else (cands[0] if cands else None)
+            if pick:
+                shutil.copyfile(pick, images_dir / dest)
     wp = output / "wallpapers" / wallpaper_name
     if wp.is_file():
         shutil.copyfile(wp, images_dir / ("login-wallpaper" + wp.suffix))
