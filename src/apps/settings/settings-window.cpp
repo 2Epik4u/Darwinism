@@ -210,26 +210,24 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
         wanted_groups.append(wanted);
     }
 
-    {
-        bool placed = false;
+    auto ensurePane = [&wanted_groups](const QString& paneName, const QString& afterPane) {
         for (const QStringList& group : wanted_groups)
-        {
-            placed = placed || group.contains(QStringLiteral("notifications"));
-        }
+            if (group.contains(paneName))
+                return;
         for (QStringList& group : wanted_groups)
         {
-            const qsizetype dock_place = group.indexOf(QStringLiteral("dock"));
-            if (!placed && dock_place >= 0)
+            const qsizetype pos = group.indexOf(afterPane);
+            if (pos >= 0)
             {
-                group.insert(dock_place + 1, QStringLiteral("notifications"));
-                placed = true;
+                group.insert(pos + 1, paneName);
+                return;
             }
         }
-        if (!placed && !wanted_groups.isEmpty())
-        {
-            wanted_groups.first().append(QStringLiteral("notifications"));
-        }
-    }
+        if (!wanted_groups.isEmpty())
+            wanted_groups.first().append(paneName);
+    };
+    ensurePane(QStringLiteral("notifications"), QStringLiteral("dock"));
+    ensurePane(QStringLiteral("printers"), QStringLiteral("bluetooth"));
 
     QList<QList<Overview::Entry>> groups;
     pages->addWidget(new QWidget);
