@@ -369,7 +369,7 @@ Item {
                         visible: powerImg.status !== Image.Ready
                         text: modelData.glyph
                         color: "#ffffff"
-                        font.pixelSize: 26
+                        font.pixelSize: 34
                     }
 
                     MouseArea {
