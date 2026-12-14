@@ -1307,16 +1307,34 @@ void FinderWindow::syncFolderRoot()
     const Location &loc = tab().loc;
     if (loc.kind != Location::Folder || m_list->model() != m_model)
         return;
-    const QModelIndex idx = m_model->mapFromSource(m_model->fs()->index(loc.path));
-    if (!idx.isValid())
+    const QModelIndex src = m_model->fs()->index(loc.path);
+    const QModelIndex idx = m_model->mapFromSource(src);
+    if (!idx.isValid()) {
+        // Ensure intermediate hidden/unfetched ancestors are fetched into the proxy.
+        QModelIndex cur;
+        QString built;
+        const QStringList parts = QDir::cleanPath(loc.path).split(QLatin1Char('/'), Qt::SkipEmptyParts);
+        cur = m_model->mapFromSource(m_model->fs()->index(QStringLiteral("/")));
+        if (cur.isValid() && m_model->canFetchMore(cur))
+            m_model->fetchMore(cur);
+        for (const QString &part : parts) {
+            built += QLatin1Char('/') + part;
+            cur = m_model->mapFromSource(m_model->fs()->index(built));
+            if (!cur.isValid())
+                break;
+            if (m_model->canFetchMore(cur))
+                m_model->fetchMore(cur);
+        }
         return;
-    if (m_list->rootIndex() != idx) {
-        m_list->setRootIndex(idx);
-        m_icons->setRootIndex(idx);
-        m_coverList->setRootIndex(idx);
-        if (m_columns->rootIndex() != idx)
-            m_columns->setRootIndex(idx);
     }
+    if (m_list->rootIndex() != idx)
+        m_list->setRootIndex(idx);
+    if (m_icons->rootIndex() != idx)
+        m_icons->setRootIndex(idx);
+    if (m_coverList->rootIndex() != idx)
+        m_coverList->setRootIndex(idx);
+    if (m_columns->rootIndex() != idx)
+        m_columns->setRootIndex(idx);
 }
 
 void FinderWindow::applyLocation()
@@ -1337,8 +1355,9 @@ void FinderWindow::applyLocation()
         m_smartTimer.stop();
     if (folder) {
         attachModel(m_model);
+        m_model->fs()->setRootPath(loc.path);
         m_model->setOpenPath(loc.path);
-        const QModelIndex idx = m_model->mapFromSource(m_model->fs()->setRootPath(loc.path));
+        const QModelIndex idx = m_model->mapFromSource(m_model->fs()->index(loc.path));
         for (QAbstractItemView *v : {static_cast<QAbstractItemView *>(m_list), static_cast<QAbstractItemView *>(m_icons),
                                      static_cast<QAbstractItemView *>(m_coverList)})
             if (v->selectionModel())
@@ -1348,6 +1367,10 @@ void FinderWindow::applyLocation()
         m_coverList->setRootIndex(idx);
         if (m_columns->rootIndex() != idx)
             m_columns->setRootIndex(idx);
+        if (!idx.isValid()) {
+            syncFolderRoot();
+            QTimer::singleShot(0, this, &FinderWindow::syncFolderRoot);
+        }
         m_pathBar->setPath(loc.path);
         m_sidebar->selectPath(loc.path);
         m_scope->hide();
