@@ -2191,6 +2191,24 @@ def link_dark_shared_assets(light_dir, output_dir):
             sounds_link.symlink_to(Path("..") / ".." / light_dir.name / "share" / "sounds")
 
 
+def copy_user_pictures(root: Path, output: Path):
+    """Copies Apple's User Pictures categories if present in the installer."""
+    src = root / "Library/User Pictures"
+    if not src.is_dir():
+        return
+    dest = output / "user-pictures"
+    for pic in sorted(src.rglob("*")):
+        if not pic.is_file() or pic.suffix.lower() not in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+            continue
+        rel = pic.relative_to(src)
+        out_path = (dest / rel).with_suffix(".png" if pic.suffix.lower() in (".tif", ".tiff") else pic.suffix.lower())
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if pic.suffix.lower() in (".tif", ".tiff"):
+            Image.open(pic).convert("RGBA").save(out_path, "PNG")
+        else:
+            shutil.copyfile(pic, out_path)
+
+
 def extract_login_assets(root: Path, output: Path, images_dir: Path, wallpaper_name: str):
     """Copies LoginUIKit sleep/restart/shutdown icons and links login-wallpaper."""
     luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
@@ -2261,6 +2279,7 @@ def main():
             font_family, display_font_family = detect_font_families(output / "fonts")
 
     extract_login_assets(root, output, images_dir, wallpaper_name)
+    copy_user_pictures(root, output)
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
         has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,

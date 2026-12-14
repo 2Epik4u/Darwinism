@@ -2243,6 +2243,24 @@ band = {{ color = "#ffffff26", border_color = "#ffffff91", border_width = 1 }}
 """
 
 
+def copy_user_pictures(root: Path, output: Path) -> None:
+    """Copies Apple's User Pictures categories if present in the installer."""
+    src = root / "Library/User Pictures"
+    if not src.is_dir():
+        return
+    dest = output / "user-pictures"
+    for pic in sorted(src.rglob("*")):
+        if not pic.is_file() or pic.suffix.lower() not in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+            continue
+        rel = pic.relative_to(src)
+        out_path = (dest / rel).with_suffix(".png" if pic.suffix.lower() in (".tif", ".tiff") else pic.suffix.lower())
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if pic.suffix.lower() in (".tif", ".tiff"):
+            Image.open(pic).convert("RGBA").save(out_path, "PNG")
+        else:
+            shutil.copyfile(pic, out_path)
+
+
 def make_login_pictures(root: Path, images_dir: Path) -> None:
     """Generates Mavericks login wallpaper (if apple_s1 exists) and copies power icons."""
     luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
@@ -2318,6 +2336,7 @@ def main():
     banner_backgrounds = copy_notification_pictures(root, images_dir)
     copy_notification_list_pictures(root, images_dir)
     make_login_pictures(root, images_dir)
+    copy_user_pictures(root, arguments.output)
     status_icons["preferences-system-notifications"] = "images/notifications/list-status.png"
     (arguments.output / "theme.toml").write_text(
         build_theme_text(colors, picture_size, status_icons, dialog_icons, banner_backgrounds))

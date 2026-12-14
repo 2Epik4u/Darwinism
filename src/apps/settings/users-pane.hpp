@@ -1,4 +1,6 @@
-// The Users & Groups pane: current user info, avatar (~/.face), password, and login items.
+// The Users & Groups pane: macOS-style user list, clickable profile picture
+// picker (using installer-extracted User Pictures or custom image), password,
+// and embedded Login Items tab.
 
 #pragma once
 
@@ -6,6 +8,8 @@
 
 class Choices;
 class QLabel;
+class QListWidget;
+class QPushButton;
 
 class UsersPane : public QWidget
 {
@@ -16,6 +20,14 @@ class UsersPane : public QWidget
 
   private:
     void refreshAvatar();
+    void openPicturePicker();
 
-    QLabel* avatar_label = nullptr;
+    Choices& choices;
+    QListWidget* user_list = nullptr;
+    QPushButton* avatar_button = nullptr;
+    QLabel* full_name_label = nullptr;
+    QLabel* role_label = nullptr;
+    QString current_user;
+    QString current_full_name;
+    bool current_is_admin = false;
 };

@@ -1,18 +1,21 @@
 #include "users-pane.hpp"
 
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
-#include <QPainter>
-#include <QPainterPath>
-#include <QPixmap>
+#include <QListWidget>
 #include <QProcess>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTabWidget>
 #include <QVBoxLayout>
 
 #include <pwd.h>
@@ -20,56 +23,103 @@
 
 #include "choices.hpp"
 #include "pane-parts.hpp"
+#include "startup-pane.hpp"
 
-UsersPane::UsersPane(Choices&, QWidget* parent) : QWidget(parent)
+namespace {
+
+QString activeThemeUserPicturesDir(const Choices& choices)
+{
+    const QString themeName = choices.runningDesktop();
+    if (!themeName.isEmpty())
+    {
+        const QString d = QStandardPaths::locate(
+            QStandardPaths::GenericDataLocation, QStringLiteral("darwinism/themes/%1/user-pictures").arg(themeName),
+            QStandardPaths::LocateDirectory);
+        if (!d.isEmpty())
+            return d;
+    }
+    for (const QString& cand : {QStringLiteral("mojave"), QStringLiteral("sea-lion")})
+    {
+        const QString d = QStandardPaths::locate(
+            QStandardPaths::GenericDataLocation, QStringLiteral("darwinism/themes/%1/user-pictures").arg(cand),
+            QStandardPaths::LocateDirectory);
+        if (!d.isEmpty())
+            return d;
+    }
+    return {};
+}
+
+} // namespace
+
+UsersPane::UsersPane(Choices& choices, QWidget* parent) : QWidget(parent), choices(choices)
 {
     const struct passwd* pw = getpwuid(getuid());
-    const QString userName = pw ? QString::fromLocal8Bit(pw->pw_name) : qEnvironmentVariable("USER");
-    QString fullName = pw ? QString::fromLocal8Bit(pw->pw_gecos).section(QLatin1Char(','), 0, 0).trimmed() : QString();
-    if (fullName.isEmpty())
-        fullName = userName;
-
-    avatar_label = new QLabel;
-    avatar_label->setFixedSize(72, 72);
-    refreshAvatar();
-
-    auto* name_label = new QLabel(fullName);
-    QFont nf = name_label->font();
-    nf.setBold(true);
-    nf.setPointSize(nf.pointSize() + 2);
-    name_label->setFont(nf);
+    current_user = pw ? QString::fromLocal8Bit(pw->pw_name) : qEnvironmentVariable("USER");
+    current_full_name = pw ? QString::fromLocal8Bit(pw->pw_gecos).section(QLatin1Char(','), 0, 0).trimmed() : QString();
+    if (current_full_name.isEmpty())
+        current_full_name = current_user;
 
     QProcess grp;
     grp.start(QStringLiteral("id"), {QStringLiteral("-nG")});
     grp.waitForFinished(2000);
-    const QStringList groups = QString::fromUtf8(grp.readAllStandardOutput()).split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
-    const bool isAdmin = groups.contains(QStringLiteral("wheel")) || groups.contains(QStringLiteral("sudo"));
-    auto* role_label = new QLabel(isAdmin ? QStringLiteral("Admin  ·  @%1").arg(userName) : QStringLiteral("Standard  ·  @%1").arg(userName));
+    const QStringList groups = QString::fromUtf8(grp.readAllStandardOutput())
+                                   .split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+    current_is_admin = groups.contains(QStringLiteral("wheel")) || groups.contains(QStringLiteral("sudo"));
 
-    auto* name_col = new QVBoxLayout;
-    name_col->setSpacing(4);
-    name_col->addWidget(name_label);
-    name_col->addWidget(role_label);
-    name_col->addStretch();
+    // Left source list: Current User + Other Users
+    user_list = new QListWidget;
+    user_list->setIconSize(QSize(32, 32));
+    user_list->setFixedSize(source_list_size);
 
-    auto* header = new QHBoxLayout;
-    header->setSpacing(14);
-    header->addWidget(avatar_label);
-    header->addLayout(name_col, 1);
+    auto* curHeader = new QListWidgetItem(QStringLiteral("Current User"));
+    curHeader->setFlags(Qt::NoItemFlags);
+    user_list->addItem(curHeader);
 
-    auto* pic_btn = new QPushButton(QStringLiteral("Change Picture…"));
-    pic_btn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    connect(pic_btn, &QPushButton::clicked, this, [this]() {
-        const QString file = QFileDialog::getOpenFileName(
-            this, QStringLiteral("Choose User Picture"), QDir::homePath(),
-            QStringLiteral("Images (*.png *.jpg *.jpeg *.webp)"));
-        if (file.isEmpty())
-            return;
-        const QString face = QDir::homePath() + QStringLiteral("/.face");
-        QFile::remove(face);
-        QFile::copy(file, face);
-        refreshAvatar();
-    });
+    auto* curItem = new QListWidgetItem(current_full_name + (current_is_admin ? QStringLiteral("\nAdmin") : QStringLiteral("\nStandard")));
+    curItem->setData(Qt::UserRole, current_user);
+    user_list->addItem(curItem);
+
+    // List other human accounts (UID >= 1000) from /etc/passwd
+    QList<QPair<QString, QString>> others;
+    setpwent();
+    while (const struct passwd* e = getpwent())
+    {
+        if (e->pw_uid >= 1000 && e->pw_uid < 65000)
+        {
+            const QString uname = QString::fromLocal8Bit(e->pw_name);
+            if (uname != current_user)
+            {
+                QString fn = QString::fromLocal8Bit(e->pw_gecos).section(QLatin1Char(','), 0, 0).trimmed();
+                others.append({uname, fn.isEmpty() ? uname : fn});
+            }
+        }
+    }
+    endpwent();
+    if (!others.isEmpty())
+    {
+        auto* otherHeader = new QListWidgetItem(QStringLiteral("Other Users"));
+        otherHeader->setFlags(Qt::NoItemFlags);
+        user_list->addItem(otherHeader);
+        for (const auto& o : others)
+        {
+            auto* it = new QListWidgetItem(QIcon::fromTheme(QStringLiteral("avatar-default"), QIcon::fromTheme(QStringLiteral("user-identity"))),
+                                           o.second + QStringLiteral("\nStandard"));
+            it->setData(Qt::UserRole, o.first);
+            user_list->addItem(it);
+        }
+    }
+    user_list->setCurrentItem(curItem);
+
+    // Right tabbed box: Password | Login Items
+    auto* tabs = new QTabWidget;
+    tabs->setFixedSize(detail_box_size);
+
+    auto* pwTab = new QWidget;
+    avatar_button = new QPushButton;
+    avatar_button->setFixedSize(76, 76);
+    avatar_button->setIconSize(QSize(68, 68));
+    avatar_button->setToolTip(QStringLiteral("Click to change picture"));
+    connect(avatar_button, &QPushButton::clicked, this, &UsersPane::openPicturePicker);
 
     auto* pw_btn = new QPushButton(QStringLiteral("Change Password…"));
     pw_btn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -80,41 +130,148 @@ UsersPane::UsersPane(Choices&, QWidget* parent) : QWidget(parent)
         QProcess::startDetached(term, {QStringLiteral("-e"), QStringLiteral("passwd")});
     });
 
-    auto* login_items_btn = new QPushButton(QStringLiteral("Open Login Items…"));
-    login_items_btn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    connect(login_items_btn, &QPushButton::clicked, this, []() {
-        QProcess::startDetached(QStringLiteral("darwinism-settings"), {QStringLiteral("startup")});
-    });
+    auto* topRow = new QHBoxLayout;
+    topRow->setSpacing(14);
+    topRow->addWidget(avatar_button);
+    topRow->addWidget(pw_btn, 0, Qt::AlignTop);
+    topRow->addStretch();
 
-    auto* btn_row = new QHBoxLayout;
-    btn_row->setSpacing(8);
-    btn_row->addWidget(pic_btn);
-    btn_row->addWidget(pw_btn);
-    btn_row->addWidget(login_items_btn);
-    btn_row->addStretch();
+    full_name_label = new QLabel(current_full_name);
+    role_label = new QLabel(current_is_admin ? QStringLiteral("Administrator") : QStringLiteral("Standard"));
 
-    auto* form = new QFormLayout(this);
-    form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
-    form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
-    form->setVerticalSpacing(16);
-    form->addRow(QString(), header);
-    form->addRow(QString(), btn_row);
+    auto* pwForm = new QFormLayout(pwTab);
+    pwForm->setContentsMargins(box_margin_px, box_margin_px, box_margin_px, box_margin_px);
+    pwForm->setVerticalSpacing(12);
+    pwForm->addRow(QString(), topRow);
+    pwForm->addRow(QStringLiteral("Full Name:"), full_name_label);
+    pwForm->addRow(QStringLiteral("Account:"), new QLabel(current_user));
+    pwForm->addRow(QStringLiteral("Role:"), role_label);
+    tabs->addTab(pwTab, QStringLiteral("Password"));
+
+    // Embedded Login Items tab
+    auto* loginTab = new QWidget;
+    auto* loginLayout = new QVBoxLayout(loginTab);
+    loginLayout->setContentsMargins(10, 10, 10, 10);
+    loginLayout->addWidget(new StartupPane(choices, loginTab));
+    tabs->addTab(loginTab, QStringLiteral("Login Items"));
+
+    auto* rootLayout = new QHBoxLayout(this);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->setSpacing(list_to_box_px);
+    rootLayout->addWidget(user_list);
+    rootLayout->addWidget(tabs);
+
+    refreshAvatar();
 }
 
 void UsersPane::refreshAvatar()
 {
-    QPixmap src(QDir::homePath() + QStringLiteral("/.face"));
-    if (src.isNull())
-        src = QIcon::fromTheme(QStringLiteral("avatar-default"), QIcon::fromTheme(QStringLiteral("user-identity"))).pixmap(72, 72);
-    if (src.isNull())
+    QIcon icon;
+    const QString face = QDir::homePath() + QStringLiteral("/.face");
+    if (QFileInfo::exists(face))
+        icon = QIcon(face);
+    if (icon.isNull())
+        icon = QIcon::fromTheme(QStringLiteral("avatar-default"), QIcon::fromTheme(QStringLiteral("user-identity")));
+    avatar_button->setIcon(icon);
+    if (user_list->count() > 1)
+        user_list->item(1)->setIcon(icon);
+}
+
+void UsersPane::openPicturePicker()
+{
+    QDialog dlg(this);
+    dlg.setWindowTitle(QStringLiteral("Choose User Picture"));
+    dlg.resize(500, 360);
+
+    auto* cats = new QListWidget;
+    cats->setFixedWidth(130);
+    auto* grid = new QListWidget;
+    grid->setViewMode(QListView::IconMode);
+    grid->setIconSize(QSize(64, 64));
+    grid->setGridSize(QSize(78, 78));
+    grid->setResizeMode(QListView::Adjust);
+    grid->setMovement(QListView::Static);
+
+    const QString picsDir = activeThemeUserPicturesDir(choices);
+    QStringList categories;
+    if (!picsDir.isEmpty())
+    {
+        for (const QFileInfo& fi : QDir(picsDir).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
+            categories << fi.fileName();
+    }
+    cats->addItem(QStringLiteral("Defaults"));
+    cats->addItems(categories);
+
+    auto loadCategory = [grid, picsDir](const QString& cat) {
+        grid->clear();
+        if (picsDir.isEmpty())
+            return;
+        const QStringList dirs = (cat == QLatin1String("Defaults"))
+            ? QDir(picsDir).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)
+            : QStringList{cat};
+        for (const QString& d : dirs)
+        {
+            const QDir sub(picsDir + QLatin1Char('/') + d);
+            for (const QFileInfo& f : sub.entryInfoList({QStringLiteral("*.png"), QStringLiteral("*.jpg"), QStringLiteral("*.jpeg")}, QDir::Files, QDir::Name))
+            {
+                auto* it = new QListWidgetItem(QIcon(f.absoluteFilePath()), QString());
+                it->setData(Qt::UserRole, f.absoluteFilePath());
+                it->setToolTip(f.baseName());
+                grid->addItem(it);
+            }
+        }
+    };
+    connect(cats, &QListWidget::currentTextChanged, &dlg, loadCategory);
+    cats->setCurrentRow(0);
+
+    QString chosenFile;
+    auto* choose_btn = new QPushButton(QStringLiteral("Choose File…"));
+    connect(choose_btn, &QPushButton::clicked, &dlg, [&]() {
+        const QString f = QFileDialog::getOpenFileName(
+            &dlg, QStringLiteral("Choose User Picture"), QDir::homePath(),
+            QStringLiteral("Images (*.png *.jpg *.jpeg *.webp)"));
+        if (!f.isEmpty())
+        {
+            chosenFile = f;
+            dlg.accept();
+        }
+    });
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel | QDialogButtonBox::Ok);
+    buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("Done"));
+    buttons->button(QDialogButtonBox::Ok)->setEnabled(false);
+    connect(grid, &QListWidget::currentItemChanged, &dlg, [buttons](QListWidgetItem* cur) {
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(cur != nullptr);
+    });
+    connect(grid, &QListWidget::itemDoubleClicked, &dlg, [&](QListWidgetItem* it) {
+        chosenFile = it->data(Qt::UserRole).toString();
+        dlg.accept();
+    });
+    connect(buttons, &QDialogButtonBox::accepted, &dlg, [&]() {
+        if (auto* it = grid->currentItem())
+            chosenFile = it->data(Qt::UserRole).toString();
+        dlg.accept();
+    });
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+
+    auto* top = new QHBoxLayout;
+    top->addWidget(cats);
+    top->addWidget(grid, 1);
+
+    auto* bot = new QHBoxLayout;
+    bot->addWidget(choose_btn);
+    bot->addStretch();
+    bot->addWidget(buttons);
+
+    auto* layout = new QVBoxLayout(&dlg);
+    layout->addLayout(top, 1);
+    layout->addLayout(bot);
+
+    if (dlg.exec() != QDialog::Accepted || chosenFile.isEmpty())
         return;
-    QPixmap out(72, 72);
-    out.fill(Qt::transparent);
-    QPainter p(&out);
-    p.setRenderHint(QPainter::Antialiasing);
-    QPainterPath path;
-    path.addEllipse(0, 0, 72, 72);
-    p.setClipPath(path);
-    p.drawPixmap(0, 0, src.scaled(72, 72, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
-    avatar_label->setPixmap(out);
+
+    const QString face = QDir::homePath() + QStringLiteral("/.face");
+    QFile::remove(face);
+    QFile::copy(chosenFile, face);
+    refreshAvatar();
 }
