@@ -515,10 +515,10 @@ enabled = []
 name = "Settings"
 # The panes, grouped as on the first page.
 groups = [
-    ["theme", "desktop", "dock", "icons", "desktops", "windows", "defaults", "startup", "toolkits"],
-    ["display", "energy", "keyboard", "mouse", "trackpad", "sound"],
-    ["network", "bluetooth", "printers"],
-    ["extensions"],
+    ["theme", "desktop", "dock", "desktops", "locale", "security", "spotlight", "notifications"],
+    ["display", "energy", "keyboard", "mouse", "trackpad", "printers", "sound"],
+    ["update", "network", "bluetooth", "extensions", "sharing"],
+    ["users", "datetime", "accessibility", "startup", "windows", "toolkits", "icons", "defaults"],
 ]
 
 [settings.words]
