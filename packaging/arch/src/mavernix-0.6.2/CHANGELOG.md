@@ -1,0 +1,290 @@
+# Changelog
+
+## 0.6.2 (2026-11-08)
+
+### Added
+
+- Pick the icon theme in Settings, App Style: one for programs, and one for the Dock, the menu bar, the app grid, the program switcher and the search. KDE programs follow it too, and the list marks the themes Plasma and GNOME use.
+- Another theme at night, such as Sea Lion Dark after Sea Lion: Settings, Theme, Schedule (toggleable, off by default). A banner says so a few minutes before, and a click on it changes at once. It waits while a full-screen window is in front.
+- The journal says when a program with a window closes or is cut off: `journalctl --user -t mavernix-compositor` (toggleable in the config, on by default).
+- Programs started from the Dock, the app grid and the search run as their own services, and the journal says how each one ended: `journalctl --user -t mavernix-programs` (toggleable in the config, on by default).
+- The end of each session's logs goes to the journal, and the last session's logs stay next to the new ones as previous-session.log and previous-login.log.
+
+### Fixed
+
+- A maximized browser's video no longer leaves full screen at once when the Dock reflects windows.
+- Closing a window no longer crashes the shell, and a shell that crashed comes back with the desktop's look.
+- The minimize effect lands on the window's own Dock tile, not half a tile beside it.
+
+Log out and back in once after updating.
+
+## 0.6.1 (2026-11-06)
+
+### Added
+
+- Press Down in the program switcher to choose one of the marked program's windows, latest first; Up goes back to the programs: Settings, Windows (toggleable, on by default).
+
+### Changed
+
+- The program switcher switches sooner, both on a quick Super+Tab and when you let go of Super.
+- With many programs open, the switcher's icons get smaller so the plate fits on the screen.
+
+### Fixed
+
+- A quick Super+Tab right after closing the switcher with Escape no longer leaves it open.
+- The pointer resting where the switcher appears no longer takes the mark from the keyboard.
+- Plugins in ~/.config/mavernix/wayfire.ini are now added to the desktop's own instead of replacing them.
+
+Log out and back in once after updating.
+
+## 0.6.0 (2026-11-06)
+
+### Added
+
+- Variable refresh rate per screen, for screens that support it: Settings, Displays, For full-screen games or Always (toggleable, off by default).
+- Screens can be turned off: Settings, Displays (toggleable, on by default).
+- The built-in screen can turn off while the lid is closed and another screen is connected: Settings, Energy Saver (toggleable, off by default).
+- Quit can close all of a program's windows, as on OS X: Settings, Windows (toggleable, off by default). A new shortcut, Quit the Program, always does.
+- A click on the front program's Dock icon can minimize its window: Settings, Dock & Menu Bar (toggleable, off by default).
+- Shake the pointer to find it, with a slider for how hard you have to shake: Settings, Mouse (toggleable, off by default).
+- Pasting with the middle button: Settings, Mouse (toggleable, on by default).
+- X11 programs can be drawn sharp on scaled screens: Settings, Displays (toggleable, off by default).
+- Programs can be hidden from the app grid: right-click one there, or App Icons & Names.
+- A pressed notification brings its program to the front, and a banner swiped to the right goes into the notification list.
+- Sliders for the menu bar's transparency, the blur, the Dock's reflections, how long banners stay, how close windows snap, and how far outside a window it can be resized.
+- Each Settings pane has Restore Defaults, and Reset All Settings puts everything back (your old settings are kept in a backup file). Both ask first.
+- Right-click the Dock for Reset to Original Size.
+- Wayfire settings of your own go in ~/.config/mavernix/wayfire.ini.
+
+### Fixed
+
+- Games under Proton, Wine and SDL now open on the screen with the menu bar and offer its resolutions.
+- Full-screen games now open on the screen they ask for.
+- Games in borderless full screen now fill the screen.
+- Steam no longer sticks to the pointer after it shows itself again.
+- X11 programs such as Qt applications now show their menus in the menu bar.
+- Steam's games now show their own name and icon.
+- .icns and .ico pictures chosen as an application's icon no longer look low-res.
+- X11 programs' menus no longer open and close like windows.
+- X11 GTK programs now get the theme's font and pointer.
+- Sea Lion's F3, F4 and F11 no longer go to every X11 program, only to full-screen windows and to Steam's and Minecraft's games. Settings, Keyboard brings back the old way.
+- The notes under Settings' checkboxes now say in one sentence what they change and what you get.
+- A shell stuck repeating one message now starts again on its own, and repeated messages no longer fill the session log.
+
+Log out and back in once after updating.
+
+## 0.5.9 (2026-11-05)
+
+### Fixed
+
+- With more than one screen, the Dock and menu bar no longer disappear or slide aside while desktops switch, when the main screen isn't the one at the top left.
+
+Log out and back in once after updating.
+
+## 0.5.8 (2026-11-04)
+
+### Added
+
+- Windows can be reflected in the glass of Sea Lion's Dock, as on Mavericks: Settings, Dock & Menu Bar, Reflect windows in the Dock's glass. It's off at first.
+- Blur behind the menu bar and behind the Dock each have their own checkbox in Dock & Menu Bar, off at first.
+
+### Changed
+
+- The Desktop pane's checkbox is now just Translucent menu bar, as on Mavericks, and stays off at first: the menu bar then shows Sea Lion's picture of it as it is.
+- Sea Lion's Dock glass is frostier, as on Mavericks, so less shows through it, and the reflections of its icons are softer.
+- The Desktop pane shows three rows of desktop pictures, and Settings is never taller than the screen.
+- Letting go of a dragged menu outside it, away from the menu bar, closes it, as on OS X.
+
+### Fixed
+
+- The gaps beside a window's title, and the one under its title bar, move the window instead of letting clicks through to the window behind.
+- Icons in the Dock no longer show as a theme's small, plain symbol at some sizes.
+- The shadows and reflections of Dock icons are no longer stretched while the Dock is resized.
+
+Log out and back in once after updating.
+
+## 0.5.7 (2026-11-01)
+
+### Added
+
+- Sea Lion's F3, F4 and F11 go to games: an X11 program such as Minecraft, or any full screen window, gets them instead of the desktop. Ctrl+Up still opens all windows there.
+- The Mission Control and Launchpad keys of an Apple keyboard open all windows and the app grid in Sea Lion; Settings can record them.
+- Files can be dropped onto a folder on the desktop to move them into it.
+- Applications can have a name of your own, for example Bandstand can be called iTunes: Settings, App Icons & Names. The dock, menu bar, app grid, program switcher, window overview and search all show it, and the search still finds the application by its own name.
+
+### Changed
+
+- Screenshots are also copied to the clipboard, so you can paste them right away. They're still saved to the desktop.
+- Apps and extensions without an icon of their own show a plain one in the App Store, instead of being left out.
+
+### Fixed
+
+- Files dropped on the desktop no longer replace a file of the same name there; they get a number, like "letter 2.txt".
+- In App Icons & Names, the button that brings back an application's own icon is drawn as a button again under Sea Lion. It's now called Use Original.
+
+Log out and back in once after updating.
+
+## 0.5.6 (2026-11-01)
+
+### Added
+
+- Extensions from the App Store work right away, without logging out, and a new one is switched on when it's installed.
+- The App Store lists apps and extensions separately.
+- The menu bar and Dock can be translucent with a blur: Settings, Desktop, Translucent menu bar and Dock. It's off by default.
+- Extensions can open their own panel from the menu bar and use the theme's colours (docs/extensions.md).
+
+### Changed
+
+- The title bar buttons stay lit while the pointer is between them.
+
+### Fixed
+
+- The menu bar and dock come back after waking from sleep or replugging a screen.
+- A window's title bar no longer ends up under the menu bar, also after sleep.
+- Files dragged from Dolphin can be dropped on the Theme Installer, the dock and the desktop.
+- A newly minimized window sits next to the trash, where its genie lands.
+- A window can be dragged from the gaps between its title bar buttons again.
+- Dock & Menu Bar settings follow changes made from the dock.
+- In Sea Lion, the desktop no longer shows through a line under the menu bar.
+
+Log out and back in once after updating.
+
+## 0.5.5 (2026-11-01)
+
+- The App Store also offers extensions, starting with AirPods (the charge of your AirPods, noise control and Conversation Awareness in the menu bar). After getting one, log out and back in once, then switch it on in Settings.
+
+## 0.5.4 (2026-10-30)
+
+- An app can have its title bar run on into its toolbar, as the App Store's does, by adding `X-Mavernix-JoinedToolBar=true` to its desktop entry.
+
+## 0.5.3 (2026-10-30)
+
+- Dock & Menu Bar has a Show seconds box for the clock.
+- Right-click the dock's divider to add Applications, Home, Desktop, Documents, Downloads, Pictures or Music to the dock.
+- The app grid (Launchpad in Sea Lion) is in the app grid and search like a program. Drag it onto the dock to put its tile back after taking it out. Log out and back in once after updating.
+- Taking a second screenshot during the first one's flash no longer flickers.
+
+## 0.5.2 (2026-10-30)
+
+- An icon dragged along the dock lands where you let it go, also when the dock lists programs that aren't installed. Holding a press until the menu opens, then sliding along the dock, still moves the icon.
+- A panel clock that shows seconds ticks every second.
+- Disk images (.dmg) open in the Theme Installer from search and dock folders too, instead of in the web browser. Log out and back in once after updating.
+- The app grid opened by a key or gesture fades in with its icons and backdrop in place.
+- A dock folder's waiting window no longer sits over fullscreen videos and games, and a folder such as Downloads is no longer read again in the background after you've looked at it.
+
+## 0.5.1 (2026-10-30)
+
+- The dock's magnification no longer stutters when the pointer passes over Launchpad or a folder.
+- In Sea Lion, Notification Center no longer shows black at the screen's edge while the desktop slides aside. Log out and back in once after updating for all of the fix.
+- The Theme Installer's list of new features keeps wrapped lines beside their bullet.
+
+## 0.5.0 (2026-10-30)
+
+- Menus work like a Mac's. Press a menu title, drag to an item and let go to choose it. Submenus stay open while you head for them, and menus fade out as they close.
+- Hold a press on a dock icon to open its menu, then drag to an item and let go.
+- A program's dock icon bounces when one of its windows needs your attention.
+- In Sea Lion, Notification Center slides the desktop aside as on OS X 10.9. Click the desktop to bring it back.
+- In Sea Lion, windows open with a little pop, and the app grid's icons settle into place like Launchpad's.
+- System Preferences grows and shrinks to fit each pane, and its View menu lists every pane.
+- Search and the app grid also find programs by what they do, so "term" finds your terminal.
+- Sea Lion has Mavericks' icon for every program and System Preferences pane, and gives icons to many more Linux programs.
+- Bandstand looks like iTunes 11 in Sea Lion, and the App Store's tabs get Mavericks' icons.
+- The app grid, dock folders and System Preferences open faster, and the shell uses less memory.
+
+## 0.4.0 (2026-10-30)
+
+- New App Store. It offers apps made for Mavernix, starting with Bandstand, a music player. GET, then INSTALL, and the app is in your app grid; when a new version comes out, it's under Updates. Apps are installed for you alone, so no password is needed. In Sea Lion it looks like OS X 10.9's App Store, with its toolbar joined to the title bar, Mavericks' own back and forward buttons and search field, and it sits in the Dock next to System Preferences.
+
+## 0.3.0 (2026-10-29)
+
+- The dock has an Applications folder with all your programs. It works like any folder in the dock, and its Utilities folder opens right inside it, as on OS X.
+- Right-click a program in the dock for its own options, such as New Window.
+- Folders in the dock look and behave like OS X 10.9's: the grid's size, its scrolling, the arrow keys, and full names when you point at a long one.
+- Long menus scroll, with arrows at the top and bottom.
+- When an update brings Sea Lion something that needs a new import, the Theme Installer asks once. Smaller improvements arrive on their own.
+
+## 0.2.1 (2026-10-29)
+
+- Discord closed to the tray while maximized comes back when you open it again from the tray or the Dock. Before, its window could fail to appear until Discord was quit.
+- Programs that draw their own title bar no longer get Mavernix's title bar for a moment as they open.
+- The logo's top face is now the Leopard Aurora sky.
+
+## 0.2.0 (2026-10-29)
+
+- New Network pane in Settings. It lists every Wi-Fi network around you and the ones you've saved, with plain Connect, Disconnect and Forget buttons.
+- The Wi-Fi menu in the menu bar now lists the networks around you, so you can join one, type its password or disconnect without opening Settings or installing anything else.
+- New Mouse pane in Settings for tracking speed, scrolling speed, acceleration, scroll direction and which button is the main one.
+- The Touchpad pane can now set tracking speed, acceleration and how a right-click works.
+- Bluetooth keyboards, phones and other devices that ask for a PIN or a code can now be paired. Clicking a device in the Bluetooth menu connects or disconnects it.
+- Clicking the desktop now makes the open window inactive, and the menu bar shows the desktop's own menus.
+- Settings has a brightness slider for laptop screens, and volume sliders for your speakers and microphone.
+- With more than one screen, Settings, Display shows a picture of them as they stand. Click one to change its resolution and size of text, drag them to arrange them, and drag the menu bar onto another screen to move the menu bar and dock there. Your arrangement is no longer lost when you change other settings.
+- You can choose which icons show in the menu bar, switch the clock to 24 hours, and hide the files on the desktop.
+- Lock Screen is now in the menu bar's session menu, and in Sea Lion's Apple menu.
+- You get a warning when the battery runs low, and the battery menu has a shortcut to the Energy settings.
+- Notifications can be cleared all at once with Clear All, or one at a time.
+- Right-clicking an app in the app grid lets you open it or keep it in the dock. Keep in Dock and Remove from Dock are now right in the dock's menu instead of under Options.
+- Programs without a launcher of their own now show up in the dock while they run.
+- When you drag a file over the dock, the icons make room where it will land.
+- App icons that fill their whole square are shrunk a little in the dock, so they match the theme's own icons.
+- Dialogs now show a greyed-out minimise button instead of none.
+- In the window overview you can close a window from its picture, and add or remove desktops with any theme.
+- Searching in Settings now finds panes by everyday words, like "wifi", "wallpaper" or "brightness".
+- Window buttons and the double-click on a title bar are now set in Settings, Windows, and the side setting moves the buttons of every window.
+- Sea Lion switches spaces with Ctrl+Alt+arrows, so Ctrl+arrows keep moving by words in text fields.
+- An imported look's desktops (Sea Lion's, say) now take in an update's changes by themselves at the next login, without importing the look again. A desktop file you changed by hand is kept beside the new one, as NAME.toml.before-update.
+- Settings panes no longer get cut off or leave large empty areas, and the wording is plainer throughout.
+
+## 0.1.5 (2026-10-27)
+
+- New Startup pane in Settings (called Login Items in Sea Lion). It shows the programs that open when you log in. You can switch any of them off, add your own, or remove ones you added.
+- Your computer can now go to sleep on its own after a while without use. Set it in Settings, Energy. It's off by default, and a playing video or a call keeps the computer awake.
+- You can pick each screen's resolution and refresh rate in Settings, Display. If the screen goes dark, it switches back after 15 seconds unless you click Keep.
+- Laptop screens usually offer just one size. Settings now also offers smaller sizes of the same shape, which look bigger and help with games. If you use Sea Lion, import the theme again to get the new labels.
+- You can choose what closing the lid does in Settings, Energy: sleep, lock the screen, or nothing. When the laptop is plugged into a dock or another screen, closing the lid leaves it alone, as before.
+- KDE apps like Konsole now follow the desktop's colours. Before, they could show dark text on white under a dark theme.
+- Moving an Energy slider with the arrow keys could freeze the desktop. Fixed.
+
+## 0.1.4 (2026-10-25)
+
+- Sea Lion Dark's About This PC shows "OS X" under the logo in light grey; it was the light theme's dark grey, nearly lost on the dark window. Import the theme again to get the new picture.
+- The battery menu's Show Percentage is kept between sessions, in the user's choices, instead of going back to the config's setting at the next login.
+
+## 0.1.3 (2026-10-25)
+
+- The desktop's name in the menu bar ("Desktop") can be changed in Settings, Desktop, for example to "Finder"; it changes at once, and the desktop's first menu stays under it.
+- Sea Lion Dark's tool bar buttons (Settings' back, forward and Show All) have a bezel like the light theme's, from ProKit's dark segmented button, instead of Kvantum's flat stock look.
+- A window whose program fixes its size, such as Settings, can no longer be resized by its edges or maximized: no resize pointer at its edges, and its maximize button is disabled. Themes may draw a disabled button (`disabled`); Sea Lion's are Apple's own.
+
+## 0.1.2 (2026-10-25)
+
+- Mouse pointers as part of a theme (`[cursors]`), for the compositor, GTK and other programs; Sea Lion's are made from the installer's own (the arrow, text beam and spinning wait cursor from CoreGraphics, the rest from HIServices' drawings).
+- An About This Computer window (`mavernix-about`), in plain's Desktop menu and as "About This PC" in Sea Lion's logo menu: Sea Lion's is laid out as the original's, with its picture and small buttons, plain's is the system's name in large type; the processor, memory, startup disk, graphics and model, from files any user may read.
+- The Theme Installer accepts installers of other OS X 10.9 versions: only the artwork files it reads by position must be 10.9.5's, not the CoreUI library, whose colours are found by name.
+- Switching desktop while the session runs (the Theme Installer's Use button, Settings' Theme pane) wrote the new desktop but left the old panel and dock running until the next login: the shell inherited Wayfire's ignored SIGHUP.
+- Qt programs got Kvantum's own dark look instead of the theme's: Kvantum does not look for themes through `XDG_DATA_DIRS`, so the session links its theme into `~/.config/Kvantum/`.
+- Programs started on demand by D-Bus or systemd, such as Thunar's daemon, got no theme or icons: the session now hands them the look's environment and `XDG_DATA_DIRS`, updates it on a switch, and takes it back after the session.
+- The Theme Installer no longer freezes while it checks the computer, reads a dropped installer or switches desktop: each runs beside the window, with a busy bar, and reading an installer can be stopped. Use waits for the switch and says why it failed.
+- The Theme Installer reads the 5.3 GB installer image twice instead of eight times (its list of files is kept, and the parts come out in one pass); it needs 5 GB free while it runs instead of 4.5. One dated log holds the whole import, the sandboxed part included.
+
+## 0.1.1 (2026-10-25)
+
+- The package brings what a fresh system lacks: the plain theme's icons and font, and the Theme Installer's tools; a missing icon theme falls back to an installed one.
+- foot is optional: the package no longer installs a terminal of its own.
+- The keyboard layout test passes in every locale, not only in C, so `makepkg` no longer stops at it.
+- Plainer wording in the Theme Installer and the docs.
+
+## 0.1.0
+
+
+The first public release.
+
+- A desktop session on Wayfire and Quickshell: panel with the program's menus and status items, dock with magnification and folders, desktop icons, menus, notifications and their list, program switcher, app grid, window overview, search, lock screen, several desktops.
+- Compositor plugins: window frames drawn from the theme, minimise effects, window pictures for the dock, touchpad gestures, tiling keys, shared edges between tiled windows.
+- A settings window.
+- The `plain` theme, and a theme format documented in `docs/themes/`; a theme can build on another (`based_on`), and `mavernix-check-theme` holds a theme to the format.
+- Toolkit themes for Qt (through Kvantum) and GTK made from the desktop theme.
+- File actions on the desktop through GLib's `gio`; folders open in the system's own file manager.
+- The desktop's own menus in the panel while no window is active (`[desktop_menus]`): new folder, the usual folders, the app grid, emptying the wastebasket.
+- The Theme Installer: makes a look's themes and desktops from an installer the user owns, each look a folder of data (`backend/looks/`), so far Sea Lion; a dropped file is recognised at once, and the first page shows which looks are installed (checked file by file: the artwork files it decodes must be 10.9.5's, other pictures and sounds may differ), with a window that shows each step; its launcher is put on the desktop at the first login.
+- Program launchers on the desktop: an executable `.desktop` file starts its program and takes files dropped on it.

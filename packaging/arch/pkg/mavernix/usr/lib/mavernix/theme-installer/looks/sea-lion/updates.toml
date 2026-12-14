@@ -1,0 +1,348 @@
+# What has changed in the Sea Lion themes since the first release, oldest
+# first. Each update counts `revision` up by one. The themes an import makes
+# record the newest revision as [theme] revision; themes imported before this
+# list existed have none, which counts as 0. How the list is used is in
+# backend/updates.py.
+#
+# settings        Theme keys that need nothing new from the installer. At
+#                 login, older themes get the ones they lack, once, so
+#                 nobody has to import again for them.
+# import_brings   What only a new import gives, because it takes new files
+#                 from the installer: one sentence each, as the Theme
+#                 Installer lists them when it offers the new import. A
+#                 feature that only looks better with those files works
+#                 without them, with a stand-in; one that cannot work at all
+#                 stays off until the new import.
+# corrections     Values an older import wrote that this version changes:
+#                 each replaces `was` with `now`, but only where the theme
+#                 still holds `was`, so a value changed by hand stays.
+# themes          Optional: the themes that get this update's settings and
+#                 corrections, when they aren't for all of them (Sea Lion
+#                 Dark needs dark values where Sea Lion has light ones).
+
+[[update]]
+revision = 1
+import_brings = [
+    "The Applications folder in the dock gets its own icon.",
+    "Folders inside it, such as Utilities, get their own icon and Mavericks' back button.",
+    "Folders in the dock show Mavericks' thin scroll bar while they scroll.",
+]
+
+[update.settings."dock.folder.grid"]
+stage_share = 0.8
+fit_spacing = 28
+selection = { gradient = ["#ffffffc4", "#ffffff33"], radius = 5 }
+scroll_fade = 10
+scroll_snap_ms = 230
+scroll_snap_curve = "linear"
+scroll_bar_width = 7
+scroll_bar_inset = 6
+scroll_bar_fade_ms = 300
+label_expanded = { fill = { gradient = ["#dbdbdb", "#a5a5a5"], radius = 9 }, text_color = "#000000", height = 18, padding = 9 }
+# Where the back button goes; its picture comes with a new import.
+back_button = { left = 7, top = 5 }
+
+# A folder's list in the dock: icons, and scrolling when it is taller than the room.
+[update.settings."dock.menu"]
+icon_size = 16
+icon_gap = 4
+icon_item_height = 21
+scroll_arrow_height = 19
+scroll_speed = 100
+top_margin = 5
+
+[[update.corrections]]
+table = "dock.folder.grid"
+key = "icon_size"
+was = 96
+now = 100
+
+# The window that offers the new import, which older themes need first.
+[update.settings.theme_installer]
+news_width = 668
+news_icon_size = 64
+news_item_gap = 4
+
+[[update]]
+revision = 2
+themes = ["sea-lion"]
+import_brings = [
+    "The App Store's toolbar gets Mavericks' own back and forward buttons and search field.",
+]
+
+# The App Store's window. Its table needs nothing from the installer, so a
+# theme imported before it existed gets it as an import makes it
+# (make_theme.APP_STORE_TABLE), with plain stand-ins for the toolbar's
+# pictures (APP_STORE_STAND_INS).
+[update.settings.fonts]
+app_store_tab = { family = "Lucida Grande", size = 11 }
+app_store_heading = { family = "Lucida Grande", size = 14 }
+app_store_title = { family = "Lucida Grande", size = 22 }
+app_store_name = { family = "Lucida Grande", size = 12 }
+app_store_text = { family = "Lucida Grande", size = 12 }
+app_store_small = { family = "Lucida Grande", size = 10 }
+app_store_button = { family = "Lucida Grande", size = 9, bold = true }
+
+[update.settings.app_store]
+width = 1000
+height = 650
+background = "#ffffff"
+text_color = "#000000"
+heading_color = "#53565e"
+secondary_text_color = "#787878"
+failure_text_color = "#c03030"
+separator_color = "#d7d7d7"
+side_margin = 20
+toolbar_height = 33
+toolbar = { gradient = ["#d0d0d0", "#afafaf"] }
+toolbar_inactive = { gradient = ["#ededed", "#dfdfdf"] }
+toolbar_border_color = "#6b6b6b"
+toolbar_border_color_inactive = "#a7a7a7"
+toolbar_margin = 8
+toolbar_controls_top = 2
+back_forward_size = [53, 23]
+arrow_color = "#2d2d2d"
+search_field_size = [148, 23]
+search_text_color = "#000000"
+tab_height = 22
+tab_padding = 10
+tab_text_color = "#424242"
+tab_selected_text_color = "#000000"
+tab_selected = { gradient = ["#00000020", "#00000010"], radius = 4 }
+badge = { color = "#00000000" }
+badge_text_color = "#034ac9"
+heading_height = 30
+tile_width = 245
+tile_height = 108
+tile_icon_size = 64
+page_icon_size = 128
+information_width = 190
+screenshot_height = 340
+row_height = 64
+row_icon_size = 40
+button_height = 22
+small_button_height = 15
+button_padding = 10
+button = { gradient = ["#b5b7bb", "#8d8e90"], radius = 3 }
+button_pressed = { gradient = ["#8d8e90", "#75767a"], radius = 3 }
+button_text_color = "#ffffff"
+button_confirm = { gradient = ["#6dd640", "#3eab08"], radius = 3 }
+button_confirm_pressed = { gradient = ["#4fb823", "#2f8a05"], radius = 3 }
+button_confirm_text_color = "#ffffff"
+progress_track = { gradient = ["#cfd0d3", "#e9eaec"], radius = 3 }
+progress_bar = { gradient = ["#6fa3ec", "#2e65b6"], radius = 3 }
+back_forward = { gradient = ["#fdfdfd", "#dadada"], radius = 4, border = { color = "#8c8c8c", width = 1 } }
+back_forward_pressed = { gradient = ["#c8c8c8", "#b4b4b4"], radius = 4, border = { color = "#7c7c7c", width = 1 } }
+back_forward_inactive = { gradient = ["#fbfbfb", "#efefef"], radius = 4, border = { color = "#b8b8b8", width = 1 } }
+back_forward_separator = { color = "#9a9a9a" }
+back_forward_separator_width = 1
+back_forward_separator_inset = [1, 1]
+search_field = { color = "#ffffff", radius = 11, border = { color = "#9a9a9a", width = 1 } }
+
+# The same for Sea Lion Dark, darkened as its import does it
+# (make_dark_theme: the rule, then change_app_store).
+[[update]]
+revision = 3
+themes = ["sea-lion-dark"]
+
+[update.settings.fonts]
+app_store_tab = { family = "Lucida Grande", size = 11 }
+app_store_heading = { family = "Lucida Grande", size = 14 }
+app_store_title = { family = "Lucida Grande", size = 22 }
+app_store_name = { family = "Lucida Grande", size = 12 }
+app_store_text = { family = "Lucida Grande", size = 12 }
+app_store_small = { family = "Lucida Grande", size = 10 }
+app_store_button = { family = "Lucida Grande", size = 9, bold = true }
+
+[update.settings.app_store]
+width = 1000
+height = 650
+background = "#282828"
+text_color = "#c8c8c8"
+heading_color = "#8a8d97"
+secondary_text_color = "#7d7d7d"
+failure_text_color = "#c03030"
+separator_color = "#414141"
+side_margin = 20
+toolbar_height = 33
+toolbar = { gradient = ["#383838", "#2c2c2c"] }
+toolbar_inactive = { gradient = ["#2e2e2e", "#2c2c2c"] }
+toolbar_border_color = "#131313"
+toolbar_border_color_inactive = "#131313"
+toolbar_margin = 8
+toolbar_controls_top = 2
+back_forward_size = [53, 23]
+arrow_color = "#acacac"
+search_field_size = [148, 23]
+search_text_color = "#c8c8c8"
+tab_height = 22
+tab_padding = 10
+tab_text_color = "#9f9f9f"
+tab_selected_text_color = "#c8c8c8"
+tab_selected = { gradient = ["#00000020", "#00000010"], radius = 4 }
+badge = { color = "#00000000" }
+badge_text_color = "#034ac9"
+heading_height = 30
+tile_width = 245
+tile_height = 108
+tile_icon_size = 64
+page_icon_size = 128
+information_width = 190
+screenshot_height = 340
+row_height = 64
+row_icon_size = 40
+button_height = 22
+small_button_height = 15
+button_padding = 10
+button = { gradient = ["#696c73", "#545556"], radius = 3 }
+button_pressed = { gradient = ["#7b7c7e", "#6d6e71"], radius = 3 }
+button_text_color = "#ffffff"
+button_confirm = { gradient = ["#6dd640", "#3eab08"], radius = 3 }
+button_confirm_pressed = { gradient = ["#4fb823", "#2f8a05"], radius = 3 }
+button_confirm_text_color = "#ffffff"
+progress_track = { gradient = ["#343536", "#434446"], radius = 3 }
+progress_bar = { gradient = ["#6fa3ec", "#2e65b6"], radius = 3 }
+back_forward = { gradient = ["#555555", "#454545"], radius = 4, border = { color = "#1e1e1e", width = 1 } }
+back_forward_pressed = { gradient = ["#3a3a3a", "#303030"], radius = 4, border = { color = "#1e1e1e", width = 1 } }
+back_forward_inactive = { gradient = ["#444444", "#3a3a3a"], radius = 4, border = { color = "#262626", width = 1 } }
+back_forward_separator = { color = "#1e1e1e" }
+back_forward_separator_width = 1
+back_forward_separator_inset = [1, 1]
+search_field = { color = "#2b2b2b", radius = 11, border = { color = "#1e1e1e", width = 1 } }
+
+[[update]]
+revision = 4
+import_brings = [
+    "Every Mavericks program and System Preferences pane brings its icon, so App Icons can give any program one of them.",
+    "More programs get Mavericks' icons, such as Thunderbird, VLC and Spectacle, and so do the Mouse, Keyboard and Network panes in System Preferences.",
+]
+
+[[update]]
+revision = 5
+
+# Menus close instantly as on OS X Mavericks.
+[update.settings."animation.menu_close"]
+kind = "none"
+duration_ms = 0
+blink_ms = 0
+
+# Windows open with a pop, from a little smaller, as on OS X, instead of
+# Wayfire's zoom from a third of their size.
+[[update.corrections]]
+table = "animation.window_open"
+key = "kind"
+was = "zoom"
+now = "pop"
+
+[[update.corrections]]
+table = "animation.window_open"
+key = "curve"
+was = "linear"
+now = "ease-out"
+
+# The application grid's icons settle into place from a little larger, as
+# Launchpad's do.
+[[update.corrections]]
+table = "animation.app_grid"
+key = "kind"
+was = "fade"
+now = "zoom"
+
+# System Preferences grows or shrinks to the pane it switches to, as on
+# OS X, while the pane left behind fades.
+[update.settings."animation.settings_page"]
+kind = "resize"
+duration_ms = 200
+
+# The list of notifications opens as Notification Center does: the desktop
+# slides aside and uncovers it.
+[[update.corrections]]
+table = "animation.notification_list"
+key = "kind"
+was = "slide"
+now = "push"
+
+[[update]]
+revision = 6
+import_brings = [
+    "The App Store's tabs get the icons of Mavericks' App Store, with their names under them, in a toolbar drawn as Mavericks draws one.",
+]
+
+[[update]]
+revision = 7
+import_brings = [
+    "Bandstand, the music player, looks like iTunes 11: its toolbar, transport buttons, volume slider and LCD, in Sea Lion Dark those of the professional programs.",
+]
+
+[[update]]
+revision = 8
+themes = ["sea-lion"]
+
+# The menu bar's last row is black, as on 10.9.5, instead of clear: the
+# desktop no longer shows through a line between the bar and the windows.
+[[update.corrections]]
+table = "panel"
+key = "separator"
+was = ["#00000000"]
+now = ["#000000"]
+
+[[update]]
+revision = 9
+themes = ["sea-lion", "sea-lion-dark"]
+
+[[update.corrections]]
+table = "dock.reflection"
+key = "blur"
+was = 0.0469
+now = 0.09
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "surface"
+was = ["#ffffffba", "#d7d7d7a6", "#aaaaaa8f"]
+now = ["#ffffffd5", "#d7d7d7c7", "#aaaaaab6"]
+
+[[update.corrections]]
+table = "dock.shelf"
+key = "surface"
+was = ["#4a4a4aba", "#333333a6", "#2a2a2a8f"]
+now = ["#4a4a4ad5", "#333333c7", "#2a2a2ab6"]
+
+# 10 and 11 gave the opaque menu bar a gradient of its own; withdrawn before
+# 0.5.8, as the menu bar's own picture is Mavericks'. Kept, empty, so the
+# revisions still count up.
+[[update]]
+revision = 10
+
+[[update]]
+revision = 11
+
+[[update]]
+revision = 12
+themes = ["sea-lion", "sea-lion-dark"]
+
+# Windows appear instantly on open, as on OS X Mavericks.
+[[update.corrections]]
+table = "animation.window_open"
+key = "kind"
+was = "pop"
+now = "none"
+
+# Menus appear and disappear instantly when clicked or dismissed.
+[[update.corrections]]
+table = "animation.menu_close"
+key = "kind"
+was = "fade"
+now = "none"
+
+[[update.corrections]]
+table = "animation.menu_close"
+key = "duration_ms"
+was = 130
+now = 0
+
+[[update.corrections]]
+table = "animation.menu_close"
+key = "blink_ms"
+was = 60
+now = 0

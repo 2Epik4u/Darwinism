@@ -2,7 +2,7 @@
 Type=Application
 Name=Macintosh HD
 Comment=The startup disk
-Icon=darwinism-macintosh-hd
+Icon=drive-harddisk
 Exec=darwinism-finder /
 Terminal=false
 Categories=System;FileManager;

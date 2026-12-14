@@ -88,9 +88,17 @@ static void drawMiniMonth(QPainter &p, const QDate &first, qreal left, qreal top
     }
 }
 
+static QImage loadBlankIcon()
+{
+    const QIcon icon = QIcon::fromTheme(QStringLiteral("darwinism-ical-blank"));
+    if (icon.isNull())
+        return {};
+    return icon.pixmap(512, 512).toImage();
+}
+
 static QImage drawLeopard(const QDate &date)
 {
-    QImage img(QStringLiteral(":/ical/blank.png"));
+    QImage img = loadBlankIcon();
     if (img.isNull())
         return img;
     img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -167,7 +175,7 @@ static void drawCentered(QPainter &p, const QString &text, const QFont &font, co
 
 static QImage drawMojave(const QDate &date)
 {
-    QImage img(QStringLiteral(":/ical/mojave-blank.png"));
+    QImage img = loadBlankIcon();
     if (img.isNull())
         return img;
     img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);

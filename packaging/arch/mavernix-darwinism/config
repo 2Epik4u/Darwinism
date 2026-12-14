@@ -1,0 +1,9 @@
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = true
+[remote "origin"]
+	url = https://github.com/Davit-2100/mavernix-darwinism.git
+	tagOpt = --no-tags
+	fetch = +refs/*:refs/*
+	mirror = true

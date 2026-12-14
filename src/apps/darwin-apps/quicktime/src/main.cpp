@@ -22,7 +22,7 @@ int main(int argc, char **argv)
     QApplication::setDesktopFileName(QStringLiteral("darwinism-quicktime"));
     std::setlocale(LC_NUMERIC, "C");
     Aqua::install();
-    QApplication::setWindowIcon(Aqua::appIcon({QStringLiteral("darwinism-quicktime"), QStringLiteral("leopard-quicktime"), QStringLiteral("quicktime"),
+    QApplication::setWindowIcon(Aqua::appIcon({QStringLiteral("darwinism-quicktime"), QStringLiteral("quicktime"),
                                                QStringLiteral("mpv"), QStringLiteral("vlc"), QStringLiteral("multimedia-video-player"),
                                                QStringLiteral("video-x-generic")}));
 

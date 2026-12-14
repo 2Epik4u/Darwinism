@@ -26,7 +26,6 @@ option(BUILD_GALLERY "Widget gallery (for development)" OFF)
 
 include(GNUInstallDirs)
 add_subdirectory(aqua)
-add_subdirectory(icons)
 
 function(darwinism_app target)
     target_compile_definitions(${target} PRIVATE QT_NO_CAST_FROM_ASCII DARWINISM_APPS_VERSION="${PROJECT_VERSION}")

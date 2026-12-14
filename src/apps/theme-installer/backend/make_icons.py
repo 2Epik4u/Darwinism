@@ -511,6 +511,20 @@ OPTIONAL_ICONS = {
     "preferences-system-windows": ("apps", "GenericWindowIcon.icns"),
     "drive-harddisk": ("devices", "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns"),
     "drive-harddisk-root": ("devices", "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns"),
+    "darwinism-macintosh-hd": ("devices", "System/Library/Extensions/IOStorageFamily.kext/Contents/Resources/Internal.icns"),
+    "darwinism-finder": ("apps", "System/Library/CoreServices/Finder.app"),
+    "darwinism-terminal": ("apps", "Applications/Utilities/Terminal.app"),
+    "darwinism-textedit": ("apps", "Applications/TextEdit.app"),
+    "darwinism-mail": ("apps", "Applications/Mail.app"),
+    "darwinism-itunes": ("apps", "Applications/iTunes.app"),
+    "darwinism-activity-monitor": ("apps", "Applications/Utilities/Activity Monitor.app"),
+    "darwinism-font-book": ("apps", "Applications/Font Book.app"),
+    "darwinism-ical": ("apps", "Applications/Calendar.app"),
+    "darwinism-ical-blank": ("apps", "Applications/Calendar.app/Contents/Resources/App-empty.icns"),
+    "darwinism-notes": ("apps", "Applications/Notes.app"),
+    "darwinism-preview": ("apps", "Applications/Preview.app"),
+    "darwinism-quicktime": ("apps", "Applications/QuickTime Player.app"),
+    "darwinism-stickies": ("apps", "Applications/Stickies.app"),
 }
 
 

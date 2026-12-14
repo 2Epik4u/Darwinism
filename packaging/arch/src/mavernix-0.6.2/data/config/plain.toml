@@ -1,0 +1,935 @@
+# The plain desktop: an ordinary desktop, and the base the other configs
+# build on. Keys whose meaning is not obvious are explained here.
+
+theme = "plain"
+
+[window]
+button_side = "right"
+button_order = ["minimize", "maximize", "close"]
+# Double click on a title bar: "maximize" (and back), "minimize" or "none".
+title_double_click = "maximize"
+
+# A window dragged to a side takes that half, to a corner that quarter, to
+# the top the whole screen. The distances are in pixels from the edge.
+snap_to_edges = true
+snap_distance = 12
+snap_corner_distance = 60
+# Held, lets a window be moved (main button) or resized (secondary button)
+# from anywhere on it. "" for no such key.
+drag_key = "<super>"
+# Pixels outside a window's edge that still grab it for resizing. Left out:
+# the theme's value.
+resize_reach = 8
+# Duration of snapping to a half, quarter or the whole screen. Left out: the
+# theme's value.
+quick_resize_ms = 120
+# Tiled windows that touch share their edge: resizing one resizes the
+# others along it. With `false`, only the dragged window changes.
+shared_edges = true
+# Quit in the menu bar, and the close_window key, close every window of the
+# program, as on OS X; false closes only the front one. The quit_app
+# shortcut always quits the whole program.
+quit_closes_app = false
+# In the program switcher, Down on a program shows its windows to choose
+# from; false leaves Down unused there.
+switcher_windows = true
+# X11 games get the screen they ask for: a full-screen one opens on that
+# screen, not the focused one, and a window without a frame that asks to
+# cover a whole screen is made full screen there instead of being fitted
+# between the menu bar and the dock.
+borderless_full_screen = true
+# An X11 window that draws its own title bar may ask to be moved or resized
+# only while a mouse button or finger is down. Steam asks at other times,
+# and would then stick to the pointer until the next click.
+x11_moves_need_button = true
+
+[gtk]
+# Buttons in GTK header bars, which the compositor does not draw. Left out:
+# [window]'s values.
+button_side = "right"
+button_order = ["minimize", "maximize", "close"]
+# Draw GTK programs in the theme's look (from the next login).
+use_theme = true
+
+[qt]
+# Draw Qt programs in the theme's look through Kvantum (from the next login;
+# see docs/configuration.md).
+use_theme = true
+
+# [icons]
+# Installed icon themes, by their folder names, in place of the theme's own:
+# one for programs (GTK, Qt and KDE alike), one for the Dock, the menu bar
+# and the rest of the desktop's own parts. Left out: the theme's [icons]
+# theme. Settings, App Style, picks them.
+# programs = "Papirus"
+# dock_and_menu_bar = "Papirus"
+
+[panel]
+# Desktop settings: let wallpaper show through the menu bar. Off at first,
+# so the menu bar shows its picture as it is.
+translucent_menu_bar = false
+position = "top"
+left = ["app_name", "menus"]
+# Status items (docs/panel-items.md); one with nothing to show takes no room.
+right = ["tray", "load", "bluetooth", "network", "volume", "battery", "clock", "search", "notifications", "session"]
+quit_label = "Close %1"
+clock_format = "HH:mm"
+clock_menu_date_format = "d MMMM yyyy"
+
+# The desktop's own menus, shown in the panel while no window is active.
+# The first menu opens from the name (Settings, Desktop changes it) and has
+# no title of its own. An entry runs
+# a `command` (asking first if it has a `confirm` table, as in logo_menu) or
+# one of the shell's `action`s: app_grid, window_overview, search,
+# notification_list, lock, empty_trash.
+[desktop_menus]
+name = "Desktop"
+
+[[desktop_menus.menus]]
+entries = [
+    { label = "About This Computer", command = ["mavernix-about"] },
+    { label = "Settings…", command = ["mavernix-settings", "desktop"] },
+    { separator = true },
+    { label = "Empty Wastebasket…", action = "empty_trash" },
+]
+
+[[desktop_menus.menus]]
+title = "File"
+entries = [
+    { label = "New Window", command = ["gio", "open", "~"] },
+    { label = "New Folder", command = ["mavernix-file-action", "new-folder", "~/Desktop", "New folder"] },
+    { separator = true },
+    { label = "Find…", action = "search" },
+]
+
+[[desktop_menus.menus]]
+title = "Go"
+entries = [
+    { label = "Home", command = ["gio", "open", "~"] },
+    { label = "Desktop", command = ["gio", "open", "~/Desktop"] },
+    { label = "Documents", command = ["gio", "open", "~/Documents"] },
+    { label = "Downloads", command = ["gio", "open", "~/Downloads"] },
+    { label = "Pictures", command = ["gio", "open", "~/Pictures"] },
+    { separator = true },
+    { label = "Applications", action = "app_grid" },
+    { label = "Wastebasket", command = ["gio", "open", "trash:///"] },
+]
+
+[[desktop_menus.menus]]
+title = "Window"
+entries = [
+    { label = "All Windows", action = "window_overview" },
+]
+
+[status.volume]
+# The menu's wording. Without settings_command there is no settings entry.
+output_label = "Output Device:"
+input_label = "Input Device:"
+mute_label = "Mute"
+settings_label = "Sound Settings…"
+settings_command = ["mavernix-settings", "sound"]
+
+[status.network]
+# A network applet whose tray icon is left out, so there is one network
+# icon. It keeps running: NetworkManager asks it for saved passwords.
+tray_program = "nm-applet"
+# "own" for the Wi-Fi menu below, "program" for the applet's menu.
+menu = "own"
+settings_command = ["mavernix-settings", "network"]
+# The menu's wording; %1 is a network's or a cable's name.
+on_label = "Wi-Fi: On"
+off_label = "Wi-Fi: Off"
+turn_on_label = "Turn Wi-Fi On"
+turn_off_label = "Turn Wi-Fi Off"
+searching_label = "Looking for networks…"
+cable_label = "Connected by cable: %1"
+join_other_label = "Join Other Network…"
+disconnect_label = "Disconnect from “%1”"
+failed_label = "Could not join “%1”. Move closer to it, or try again in a moment."
+enterprise_label = "“%1” signs in with a user name or a certificate. Set it up with NetworkManager's connection editor (nm-connection-editor)."
+ok_label = "OK"
+settings_label = "Open Network Preferences…"
+password_label = "The Wi-Fi network “%1” requires a password."
+wrong_password_label = "The password for “%1” was not accepted. Try again."
+password_placeholder = "Password"
+join_label = "Join"
+cancel_label = "Cancel"
+
+[status.bluetooth]
+# The menu's wording.
+on_label = "Bluetooth is on"
+off_label = "Bluetooth is off"
+turn_off_label = "Turn off"
+turn_on_label = "Turn on"
+devices_label = "Devices"
+connect_label = "Connect"
+disconnect_label = "Disconnect"
+battery_label = "Battery: %1%"
+nearby_label = "Nearby Devices"
+searching_label = "Searching…"
+pairing_label = "%1 (pairing…)"
+settings_label = "Bluetooth Settings…"
+settings_command = ["mavernix-settings", "bluetooth"]
+# Pairing questions; %1 is the device's name, %2 a code.
+pin_label = "Type the PIN for “%1”."
+pin_note = "It is often 0000 or 1234, or written in the device's manual."
+pin_placeholder = "PIN"
+confirm_label = "Does “%1” show the code %2?"
+confirm_note = "Pair only if the same code is shown on both."
+show_label = "Type %2 on “%1”, then press Return on it."
+authorize_label = "Allow “%1” to connect to this computer?"
+pair_label = "Pair"
+allow_label = "Allow"
+cancel_label = "Cancel"
+ok_label = "OK"
+
+[status.battery]
+show_percentage = true
+charged_label = "Charged"
+settings_label = "Open Energy Preferences…"
+settings_command = ["mavernix-settings", "energy"]
+# Warnings at these charges while on battery; %1 is the charge.
+low_percent = 10
+critical_percent = 5
+low_title = "Your battery is running low."
+low_text = "%1% left. Plug the computer in, or save your work."
+critical_title = "Your battery is almost empty."
+critical_text = "%1% left. The computer will sleep soon; plug it in now to keep working."
+ok_label = "OK"
+until_full_label = "%1 until full"
+remaining_label = "%1 remaining"
+on_battery_label = "On battery"
+on_adapter_label = "On mains power"
+show_percentage_label = "Show percentage"
+
+# A custom item: an icon with a menu of commands, optionally confirmed.
+[status.session]
+icon = "system-shutdown"
+menu = [
+    { label = "Settings…", command = ["mavernix-settings"] },
+    { separator = true },
+    { label = "Lock Screen", action = "lock" },
+    { label = "Suspend", command = ["systemctl", "suspend"] },
+    { separator = true },
+    { label = "Restart…", command = ["systemctl", "reboot"], confirm = { title = "Restart the computer?", text = "Programs are closed without asking.", button = "Restart", cancel = "Cancel", icon = "system-reboot" } },
+    { label = "Switch off…", command = ["systemctl", "poweroff"], confirm = { title = "Switch the computer off?", text = "It switches off by itself in %1 seconds.", button = "Switch off", cancel = "Cancel", icon = "system-shutdown", seconds = 30 } },
+    { label = "Log out…", command = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""], confirm = { title = "Log out?", text = "Programs are closed without asking.", button = "Log out", cancel = "Cancel", icon = "system-log-out" } },
+]
+
+# A custom item showing what a command prints.
+[status.load]
+command = ["sh", "-c", "cut -d' ' -f1 /proc/loadavg"]
+every_seconds = 10
+
+[desktop]
+# Background picture: a full path, or a path inside the theme. Empty for
+# the theme's own.
+picture = ""
+
+# Default programs per file type where the user has chosen none
+# (~/.config/mimeapps.list wins). The first installed entry is used; without
+# these the system's alphabetical order can open pictures in a web browser.
+[[default_programs]]
+kinds = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/tiff", "image/svg+xml", "image/avif", "image/heif"]
+programs = ["org.kde.gwenview.desktop", "org.gnome.Loupe.desktop", "org.gnome.eog.desktop", "org.gnome.Shotwell-Viewer.desktop"]
+
+[[default_programs]]
+kinds = ["application/pdf"]
+programs = ["org.kde.okular.desktop", "org.gnome.Papers.desktop", "org.gnome.Evince.desktop", "org.pwmt.zathura.desktop"]
+
+[[default_programs]]
+kinds = ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo", "video/mpeg", "video/ogg"]
+programs = ["mpv.desktop", "org.videolan.VLC.desktop", "vlc.desktop", "io.github.celluloid_player.Celluloid.desktop", "org.kde.haruna.desktop"]
+
+[[default_programs]]
+kinds = ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4", "audio/x-vorbis+ogg", "audio/opus"]
+programs = ["org.kde.elisa.desktop", "org.videolan.VLC.desktop", "vlc.desktop", "mpv.desktop"]
+
+[shortcuts]
+# Keys for shell actions, in Wayfire's key syntax.
+app_grid = "<super> KEY_A"
+window_overview = "<super> KEY_W"
+show_desktop = "<super> KEY_D"
+close_window = "<alt> KEY_F4"
+# Closes every window of the front program; unbound by default:
+# quit_app = "<super> KEY_Q"
+switch_window = "<alt> KEY_TAB"
+# The program switcher; both must use the same held modifier.
+switch_program = "<super> KEY_TAB"
+switch_program_back = "<super> <shift> KEY_TAB"
+minimize_window = "<super> KEY_H"
+fullscreen_window = "KEY_F11"
+search = "<super> KEY_SPACE"
+lock = "<super> KEY_L"
+volume_up = "KEY_VOLUMEUP"
+volume_down = "KEY_VOLUMEDOWN"
+volume_mute = "KEY_MUTE"
+
+# Arrow-key snapping, stepping from where the window is: left/right to a
+# half, then up/down to a quarter; up maximizes, down restores or minimizes.
+snap_left = "<super> KEY_LEFT"
+snap_right = "<super> KEY_RIGHT"
+snap_up = "<super> KEY_UP"
+snap_down = "<super> KEY_DOWN"
+# Unbound by default: tile_left, tile_right, tile_top, tile_bottom,
+# tile_top_left, tile_top_right, tile_bottom_left, tile_bottom_right,
+# maximize_window, restore_window.
+previous_desktop = "<ctrl> <alt> KEY_LEFT"
+next_desktop = "<ctrl> <alt> KEY_RIGHT"
+# Unbound by default:
+# window_to_previous_desktop = "<ctrl> <shift> KEY_LEFT"
+# window_to_next_desktop = "<ctrl> <shift> KEY_RIGHT"
+
+[desktops]
+# Virtual desktops: how many there are, and the most allowed.
+count = 2
+most = 16
+# A window held at a side moves to the next desktop after this long. Left
+# out: never.
+drag_to_edge_ms = 900
+# Shell parts that stay put while desktops slide: "dock", "panel".
+still = ["dock", "panel"]
+# Fingers for a sideways touchpad swipe between desktops; 0 for none.
+swipe_fingers = 3
+
+[gestures]
+# Three- and four-finger swipes and pinches ("in", "out"): an action named
+# as under [shortcuts], or { run = ["program", "argument"] }.
+swipe_up_3 = "window_overview"
+swipe_down_3 = "show_desktop"
+pinch_in_4 = "app_grid"
+
+[screenshot]
+# Flash the screen when a screenshot is taken (keys under [commands]).
+flash = true
+
+[search]
+# The panel's search: wording, and the folders searched and how deep.
+label = "Search"
+applications_label = "Applications"
+folders_label = "Folders"
+folders = ["~"]
+depth = 4
+most_of_a_kind = 5
+# Web searches offered after the results; "%s" is the query. Optional
+# `top_hit_label` repeats the best result first under that heading.
+web_label = "Web"
+web = [
+    { label = "Search the web for “%s”", address = "https://duckduckgo.com/?q=%s", icon = "web-browser" },
+]
+
+[app_grid]
+# A program's menu (secondary click).
+open_label = "Open"
+keep_in_dock_label = "Keep in Dock"
+hide_label = "Hide from the App Grid"
+# Desktop entry IDs the grid leaves out, such as "htop"; Settings, App
+# Icons shows them again.
+# hidden = []
+
+[notifications]
+clear_all_label = "Clear All"
+# Banner time, unless the sender asks for its own.
+banner_seconds = 5
+# Wording of the notification list; %1 is a number.
+list_title = "Notifications"
+none_label = "No notifications"
+time_now = "now"
+time_minutes = "%1 min ago"
+time_hours = "%1 h ago"
+
+[theme_schedule]
+# One desktop by day and another at night (Settings, Theme). At the time the
+# desktop switches, but not while a window is full screen; warn_minutes
+# before, a banner says so, and a click on it switches at once. Times are
+# "HH:MM"; the night may run past midnight.
+enabled = false
+# day = "sea-lion"
+# night = "sea-lion-dark"
+night_from = "19:00"
+day_from = "07:00"
+warn_minutes = 5
+
+[theme_schedule.words]
+app_name = "Settings"
+# %1 is the desktop, %2 the time it comes.
+soon_title = "%1 at %2"
+soon_text = "Click to change it now. Open windows keep their look until reopened."
+
+[dock]
+groups = [[{ name = "Applications", icon = "view-app-grid", shell = "app_grid" }, { name = "Home", icon = "user-home", folder = "~", view = "list", order = "name" }, "foot", "mavernix-settings"], [{ name = "Programs", icon = "folder-applications", programs = true, view = "grid", subfolders = [{ name = "System Tools", icon = "folder", categories = ["System"] }] }, { name = "Downloads", icon = "folder-download", folder = "~/Downloads", view = "list", order = "added" }]]
+magnification = false
+autohide = false
+settings_command = ["mavernix-settings", "dock"]
+trash = true
+trash_label = "Wastebasket"
+trash_command = ["gio", "open", "trash:///"]
+# Run with the paths of files dropped onto the trash.
+trash_drop_command = ["gio", "trash"]
+
+# Initial view of a folder dropped onto the dock: "fan", "grid" or "list".
+new_folder_view = "list"
+
+# A program's own menu entries (such as "New Window") also while it is not
+# running, to start it straight into one.
+actions_when_closed = true
+
+# A click on the icon of the program in front minimizes its front window.
+click_minimizes = false
+
+[dock.trash_empty]
+command = ["gio", "trash", "--empty"]
+confirm = { title = "Delete everything in the wastebasket for good?", text = "This cannot be undone.", button = "Delete", cancel = "Cancel", icon = "user-trash-full" }
+
+# Wording of the dock's menus; %1 is a window's title.
+[dock.words]
+options = "Options"
+keep = "Keep in dock"
+remove = "Remove from dock"
+open = "Open"
+open_named = "Show “%1”"
+quit = "Quit"
+empty_trash = "Empty wastebasket"
+magnification_on = "Enlarge icons under the pointer"
+magnification_off = "Do not enlarge icons"
+original_size = "Reset to Original Size"
+settings = "Dock settings…"
+sort_by = "Sort by"
+sort_name = "Name"
+sort_added = "Date added"
+sort_modified = "Date modified"
+sort_created = "Date created"
+sort_kind = "Kind"
+view_as = "Show contents as"
+view_fan = "Column"
+view_grid = "Grid"
+view_list = "List"
+open_in_file_manager = "Open folder"
+more_in_file_manager = "%1 more"
+# The folder of all programs: its name when dragged in, and its last entry.
+programs_folder = "Programs"
+open_app_grid = "Open app grid"
+# The dock's own menu (on the divider): folders it offers to add.
+add_to_dock = "Add to Dock"
+home_folder = "Home"
+
+[desktop_files]
+# Files of a folder shown as icons on the desktop.
+show = true
+folder = "~/Desktop"
+# Launchers placed on the desktop once, at a user's first login.
+place_once = ["mavernix-theme-installer"]
+# File actions, each given the paths. A command left out removes its menu
+# entry.
+open_command = ["gio", "open"]
+trash_command = ["gio", "trash"]
+rename_command = ["gio", "rename"]
+new_folder_command = ["mavernix-file-action", "new-folder"]
+move_in_command = ["mavernix-file-action", "move-into"]
+duplicate_command = ["mavernix-file-action", "duplicate"]
+background_command = ["mavernix-settings", "desktop"]
+
+[desktop_files.words]
+new_folder = "New Folder"
+new_folder_name = "New folder"
+change_background = "Change Background…"
+open = "Open"
+duplicate = "Duplicate"
+rename = "Rename"
+trash = "Move to Wastebasket"
+# Entries left out here are not offered.
+clean_up = "Tidy Up"
+sort_by_name = "Sort by Name"
+sort_by_kind = "Sort by Kind"
+sort_by_modified = "Sort by Date Modified"
+sort_by_added = "Sort by Date Added"
+
+[about]
+# The About This Computer window (mavernix-about). Its name is the window's
+# title and the program's name in the dock.
+name = "About This Computer"
+# In large type at the top, when the theme has no picture for the place.
+# In braces, facts about the machine: {os_name}, {os_version}, {kernel},
+# {host_name}, {computer}, {processor}, {memory}, {graphics},
+# {startup_disk}. A line that asks for a fact this machine does not tell
+# is left out.
+heading = "{os_name}"
+# The line under it: one of these at a time, a press shows the next.
+version_lines = ["Version {os_version}", "Kernel {kernel}", "{host_name}"]
+# The rows, by the facts' names, and the rows the second button adds
+# while it has no program to start (`more_command`).
+rows = ["computer", "processor", "memory", "graphics", "startup_disk"]
+more_rows = []
+# What the two buttons start: a program with its arguments. A button
+# with nothing to do is left out (`keep_idle_buttons = true` keeps it,
+# greyed).
+# update_command = ["…"]
+# more_command = ["…"]
+footer = ["Mavernix"]
+
+[about.words]
+processor = "Processor"
+memory = "Memory"
+startup_disk = "Disk"
+graphics = "Graphics"
+computer = "Computer"
+update = "Update…"
+more = "More…"
+
+[app_store]
+# The App Store (mavernix-app-store): its name in the app grid and the dock,
+# and where it finds apps: the repositories of this GitHub organisation that
+# carry this topic (docs/app-store.md says how to publish one).
+name = "App Store"
+organisation = "Mavernix"
+topic = "mavernix-app"
+# The organisation's repository whose releases offer extensions; empty for none.
+extensions_repository = "mavernix-extensions"
+
+# A fact can be fixed here instead of asked of the machine:
+# [about.values]
+# computer = "My own build"
+
+[extensions]
+# Extensions switched on, from ~/.config/mavernix/extensions/ or
+# PREFIX/share/mavernix/extensions/ (docs/extensions.md).
+enabled = []
+# An extension's settings override its extension.toml:
+# [extensions.NAME]
+# some_setting = false
+
+[settings]
+name = "Settings"
+# The panes, grouped as on the first page.
+groups = [
+    ["theme", "desktop", "dock", "icons", "desktops", "windows", "defaults", "startup", "toolkits"],
+    ["display", "energy", "keyboard", "mouse", "trackpad", "sound"],
+    ["network", "bluetooth"],
+    ["extensions"],
+]
+
+[settings.words]
+icons_title = "App icons & names"
+icons_intro = "Give an application another icon, one of the icon theme's or a picture of your own, or another name. They are shown instead of the application's own wherever the desktop shows applications: the dock, the menu bar, the list of all applications, the program switcher and the search."
+icons_search = "Search"
+icons_group_own = "Changed by you"
+icons_group_all = "Applications"
+icons_none = "No applications are installed."
+icons_choose = "Choose icon…"
+icons_choose_heading = "Choose an icon for %1"
+icons_use_default = "Use original"
+icons_state_own = "The icon is the picture %1."
+icons_state_theme = "The icon is %1 from the icon theme."
+icons_state_default = "The icon is the application’s own."
+icons_picture_file = "Picture file…"
+icons_file_kind = "Pictures"
+icons_unreadable = "This file is not a picture that can be shown as an icon."
+icons_name_label = "Name:"
+icons_name_use_original = "Use original"
+icons_in_app_grid = "Show in the app grid"
+icons_hidden_in_app_grid = "Not in the app grid"
+bluetooth_title = "Bluetooth"
+bluetooth_on = "Bluetooth on"
+bluetooth_connected = "Connected"
+bluetooth_not_connected = "Not connected"
+bluetooth_not_paired = "Not paired"
+bluetooth_connect = "Connect"
+bluetooth_disconnect = "Disconnect"
+bluetooth_pair = "Pair"
+bluetooth_forget = "Forget"
+bluetooth_searching = "Looking for devices…"
+bluetooth_none = "This computer has no Bluetooth."
+sound_output = "Output:"
+sound_input = "Input:"
+sound_output_volume = "Output volume:"
+sound_input_volume = "Input volume:"
+sound_volume_low = "Quiet"
+sound_volume_high = "Loud"
+extensions_title = "Extensions"
+extensions_none = "No extensions are installed."
+extensions_intro = "Extensions add features to the desktop, such as panel items and helpers that run in the background. Switch them on or off here."
+extensions_group_on = "Turned on"
+extensions_group_off = "Turned off"
+extensions_state_on = "On"
+extensions_state_off = "Off"
+extensions_switch = "Turn on %1"
+extensions_version = "Version %1"
+extensions_open_folder = "Open extensions folder…"
+desktops_title = "Desktops"
+desktops_count = "Desktops:"
+desktops_swipe = "Swipe between desktops:"
+desktops_swipe_off = "Off"
+desktops_swipe_three = "Three fingers"
+desktops_swipe_four = "Four fingers"
+desktops_drag_to_edge = "A window held at the screen's side goes to the next desktop"
+windows_title = "Windows"
+windows_snap = "Windows snap to the screen's sides"
+windows_snap_note = "Dragging a window to a side, a corner or the top resizes it, so it fills that half, quarter or the whole screen."
+windows_snap_distance = "Snap when this close:"
+windows_snap_near = "Close"
+windows_snap_far = "Far"
+windows_resize_reach = "Edge to resize by:"
+windows_reach_narrow = "Narrow"
+windows_reach_wide = "Wide"
+windows_quit_closes_app = "Quit closes all of a program's windows"
+windows_borderless = "Games fill the screen they ask for"
+windows_borderless_note = "Games open full screen on the screen they chose, so borderless ones fill it too."
+windows_quit_closes_app_note = "The Close Window shortcut quits the program too, so all of its windows close at once."
+windows_switcher_windows = "Choose a window in the program switcher"
+windows_switcher_windows_note = "Press Down on a program in the switcher, so you can pick one of its windows instead of the last one used."
+windows_drag_key = "Move and resize a window by holding:"
+windows_drag_key_none = "No key"
+windows_drag_key_super = "Super"
+windows_drag_key_alt = "Alt"
+windows_buttons = "Window buttons:"
+windows_buttons_left = "At the left"
+windows_buttons_right = "At the right"
+toolkits_title = "App Style"
+toolkits_icons = "Icons in programs:"
+toolkits_icons_desktop = "Icons in the Dock\nand menu bar:"
+toolkits_icons_own = "The theme's own"
+toolkits_icons_plasma = "used by Plasma"
+toolkits_icons_gnome = "used by GNOME"
+toolkits_icons_note = "GTK, Qt and KDE programs. Programs that are open keep theirs until they start again."
+toolkits_icons_desktop_note = "Also the app grid, the program switcher and the search."
+toolkits_gtk = "GTK programs:"
+toolkits_gtk_theme = "Drawn in the desktop's look"
+toolkits_gtk_theme_note = "These programs use the desktop's look after you log in again, so they match the rest."
+toolkits_qt = "Qt programs:"
+toolkits_qt_theme = "Drawn in the desktop's look"
+toolkits_qt_theme_note = "These programs use the desktop's look after you log in again, so they match the rest."
+show_all = "All settings"
+menu_view = "View"
+menu_back = "Back"
+menu_forward = "Forward"
+menu_show_all = "All Settings"
+menu_search = "Search"
+menu_window = "Window"
+menu_minimize = "Minimize"
+menu_close = "Close"
+dock_title = "Dock & Menu Bar"
+menu_bar_show = "Show in the menu bar:"
+menu_bar_24_hours = "Show the time with 24 hours"
+menu_bar_seconds = "Show seconds"
+menu_bar_blur = "Blur menu bar"
+blur_amount = "Blur:"
+blur_light = "Light"
+blur_strong = "Strong"
+banner_time = "Notification banners stay:"
+banner_time_short = "Briefly"
+banner_time_long = "Long"
+restore_defaults = "Restore Defaults…"
+restore_defaults_question = "Restore the defaults of %1?"
+restore_defaults_note = "Your choices in this pane are replaced by the desktop's own. This can't be undone."
+restore_defaults_button = "Restore Defaults"
+reset_all = "Reset All Settings…"
+reset_all_question = "Reset all settings?"
+reset_all_note = "Every choice you made is replaced by the desktop's own, including the Dock's contents, app icons and names, and keyboard shortcuts. A copy is kept as %1. Some changes take effect the next time you log in."
+reset_all_button = "Reset All"
+cancel = "Cancel"
+menu_bar_items = { tray = "Icons of running programs", load = "Computer load", bluetooth = "Bluetooth", network = "Wi-Fi", volume = "Volume", battery = "Battery", clock = "Clock", search = "Search", notifications = "Notifications", session = "Session menu" }
+dock_size = "Icon size:"
+dock_size_small = "Small"
+dock_size_large = "Large"
+dock_magnification = "Enlarge under the pointer:"
+dock_autohide = "Hide the dock until the pointer is at the screen's edge"
+dock_click_minimizes = "Click the front program's icon to minimize its window"
+dock_window_reflections = "Reflect windows in the Dock's glass"
+dock_reflection_strength = "Reflections:"
+dock_reflection_faint = "Faint"
+dock_reflection_strong = "Strong"
+dock_blur = "Blur behind the Dock"
+dock_magnification_min = "A little"
+dock_magnification_max = "A lot"
+windows_double_click = "A double click on a title bar:"
+windows_double_click_none = "does nothing"
+windows_double_click_minimize = "minimises the window"
+windows_double_click_maximize = "enlarges the window"
+theme_title = "Theme"
+theme_choice = "Theme:"
+theme_more = "Get more themes…"
+theme_schedule = "Schedule:"
+theme_night = "At night, use"
+theme_night_from = "from"
+theme_night_until = "until"
+theme_night_note = "A banner says so a few minutes before. A theme you pick in between stays until the next change."
+theme_more_note = "The Theme Installer can make more themes, such as Sea Lion, the look of OS X 10.9, from Apple's installer files."
+desktop_title = "Desktop"
+desktop_picture = "Picture:"
+desktop_name = "Name in the menu bar:"
+desktop_name_note = "Shown at the top left while no window is active."
+translucent_menu_bar = "Translucent menu bar"
+menu_bar_transparency = "Transparency:"
+menu_bar_transparency_low = "Opaque"
+menu_bar_transparency_high = "Clear"
+desktop_show_files = "Show the files of the Desktop folder"
+desktop_picture_choose = "Choose a picture…"
+desktop_picture_default = "Use the default"
+trackpad_title = "Touchpad"
+trackpad_tap = "Tap to click"
+trackpad_tap_note = "A light tap on the trackpad clicks, so you don't have to press it down."
+trackpad_natural_scroll = "Natural scrolling"
+trackpad_natural_scroll_note = "The page moves the way your fingers move, as on a touchscreen."
+trackpad_speed = "Tracking speed:"
+trackpad_speed_slow = "Slow"
+trackpad_speed_fast = "Fast"
+trackpad_acceleration = "Acceleration"
+trackpad_secondary = "Secondary click:"
+trackpad_secondary_two_fingers = "Click with two fingers"
+trackpad_secondary_corner = "Click in the lower right corner"
+network_title = "Network"
+network_wifi = "Wi-Fi"
+network_ethernet = "Ethernet"
+network_status = "Status:"
+network_connected = "Connected"
+network_not_connected = "Not Connected"
+network_connecting = "Connecting…"
+network_off = "Off"
+network_turn_on = "Turn Wi-Fi On"
+network_turn_off = "Turn Wi-Fi Off"
+network_wifi_off = "Turn Wi-Fi on to see the networks around you."
+network_wifi_connected = "Connected to “%1”. Choose another network below and click Connect to switch."
+network_wifi_choose = "Choose a network below and click Connect."
+network_cable_connected = "Connected by cable."
+network_cable_unplugged = "Cable Unplugged"
+network_cable_unplugged_note = "Plug in a network cable, or check the device at its other end."
+network_connect = "Connect"
+network_disconnect = "Disconnect"
+network_forget = "Forget"
+network_join_hidden = "Hidden Network…"
+network_join_hidden_intro = "A hidden network doesn't show up in the list. Enter its name, and its password if it has one."
+network_name = "Network Name:"
+network_password = "Password:"
+network_join = "Join"
+network_note_connected = "Connected"
+network_note_connecting = "Connecting…"
+network_note_saved = "Saved"
+network_note_away = "not in range"
+network_joining = "Connecting to “%1”…"
+network_joined = "Connected to “%1”."
+network_join_failed = "Could not connect to “%1”. If it has a password, check it and try again."
+network_forgotten = "“%1” is forgotten: its password is no longer kept, and the computer won't join it by itself."
+network_password_for = "The Wi-Fi network “%1” requires a password."
+network_enterprise = "“%1” signs in with a user name or a certificate. Set it up with NetworkManager's connection editor (nm-connection-editor)."
+network_address = "IP Address:"
+network_router = "Router:"
+keyboard_game_keys_all_x11 = "Function keys go to every X11 program, as to games"
+mouse_title = "Mouse"
+mouse_speed = "Tracking speed:"
+mouse_speed_slow = "Slow"
+mouse_speed_fast = "Fast"
+mouse_acceleration = "Acceleration"
+mouse_acceleration_note = "Faster movements move the pointer further, so you can cross the screen quickly."
+mouse_natural_scroll = "Natural scrolling"
+mouse_natural_scroll_note = "The page moves the way you turn the wheel, as on a touchscreen."
+mouse_scroll_speed = "Scrolling speed:"
+mouse_primary = "Primary mouse button:"
+mouse_primary_left = "Left"
+mouse_primary_right = "Right"
+mouse_middle_click_paste = "Paste the selected text with the middle button"
+mouse_middle_click_paste_note = "A middle click pastes the last selected text, after you log in again."
+mouse_shake_to_find = "Shake the pointer to find it"
+mouse_shake_to_find_note = "Shaking the mouse quickly makes the pointer grow for a moment, so you can spot it."
+mouse_shake_needed = "Shake needed:"
+mouse_shake_little = "Little"
+mouse_shake_lots = "Lots"
+display_title = "Display"
+display_brightness = "Brightness:"
+display_arrangement_note = "Click a screen to change its settings below. Drag the screens to stand as they do on your desk, and drag the bar along the top of one to move the menu bar and dock to another screen."
+display_main_here = "Show the menu bar and dock on this screen"
+display_use_here = "Use this screen"
+display_sharp_x11 = "Draw X11 programs sharply on scaled screens"
+display_sharp_x11_note = "X11 programs draw at the screen's own pixels, so they look sharp; some games may look smaller."
+display_turned_off = "%1 is turned off."
+display_turn_on = "Turn On"
+display_built_in = "Built-in screen"
+display_one_screen = "Plug in another screen to arrange your screens and choose each one's settings here."
+display_brightness_low = "Dim"
+display_brightness_high = "Bright"
+display_resolution = "Resolution:"
+display_refresh = "Refresh rate:"
+display_recommended = "%1 (recommended)"
+display_hertz = "%1 Hz"
+display_vrr = "Variable refresh rate:"
+display_vrr_off = "Off"
+display_vrr_games = "For full-screen games"
+display_vrr_always = "Always"
+display_keep = "Keep this resolution?"
+display_keep_countdown = "The screen goes back to the earlier resolution in %1 seconds."
+display_keep_button = "Keep"
+display_revert_button = "Revert"
+display_size = "Size of text and pictures:"
+display_automatic = "Automatic, for this screen"
+display_chosen = "Custom"
+display_larger = "Larger"
+display_smaller = "More room"
+display_looks_like = "Room for %1 × %2"
+display_note = "Between the two ends pictures are drawn less sharply."
+startup_title = "Startup"
+startup_intro = "These programs open by themselves when you log in. Untick one to keep it from opening."
+startup_add = "Add…"
+startup_remove = "Remove"
+startup_none = "No programs open at login."
+startup_add_heading = "Open at Login"
+startup_search = "Search"
+energy_title = "Energy"
+energy_screen_off = "Switch the screen off after:"
+energy_sleep = "Put the computer to sleep after:"
+energy_lid = "When the lid is closed:"
+energy_lid_sleep = "Sleep"
+energy_lid_lock = "Lock the screen"
+energy_lid_nothing = "Do nothing"
+energy_lid_screen_off = "Turn off the built-in screen while the lid is closed and another screen is connected"
+energy_lock = "Lock the screen when it switches off and before sleep"
+energy_lock_note = "Waking the computer or the screen asks for your password, so nobody else can use it."
+energy_never = "Never"
+energy_minute = "%1 minute"
+energy_minutes = "%1 minutes"
+energy_hour = "%1 hour"
+energy_hours = "%1 hours"
+sound_title = "Sound"
+sound_enabled = "Play the desktop's sounds"
+sound_pack = "Sound pack:"
+sound_alert = "Alert sound:"
+sound_alert_default = "The pack's own"
+sound_volume_feedback = "Play a sound when the volume is changed"
+sound_try = "Play a sound"
+desktop_note = "The desktop changes at once; windows that are open keep their look until they are opened again."
+
+[sounds]
+# Whether the desktop plays sounds at all.
+enabled = true
+# The theme names a sound pack (docs/sound-packs.md); to use another:
+# pack = "freedesktop"
+# Volume change per key press, as a share of full volume.
+volume_step = 0.0625
+
+[display]
+# Scale factor. "auto" uses 2 on dense screens and 1 elsewhere. Fractions
+# work but blur the theme's pictures. A screen's own scale (below) wins.
+scale = "auto"
+# The screen for the panel and dock (default: the first listed):
+# main_screen = "eDP-1"
+# X11 programs (games under Xwayland, Steam, Wine) take that screen as their
+# primary one; false leaves X11 without one.
+# x11_primary = true
+# X11 programs drawn at the screen's own pixels instead of stretched (sharp
+# on a scaled screen), told the main screen's scale through Xft.dpi to size
+# themselves; some may look small. Left out: false.
+# sharp_x11 = false
+# Per-screen settings, by name (`wlr-randr` lists them):
+# [display.screens."HDMI-A-1"]
+# scale = 1
+# position = "2560,0"
+# Variable refresh rate: "off", "games" (while a window is full screen) or
+# "always"; left out: off.
+# vrr = "games"
+# Turned off, as if it were not plugged in; one screen always stays on.
+# enabled = false
+
+[input]
+# Keyboard layouts (xkeyboard-config names), comma-separated with variants
+# in matching positions. Left out: the system's (`localectl`).
+# keyboard_layout = "us"
+# keyboard_variant = "intl"
+# Layout switch key: "ctrl_space", "alt_shift", "caps_lock", or "" for none.
+keyboard_switch_key = "alt_shift"
+tap_to_click = true
+natural_scroll = false
+# mouse_natural_scroll = false
+# Pointer speed, from -1 (slow) to 1 (fast); left out: 0. Acceleration moves
+# the pointer further for a faster movement; left out: the device's own.
+# mouse_speed = 0.0
+# mouse_acceleration = true
+# touchpad_speed = 0.0
+# touchpad_acceleration = true
+# How far a step of the wheel scrolls, times the usual (1); left out: 1.
+# mouse_scroll_speed = 1.0
+# The primary button on the right, for the left hand; left out: false.
+# left_handed = false
+# Pasting the selected text with the middle button, in every program; takes
+# effect at the next login. Left out: true.
+# middle_click_paste = true
+# Shaking the pointer makes it big for a moment; how hard a shake must be,
+# from 1 (a little) to 5 (a lot). Left out: off, and 3.
+# shake_to_find = false
+# shake_sensitivity = 3
+# Shaking the pointer quickly back and forth makes it big for a moment, so
+# it's easy to find, as on El Capitan. Left out: false.
+# shake_to_find = false
+
+[game_keys]
+# The function keys among the shortcuts (F3, F4, F11 on Sea Lion), pressed
+# alone, go to a full-screen window instead, and to the games named here by
+# app ID (an X11 program's WM_CLASS); * matches anything. With all_x11, every
+# X11 program gets them, as games under Wine do.
+games = ["steam_app_*", "Minecraft*"]
+all_x11 = false
+
+[lock]
+# The lock screen checks the password with PAM, using this /etc/pam.d/
+# service.
+pam_service = "login"
+password_placeholder = "Password"
+
+[authentication]
+# Wording of the polkit password dialog.
+password_placeholder = "Password"
+button = "OK"
+cancel = "Cancel"
+icon = "dialog-password"
+
+[idle]
+# Idle times before locking, screen blanking and sleep; 0 means never. Idle
+# inhibitors (video, calls) are respected.
+lock_after_seconds = 600
+screen_off_after_seconds = 600
+sleep_after_seconds = 0
+lock_before_sleep = true
+
+[power]
+# Closing the lid: "sleep" leaves it to the system (logind's
+# HandleLidSwitch, usually sleep), "lock" only locks the screen, "nothing"
+# does nothing. Needs UPower to see the lid.
+lid_closed = "sleep"
+# While the lid is closed and another screen is on, turn the built-in screen
+# off; it comes back when the lid opens.
+lid_turns_off_screen = false
+
+[session]
+# Reload the shell when its files change on disk (for development).
+reload_shell_on_change = false
+# Programs started with the desktop; missing ones are skipped.
+autostart = [["nm-applet", "--indicator"]]
+# Also start ~/.config/autostart entries (needs `dex`).
+users_autostart = true
+# Write one line to the journal when a program with a window closes or is
+# cut off, to find out later why it went away:
+#   journalctl --user -t mavernix-compositor
+note_closed_programs = true
+# Start programs from the Dock, the app grid and the search as their own
+# systemd services, with a line in the journal when one starts and how it
+# ended (quit, error, killed, crashed). Their output goes there too, at most
+# 100 lines every 30 seconds each:
+#   journalctl --user -t mavernix-programs
+note_program_ends = true
+# When the session ends, put the last 100 lines of its logs (session.log and
+# login.log) in the journal, so they are still there after the next login:
+#   journalctl --user -t mavernix-session
+note_session_ends = true
+
+[commands]
+# Keys that run a command, bound in the compositor so they work even when
+# the shell does not. end_session ends it without asking.
+terminal = { key = "<super> KEY_ENTER", run = ["foot"] }
+end_session = { key = "<ctrl> <alt> KEY_BACKSPACE", run = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""] }
+# Brightness (needs `brightnessctl`) and media keys (needs `playerctl`).
+brightness_up = { key = "KEY_BRIGHTNESSUP", run = ["brightnessctl", "set", "+5%"], repeat = true }
+brightness_down = { key = "KEY_BRIGHTNESSDOWN", run = ["brightnessctl", "set", "5%-"], repeat = true }
+play_pause = { key = "KEY_PLAYPAUSE", run = ["playerctl", "play-pause"] }
+next_track = { key = "KEY_NEXTSONG", run = ["playerctl", "next"] }
+previous_track = { key = "KEY_PREVIOUSSONG", run = ["playerctl", "previous"] }
+# Screenshots to the desktop and the clipboard (needs `grim`, `slurp` for a
+# part and `wl-clipboard` for the clipboard).
+screenshot = { key = "KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }
+screenshot_part = { key = "<shift> KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }
