@@ -385,7 +385,10 @@ void FinderWindow::buildUi()
         connect(m, &QAbstractItemModel::rowsRemoved, this, &FinderWindow::scheduleStatus);
         connect(m, &QAbstractItemModel::modelReset, this, &FinderWindow::scheduleStatus);
     }
+    connect(m_model, &QAbstractItemModel::rowsInserted, this, &FinderWindow::syncFolderRoot);
+    connect(m_model, &QAbstractItemModel::layoutChanged, this, &FinderWindow::syncFolderRoot);
     connect(m_model->fs(), &QFileSystemModel::directoryLoaded, this, &FinderWindow::scheduleStatus);
+    connect(m_model->fs(), &QFileSystemModel::directoryLoaded, this, &FinderWindow::syncFolderRoot);
     connect(m_model->fs(), &QFileSystemModel::fileRenamed, this, [](const QString &dir, const QString &from, const QString &to) {
         FileOps::recordRename(QDir(dir).filePath(from), QDir(dir).filePath(to));
     });
@@ -1297,6 +1300,23 @@ void FinderWindow::navigate(const Location &loc, bool record)
         s.setValue(QStringLiteral("Go/RecentFolders"), QStringList(recent.mid(0, 10)));
     }
     applyLocation();
+}
+
+void FinderWindow::syncFolderRoot()
+{
+    const Location &loc = tab().loc;
+    if (loc.kind != Location::Folder || m_list->model() != m_model)
+        return;
+    const QModelIndex idx = m_model->mapFromSource(m_model->fs()->index(loc.path));
+    if (!idx.isValid())
+        return;
+    if (m_list->rootIndex() != idx) {
+        m_list->setRootIndex(idx);
+        m_icons->setRootIndex(idx);
+        m_coverList->setRootIndex(idx);
+        if (m_columns->rootIndex() != idx)
+            m_columns->setRootIndex(idx);
+    }
 }
 
 void FinderWindow::applyLocation()

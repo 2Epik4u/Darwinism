@@ -105,6 +105,7 @@ private:
     void extractTo(const QStringList &archives);
     void applyTheme();
     void applyLocation();
+    void syncFolderRoot();
     void attachModel(QAbstractItemModel *m);
     void watchView(QAbstractItemView *v);
     void updateChrome();
