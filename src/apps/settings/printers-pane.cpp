@@ -60,6 +60,25 @@ QString runCommand(const QString& program, const QStringList& args, int timeoutM
     return QString::fromUtf8(proc.readAllStandardOutput());
 }
 
+QList<DiscoveredPrinter> parseIppfind(const QString& output)
+{
+    QList<DiscoveredPrinter> out;
+    QSet<QString> seen;
+    for (const QString& line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+    {
+        const QStringList parts = line.split(QLatin1Char('\t'));
+        if (parts.size() < 2)
+            continue;
+        const QString name = parts[0].trimmed();
+        const QString uri = parts[1].trimmed();
+        if (uri.isEmpty() || seen.contains(uri))
+            continue;
+        seen.insert(uri);
+        out.append({name, uri, name, QStringLiteral("everywhere")});
+    }
+    return out;
+}
+
 QList<DiscoveredPrinter> parseDriverless(const QString& output)
 {
     QList<DiscoveredPrinter> out;
@@ -567,10 +586,12 @@ void PrintersPane::addPrinterDialog()
         driver_edit->setText(drv.isEmpty() ? QStringLiteral("everywhere") : drv);
     });
 
+    const bool hasIppfind = !QStandardPaths::findExecutable(QStringLiteral("ippfind")).isEmpty();
     auto* proc = new QProcess(&dlg);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), &dlg,
-            [proc, found_list, scan_label, this](int, QProcess::ExitStatus) {
-        const QList<DiscoveredPrinter> list = parseDriverless(QString::fromUtf8(proc->readAllStandardOutput()));
+            [proc, found_list, scan_label, hasIppfind, this](int, QProcess::ExitStatus) {
+        const QString out = QString::fromUtf8(proc->readAllStandardOutput());
+        const QList<DiscoveredPrinter> list = hasIppfind ? parseIppfind(out) : parseDriverless(out);
         const QIcon icon = QIcon::fromTheme(QStringLiteral("printer"));
         for (const DiscoveredPrinter& d : list)
         {
@@ -585,7 +606,12 @@ void PrintersPane::addPrinterDialog()
         else
             scan_label->setText(word("printers_found", "Select a printer below or enter an address:"));
     });
-    if (!QStandardPaths::findExecutable(QStringLiteral("driverless")).isEmpty())
+    if (hasIppfind)
+        proc->start(QStringLiteral("ippfind"),
+                    {QStringLiteral("-T"), QStringLiteral("3"), QStringLiteral("-x"), QStringLiteral("sh"),
+                     QStringLiteral("-c"), QStringLiteral("printf \"%s\\t%s\\n\" \"$IPPFIND_SERVICE_NAME\" \"$IPPFIND_SERVICE_URI\""),
+                     QStringLiteral(";")});
+    else if (!QStandardPaths::findExecutable(QStringLiteral("driverless")).isEmpty())
         proc->start(QStringLiteral("driverless"), {QStringLiteral("list")});
     else
         scan_label->setText(word("printers_manual_hint", "Enter the printer's address (IPP/IPPS/Socket):"));
