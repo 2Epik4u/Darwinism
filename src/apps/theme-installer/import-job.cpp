@@ -73,7 +73,7 @@ QString ImportJob::logPath() const
     {
         cache = QDir::homePath() + QStringLiteral("/.cache");
     }
-    return cache + QStringLiteral("/mavernix/theme-installer.log");
+    return cache + QStringLiteral("/darwinism/theme-installer.log");
 }
 
 void ImportJob::log(const QString& text) const
@@ -271,7 +271,7 @@ void ImportJob::useDesktop(const QString& name)
         {
             return;
         }
-        switch_problem = tr("The desktop could not be switched: mavernix-switch could not be started (%1). "
+        switch_problem = tr("The desktop could not be switched: darwinism-switch could not be started (%1). "
                             "Choose it in Settings, Theme, or log out and in.")
                              .arg(switching->errorString());
         log(QStringLiteral("window: ") + switch_problem);
@@ -300,11 +300,11 @@ void ImportJob::useDesktop(const QString& name)
         }
         switch_problem =
             tr("The desktop could not be switched: %1")
-                .arg(errors.isEmpty() ? tr("mavernix-switch ended with status %1.").arg(exit_code) : errors);
+                .arg(errors.isEmpty() ? tr("darwinism-switch ended with status %1.").arg(exit_code) : errors);
         log(QStringLiteral("window: switching failed with status %1").arg(exit_code));
         emit switchChanged();
     });
-    switching->start(QStringLiteral("mavernix-switch"), {name});
+    switching->start(QStringLiteral("darwinism-switch"), {name});
     emit switchChanged();
 }
 

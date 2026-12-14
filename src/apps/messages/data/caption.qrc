@@ -1,0 +1,34 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/caption">
+    <file alias="close-disabled.png">caption/close-disabled.png</file>
+    <file alias="close-disabled@2x.png">caption/close-disabled@2x.png</file>
+    <file alias="close-hover.png">caption/close-hover.png</file>
+    <file alias="close-hover@2x.png">caption/close-hover@2x.png</file>
+    <file alias="close-inactive.png">caption/close-inactive.png</file>
+    <file alias="close-inactive@2x.png">caption/close-inactive@2x.png</file>
+    <file alias="close-normal.png">caption/close-normal.png</file>
+    <file alias="close-normal@2x.png">caption/close-normal@2x.png</file>
+    <file alias="close-pressed.png">caption/close-pressed.png</file>
+    <file alias="close-pressed@2x.png">caption/close-pressed@2x.png</file>
+    <file alias="maximize-disabled.png">caption/maximize-disabled.png</file>
+    <file alias="maximize-disabled@2x.png">caption/maximize-disabled@2x.png</file>
+    <file alias="maximize-hover.png">caption/maximize-hover.png</file>
+    <file alias="maximize-hover@2x.png">caption/maximize-hover@2x.png</file>
+    <file alias="maximize-inactive.png">caption/maximize-inactive.png</file>
+    <file alias="maximize-inactive@2x.png">caption/maximize-inactive@2x.png</file>
+    <file alias="maximize-normal.png">caption/maximize-normal.png</file>
+    <file alias="maximize-normal@2x.png">caption/maximize-normal@2x.png</file>
+    <file alias="maximize-pressed.png">caption/maximize-pressed.png</file>
+    <file alias="maximize-pressed@2x.png">caption/maximize-pressed@2x.png</file>
+    <file alias="minimize-disabled.png">caption/minimize-disabled.png</file>
+    <file alias="minimize-disabled@2x.png">caption/minimize-disabled@2x.png</file>
+    <file alias="minimize-hover.png">caption/minimize-hover.png</file>
+    <file alias="minimize-hover@2x.png">caption/minimize-hover@2x.png</file>
+    <file alias="minimize-inactive.png">caption/minimize-inactive.png</file>
+    <file alias="minimize-inactive@2x.png">caption/minimize-inactive@2x.png</file>
+    <file alias="minimize-normal.png">caption/minimize-normal.png</file>
+    <file alias="minimize-normal@2x.png">caption/minimize-normal@2x.png</file>
+    <file alias="minimize-pressed.png">caption/minimize-pressed.png</file>
+    <file alias="minimize-pressed@2x.png">caption/minimize-pressed@2x.png</file>
+</qresource>
+</RCC>

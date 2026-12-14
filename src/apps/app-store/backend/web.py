@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-USER_AGENT = "Mavernix-App-Store"
+USER_AGENT = "Darwinism-App-Store"
 TIMEOUT_SECONDS = 30
 CHUNK_BYTES = 64 * 1024
 
@@ -32,9 +32,9 @@ class StoreProblem(Exception):
 
 
 def api_base():
-    # MAVERNIX_APP_STORE_API points the store at another copy of GitHub's API,
+    # DARWINISM_APP_STORE_API points the store at another copy of GitHub's API,
     # such as the tests' local server.
-    return os.environ.get("MAVERNIX_APP_STORE_API", "https://api.github.com").rstrip("/")
+    return os.environ.get("DARWINISM_APP_STORE_API", "https://api.github.com").rstrip("/")
 
 
 def safe_file_name(text):
@@ -45,7 +45,7 @@ def safe_file_name(text):
 
 def cache_folder():
     cache = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(cache) / "mavernix" / "app-store"
+    return Path(cache) / "darwinism" / "app-store"
 
 
 def _request(url, headers=None):
@@ -72,7 +72,7 @@ def _open(request):
 
 
 def get_json(path):
-    """The API's answer for `path` (such as "orgs/Mavernix/repos"), from the cache if it hasn't changed."""
+    """The API's answer for `path` (such as "orgs/Darwinism/repos"), from the cache if it hasn't changed."""
     url = f"{api_base()}/{path}"
     kept_file = cache_folder() / "answers" / (hashlib.sha256(url.encode()).hexdigest() + ".json")
     kept = None

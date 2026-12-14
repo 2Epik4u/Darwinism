@@ -335,7 +335,7 @@ class output_t : public wf::per_output_plugin_instance_t
     };
     void attach(wayfire_view view)
     {
-        if (view->get_app_id() != "mavernix-dock-shelf" || view->get_output() != output)
+        if (view->get_app_id() != "darwinism-dock-shelf" || view->get_output() != output)
             return;
         auto manager = view->get_transformed_node();
         if (manager->get_transformer<node_t>())
@@ -345,7 +345,7 @@ class output_t : public wf::per_output_plugin_instance_t
         // Both surfaces share the overlay layer; the icons must remain above the shelf.
         for (auto other : wf::get_core().get_all_views())
         {
-            if (other->get_app_id() == "mavernix-dock" && other->is_mapped() && other->get_output() == output)
+            if (other->get_app_id() == "darwinism-dock" && other->is_mapped() && other->get_output() == output)
             {
                 auto root = other->get_root_node();
                 if (root->parent() == view->get_root_node()->parent())

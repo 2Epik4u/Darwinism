@@ -31,9 +31,9 @@ import bundles  # noqa: E402
 import catalog  # noqa: E402
 import web  # noqa: E402
 
-ORGANISATION = "Mavernix"
-TOPIC = "mavernix-app"
-EXTENSIONS = "mavernix-extensions"
+ORGANISATION = "Darwinism"
+TOPIC = "darwinism-app"
+EXTENSIONS = "darwinism-extensions"
 
 EXTENSION_INDEX = """
 [echo]
@@ -109,7 +109,7 @@ class AppStoreTestCase(unittest.TestCase):
         self.address = f"http://127.0.0.1:{self.server.server_address[1]}"
 
         self.saved_environment = dict(os.environ)
-        os.environ["MAVERNIX_APP_STORE_API"] = f"{self.address}/api"
+        os.environ["DARWINISM_APP_STORE_API"] = f"{self.address}/api"
         os.environ["XDG_CACHE_HOME"] = str(self.folder / "cache")
         os.environ["XDG_DATA_HOME"] = str(self.folder / "data")
         os.environ["XDG_CONFIG_HOME"] = str(self.folder / "config")
@@ -213,14 +213,14 @@ class AppStoreTestCase(unittest.TestCase):
 
     def downloads(self):
         """What is in the cache's folder of downloads."""
-        folder = Path(os.environ["XDG_CACHE_HOME"]) / "mavernix" / "app-store" / "downloads"
+        folder = Path(os.environ["XDG_CACHE_HOME"]) / "darwinism" / "app-store" / "downloads"
         return list(folder.iterdir()) if folder.is_dir() else []
 
     def find_extension(self, name="echo"):
         return {item["name"]: item for item in catalog.find_extensions(ORGANISATION, EXTENSIONS)}[name]
 
     def extension_folder(self, name="echo"):
-        return Path(os.environ["XDG_CONFIG_HOME"]) / "mavernix" / "extensions" / name
+        return Path(os.environ["XDG_CONFIG_HOME"]) / "darwinism" / "extensions" / name
 
     def find(self, name="tuner"):
         return {app["name"]: app for app in catalog.find_apps(ORGANISATION, TOPIC)}[name]
@@ -231,7 +231,7 @@ class AppStoreTestCase(unittest.TestCase):
         return steps
 
     def app_folder(self, name="tuner"):
-        return Path(os.environ["XDG_DATA_HOME"]) / "mavernix" / "apps" / name
+        return Path(os.environ["XDG_DATA_HOME"]) / "darwinism" / "apps" / name
 
     def entry(self, name="tuner"):
         return Path(os.environ["XDG_DATA_HOME"]) / "applications" / f"{name}.desktop"
@@ -311,7 +311,7 @@ class TestInstalling(AppStoreTestCase):
         entry = self.entry().read_text().splitlines()
         self.assertIn(f"Exec={program} %U", entry)
         self.assertIn(f"Icon={self.app_folder() / 'icon.svg'}", entry)
-        self.assertIn("X-Mavernix-App-Store=tuner", entry)
+        self.assertIn("X-Darwinism-App-Store=tuner", entry)
         self.assertNotIn("TryExec=tuner", entry)
         # Only the main group changes; other groups keep their own lines.
         self.assertIn("Exec=tuner --quiet", entry)
@@ -344,7 +344,7 @@ class TestInstalling(AppStoreTestCase):
         self.publish(bundle=make_bundle({"../../escaped": "gotcha", **GOOD_BUNDLE}))
         with self.assertRaisesRegex(web.StoreProblem, "won't unpack"):
             self.install()
-        self.assertFalse((Path(os.environ["XDG_DATA_HOME"]) / "mavernix" / "escaped").exists())
+        self.assertFalse((Path(os.environ["XDG_DATA_HOME"]) / "darwinism" / "escaped").exists())
         self.assertEqual(bundles.installed_apps(), {})
 
     def test_a_bundle_in_the_wrong_folder_is_refused(self):
@@ -446,7 +446,7 @@ icon = "echo.svg"
     def test_a_tag_with_a_slash_stays_one_folder_in_the_cache(self):
         self.publish_extensions(version="rel/1")
         self.find_extension()
-        cached = Path(os.environ["XDG_CACHE_HOME"]) / "mavernix" / "app-store" / "extensions"
+        cached = Path(os.environ["XDG_CACHE_HOME"]) / "darwinism" / "app-store" / "extensions"
         self.assertEqual([folder.name for folder in cached.iterdir()], ["vrel_1"])
 
     def test_a_manifest_that_is_not_toml_installs_nothing(self):
@@ -632,7 +632,7 @@ class TestCommandLine(AppStoreTestCase):
     def test_without_github_the_installed_apps_still_show(self):
         self.publish()
         self.run_back_end("install", ORGANISATION, TOPIC, "tuner")
-        os.environ["MAVERNIX_APP_STORE_API"] = "http://127.0.0.1:1/api"
+        os.environ["DARWINISM_APP_STORE_API"] = "http://127.0.0.1:1/api"
         code, events = self.run_back_end("catalog", ORGANISATION, TOPIC)
         self.assertEqual(code, 0)
         self.assertIn("Couldn't reach", events[0]["problem"])

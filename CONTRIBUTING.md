@@ -10,10 +10,10 @@ To find your way around, [how the desktop is put together](docs/architecture.md)
 
 ## Please don't commit Apple's files
 
-Mavernix doesn't ship any Apple software or artwork, and it needs to stay that way. So please don't add any of these to the repository:
+Darwinism doesn't ship any Apple software or artwork, and it needs to stay that way. So please don't add any of these to the repository:
 
 - an installer, a disk image, or anything unpacked from one
-- a picture, icon, sound, font or desktop picture taken from those files, or a theme made from them. That includes the Sea Lion themes the Theme Installer writes into `~/.local/share/mavernix/`.
+- a picture, icon, sound, font or desktop picture taken from those files, or a theme made from them. That includes the Sea Lion themes the Theme Installer writes into `~/.local/share/darwinism/`.
 - a screenshot or recording that shows them
 - data decoded from them and pasted into a source file or a test
 
@@ -41,7 +41,7 @@ ruff check .                                              # Python (ruff.toml)
 clang-format --dry-run --Werror $(git ls-files '*.cpp' '*.hpp')   # C++ layout (.clang-format)
 ```
 
-Changed a theme or the theme format? `mavernix-check-theme FOLDER` checks a theme against the format (see the [themes](docs/themes/README.md#checking-a-theme) page). CI runs the build, the tests and both checks on every pull request.
+Changed a theme or the theme format? `darwinism-check-theme FOLDER` checks a theme against the format (see the [themes](docs/themes/README.md#checking-a-theme) page). CI runs the build, the tests and both checks on every pull request.
 
 ## How we write code
 
@@ -59,8 +59,8 @@ Changed a theme or the theme format? `mavernix-check-theme FOLDER` checks a them
 
 Please use the bug report form on GitHub. It asks for your distribution, your Wayfire and Quickshell versions, and the end of the logs:
 
-- `$XDG_RUNTIME_DIR/mavernix/session.log` and `login.log`
-- for the Theme Installer, `~/.cache/mavernix/theme-installer.log`
+- `$XDG_RUNTIME_DIR/darwinism/session.log` and `login.log`
+- for the Theme Installer, `~/.cache/darwinism/theme-installer.log`
 
 Found a security problem? Please report it privately to the maintainers instead, as [SECURITY.md](SECURITY.md) explains.
 

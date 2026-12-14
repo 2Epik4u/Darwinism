@@ -2,7 +2,7 @@
 // program that had a window loses its connection to the compositor, so a
 // program that "just closed" can be looked up afterwards:
 //
-//   journalctl --user -t mavernix-compositor
+//   journalctl --user -t darwinism-compositor
 //
 // The line names the program and its windows' app id, says how long it was
 // connected and how many of its windows were still open, and who ended the
@@ -210,7 +210,7 @@ class plugin_t : public wf::plugin_interface_t
   public:
     void init() override
     {
-        openlog("mavernix-compositor", 0, LOG_USER);
+        openlog("darwinism-compositor", 0, LOG_USER);
 
         wl_display* display = wf::get_core().display;
         wl_client* client;

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+GenericName=Notes
+Comment=Write notes
+Exec=darwinism-notes %F
+Icon=darwinism-notes
+Terminal=false
+Categories=Office;Utility;
+Keywords=note;notes;memo;
+StartupWMClass=Notes

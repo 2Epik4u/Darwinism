@@ -51,7 +51,7 @@ Fedora.
 %autosetup
 
 %build
-%cmake -GNinja -DCRASH_HANDLER=OFF -DBUILD_TESTING=ON -DDISTRIBUTOR="Mavernix (Fedora)" -DGIT_REVISION=%{commit} -DINSTALL_QMLDIR=%{_qt6_qmldir}
+%cmake -GNinja -DCRASH_HANDLER=OFF -DBUILD_TESTING=ON -DDISTRIBUTOR="Darwinism (Fedora)" -DGIT_REVISION=%{commit} -DINSTALL_QMLDIR=%{_qt6_qmldir}
 %cmake_build
 
 %install

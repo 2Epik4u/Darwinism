@@ -119,7 +119,13 @@ Scope {
         show(notice)
     }
 
+    property bool paused: false
+
     function show(notification) {
+        if (paused && !(notification.fromShell ?? false)) {
+            keep(notification)
+            return
+        }
         if (sounds !== null) {
             sounds.play("message")
         }

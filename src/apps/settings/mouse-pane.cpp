@@ -18,7 +18,7 @@
 
 // Rewrites the compositor's settings from the config and the user's choices
 // (on the path from src/session/start-desktop); the compositor follows at once.
-static const QString reconfigure_command = QStringLiteral("mavernix-reconfigure");
+static const QString reconfigure_command = QStringLiteral("darwinism-reconfigure");
 
 // The compositor's pointer speed runs from -1 to 1; the slider has this many
 // stops to each side of the middle.

@@ -9,17 +9,17 @@ theme = "sea-lion"
 [window]
 button_side = "left"
 button_order = ["close", "minimize", "maximize"]
-joined_tool_bar_apps = ["mavernix-settings", "mavernix-app-store", "bandstand", "org.kde.dolphin", "org.kde.konsole"]
+joined_tool_bar_apps = ["darwinism-settings", "darwinism-app-store", "bandstand", "org.kde.dolphin", "org.kde.konsole"]
 
 [panel]
 left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
 quit_label = "Quit %1"
 logo_menu = [
-    { label = "About This Mac", command = ["mavernix-about"] },
+    { label = "About This Mac", command = ["darwinism-about"] },
     { separator = true },
-    { label = "System Preferences…", command = ["mavernix-settings"] },
-    { label = "App Store…", command = ["mavernix-app-store"] },
+    { label = "System Preferences…", command = ["darwinism-settings"] },
+    { label = "App Store…", command = ["darwinism-app-store"] },
     { separator = true },
     { label = "Dock", special = "dock" },
     { separator = true },
@@ -41,7 +41,7 @@ clock_menu_date_format = "dddd, MMMM d, yyyy"
 # is changed in System Preferences, Desktop.
 [[desktop_menus.menus]]
 entries = [
-    { label = "System Preferences…", command = ["mavernix-settings", "desktop"] },
+    { label = "System Preferences…", command = ["darwinism-settings", "desktop"] },
     { separator = true },
     { label = "Empty Trash…", action = "empty_trash" },
 ]
@@ -50,7 +50,7 @@ entries = [
 title = "File"
 entries = [
     { label = "New Window", command = ["gio", "open", "~"] },
-    { label = "New Folder", command = ["mavernix-file-action", "new-folder", "~/Desktop", "untitled folder"] },
+    { label = "New Folder", command = ["darwinism-file-action", "new-folder", "~/Desktop", "untitled folder"] },
     { separator = true },
     { label = "Find", action = "search" },
 ]
@@ -136,8 +136,8 @@ groups = [
         { name = "Home", icon = "user-home", folder = "~", view = "list", order = "name" },
         { name = "App Grid", icon = "view-app-grid", shell = "app_grid" },
         "foot",
-        "mavernix-app-store",
-        "mavernix-settings",
+        "darwinism-app-store",
+        "darwinism-settings",
     ],
     [
         # Utilities gathers the programs of the System category, as the
@@ -362,7 +362,7 @@ key = "<super> <shift> KEY_3"
 run = [
     "sh",
     "-c",
-    "f=\"$HOME/Desktop/Screen Shot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }",
+    "f=\"$HOME/Desktop/Screen Shot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; darwinism-sound screen-capture; }",
 ]
 
 [commands.screenshot_part]
@@ -370,19 +370,19 @@ key = "<super> <shift> KEY_4"
 run = [
     "sh",
     "-c",
-    "f=\"$HOME/Desktop/Screen Shot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }",
+    "f=\"$HOME/Desktop/Screen Shot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; darwinism-sound screen-capture; }",
 ]
 
 [commands.screenshot_to_clipboard]
 key = "<ctrl> <super> <shift> KEY_3"
-run = ["sh", "-c", "grim - | wl-copy --type image/png && mavernix-sound screen-capture"]
+run = ["sh", "-c", "grim - | wl-copy --type image/png && darwinism-sound screen-capture"]
 
 [commands.screenshot_part_to_clipboard]
 key = "<ctrl> <super> <shift> KEY_4"
 run = [
     "sh",
     "-c",
-    "grim -g \"$(slurp)\" - | wl-copy --type image/png && mavernix-sound screen-capture",
+    "grim -g \"$(slurp)\" - | wl-copy --type image/png && darwinism-sound screen-capture",
 ]
 
 [status.volume]
@@ -414,7 +414,7 @@ critical_text = "Your computer will sleep soon unless plugged into a power outle
 search = ""
 
 [about]
-# The About This Computer window (mavernix-about): the original's About This
+# The About This Computer window (darwinism-about): the original's About This
 # Mac, on a PC. Its name is the window's title and the program's name in the
 # dock.
 name = "About This Mac"
@@ -438,7 +438,7 @@ keep_idle_buttons = true
 # update_command = ["…"]
 # more_command = ["…"]
 # The closing lines, with facts in braces as above.
-footer = ["Mavernix", "A desktop for Linux, after OS X 10.9"]
+footer = ["Darwinism", "A desktop for Linux, after OS X 10.9"]
 
 [about.words]
 processor = "Processor"

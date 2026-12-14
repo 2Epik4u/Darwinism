@@ -1,6 +1,6 @@
 # How the desktop is put together
 
-Mavernix is built from existing parts. [Wayfire](https://github.com/WayfireWM/wayfire) is the compositor, [Quickshell](https://quickshell.org) runs the shell, and Qt draws the desktop's own programs. Our code adds what none of them has: the panel, dock and overlays, a few compositor plugins, the session that ties it all together, and a theme format that every part reads.
+Darwinism is built from existing parts. [Wayfire](https://github.com/WayfireWM/wayfire) is the compositor, [Quickshell](https://quickshell.org) runs the shell, and Qt draws the desktop's own programs. Our code adds what none of them has: the panel, dock and overlays, a few compositor plugins, the session that ties it all together, and a theme format that every part reads.
 
 ## Three layers
 
@@ -27,34 +27,34 @@ One rule keeps these apart: you should be able to make a different desktop with 
 
 ## How they talk
 
-1. **At login**, `start-desktop` reads the chosen desktop config and finds its theme. Then `configure-desktop` writes the session's state into `$XDG_RUNTIME_DIR/mavernix/`:
+1. **At login**, `start-desktop` reads the chosen desktop config and finds its theme. Then `configure-desktop` writes the session's state into `$XDG_RUNTIME_DIR/darwinism/`:
    - `session.ini`: Wayfire's settings (`make_wayfire_config.py`). They load our plugins and tell them where the theme's folder is.
    - `shell.json`: the config and the theme, for the shell and the programs (`make_shell_config.py`).
    - toolkit themes for GTK and Qt programs, made from the theme's `[controls]` (`make_app_theme.py`).
    - desktop entries for the desktop's own programs, and the environment for everything started in the session.
 
    Then it becomes Wayfire, and Wayfire starts the shell.
-2. **The shell and the programs** read `shell.json`. Its path is in `DESKTOP_SHELL_SETTINGS`. When you change something while the desktop runs (the dock's contents, anything in the settings window), it goes into your own file, `~/.config/mavernix/NAME.json`. That file is laid over the config at the next start, and the shell watches it.
+2. **The shell and the programs** read `shell.json`. Its path is in `DESKTOP_SHELL_SETTINGS`. When you change something while the desktop runs (the dock's contents, anything in the settings window), it goes into your own file, `~/.config/darwinism/NAME.json`. That file is laid over the config at the next start, and the shell watches it.
 3. **The shell and the compositor** talk over Wayfire's IPC socket. The shell asks for things like window pictures and desktop switches, and the compositor's plugins report back.
-4. **Switching desktop** while the session runs (`mavernix-switch NAME`, or the Theme pane in the settings window) runs `configure-desktop` again and restarts the shell. The compositor rereads its settings on its own.
+4. **Switching desktop** while the session runs (`darwinism-switch NAME`, or the Theme pane in the settings window) runs `configure-desktop` again and restarts the shell. The compositor rereads its settings on its own.
 
 ## Where things are installed
 
 | Path | What |
 |---|---|
-| `PREFIX/lib/mavernix/session/` | the session's scripts, plus `paths.sh` and `paths.py`. Meson writes those two, and they tell the scripts where everything else is |
-| `PREFIX/lib/mavernix/bin/` | the desktop's own programs, put on the session's `PATH` |
-| `PREFIX/lib/mavernix/wayfire/` | the compositor plugins |
-| `PREFIX/lib/mavernix/qml/` | the shell's native module |
-| `PREFIX/share/mavernix/` | the shell's QML, the programs' QML, configs, themes, looks, sounds, the plugins' option descriptions |
-| `PREFIX/share/wayland-sessions/mavernix.desktop` | the entry on the login screen |
+| `PREFIX/lib/darwinism/session/` | the session's scripts, plus `paths.sh` and `paths.py`. Meson writes those two, and they tell the scripts where everything else is |
+| `PREFIX/lib/darwinism/bin/` | the desktop's own programs, put on the session's `PATH` |
+| `PREFIX/lib/darwinism/wayfire/` | the compositor plugins |
+| `PREFIX/lib/darwinism/qml/` | the shell's native module |
+| `PREFIX/share/darwinism/` | the shell's QML, the programs' QML, configs, themes, looks, sounds, the plugins' option descriptions |
+| `PREFIX/share/wayland-sessions/darwinism.desktop` | the entry on the login screen |
 
 ## The user's files
 
 | Path | What |
 |---|---|
-| `~/.config/mavernix/desktop` | which desktop starts |
-| `~/.config/mavernix/NAME.json` | what the user changed in desktop NAME |
-| `~/.config/mavernix/extensions/` | the user's extensions |
-| `~/.local/share/mavernix/apps/` | the apps installed from the App Store, each with a desktop entry in `~/.local/share/applications/` |
-| `~/.local/share/mavernix/themes/` | the user's themes, including the imported Sea Lion theme. These are checked before the installed ones |
+| `~/.config/darwinism/desktop` | which desktop starts |
+| `~/.config/darwinism/NAME.json` | what the user changed in desktop NAME |
+| `~/.config/darwinism/extensions/` | the user's extensions |
+| `~/.local/share/darwinism/apps/` | the apps installed from the App Store, each with a desktop entry in `~/.local/share/applications/` |
+| `~/.local/share/darwinism/themes/` | the user's themes, including the imported Sea Lion theme. These are checked before the installed ones |

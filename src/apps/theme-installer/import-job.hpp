@@ -7,7 +7,7 @@
 // from a slow disk) and switching desktop all run beside the window.
 //
 // What happens is written to the log the back end writes too,
-// ~/.cache/mavernix/theme-installer.log.
+// ~/.cache/darwinism/theme-installer.log.
 
 #pragma once
 

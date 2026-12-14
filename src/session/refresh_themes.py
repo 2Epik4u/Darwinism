@@ -19,7 +19,7 @@ LOOKS_DIR = INSTALLER_DIR / "looks"
 
 
 def main():
-    themes = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "mavernix" / "themes"
+    themes = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "darwinism" / "themes"
     if not LOOKS_DIR.is_dir() or not themes.is_dir():
         return
     sys.path.insert(0, str(INSTALLER_DIR))

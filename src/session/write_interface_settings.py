@@ -4,13 +4,13 @@ window buttons, where GTK reads them.
     python write_interface_settings.py SHELL-SETTINGS.json [--window-buttons-only]
 
 GTK, the portal and others read these from dconf. start-desktop points
-DCONF_PROFILE at a database of this session's own ("mavernix"), so Plasma's
+DCONF_PROFILE at a database of this session's own ("darwinism"), so Plasma's
 choices do not show here and Plasma's store is not touched.
 
 The button layout must be written: left out, GTK header bars get the
 schema's default of a close button only. It comes from [gtk] button_side and
 button_order, falling back to [window]. `--window-buttons-only` writes it
-alone, for mavernix-reconfigure.
+alone, for darwinism-reconfigure.
 
 Without `gsettings` it changes nothing.
 """

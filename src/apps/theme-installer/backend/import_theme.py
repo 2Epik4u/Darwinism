@@ -19,12 +19,12 @@
 Each look is a folder in looks/ (look.toml says what is in it). SOURCE is
 whatever its look.toml recognises: for Sea Lion, "Install OS X Mavericks.app",
 its InstallESD.dmg, or a disk image made from either. The import writes the
-look's themes into ~/.local/share/mavernix/themes/ and its desktops into
-~/.local/share/mavernix/config/, where the session finds them.
+look's themes into ~/.local/share/darwinism/themes/ and its desktops into
+~/.local/share/darwinism/config/, where the session finds them.
 
 What it is doing is reported on standard output, one JSON object per line,
 for the import window to show (see Report below), and written to
-~/.cache/mavernix/theme-installer.log. The work that reads the installer runs
+~/.cache/darwinism/theme-installer.log. The work that reads the installer runs
 in a sandbox when bubblewrap is installed: no network, and the whole file
 system read-only except the import's own two folders.
 """
@@ -272,11 +272,11 @@ def user_folder(variable, fallback):
 
 
 def themes_dir():
-    return user_folder("XDG_DATA_HOME", ".local/share") / "mavernix" / "themes"
+    return user_folder("XDG_DATA_HOME", ".local/share") / "darwinism" / "themes"
 
 
 def cache_dir():
-    return user_folder("XDG_CACHE_HOME", ".cache") / "mavernix"
+    return user_folder("XDG_CACHE_HOME", ".cache") / "darwinism"
 
 
 def log_path():
@@ -534,10 +534,10 @@ def build(source, work, staging, look_dir, report):
 def check_themes(staging, look, report):
     """Holds the made themes to the theme format. A key it does not know is a
     mistake of the generator, reported but not fatal: the theme still works."""
-    if shutil.which("mavernix-check-theme") is None:
+    if shutil.which("darwinism-check-theme") is None:
         return
     for name in look["themes"]:
-        result = subprocess.run(["mavernix-check-theme", str(staging / name)], capture_output=True, text=True)
+        result = subprocess.run(["darwinism-check-theme", str(staging / name)], capture_output=True, text=True)
         for line in result.stdout.splitlines():
             report.detail(f"Not in the theme format: {line}")
 
@@ -562,7 +562,7 @@ def install(staging, look, report):
 
     # The look's desktops, the one "Use" switches to last: the session starts
     # the latest one added when the user has chosen none.
-    configs = user_folder("XDG_DATA_HOME", ".local/share") / "mavernix" / "config"
+    configs = user_folder("XDG_DATA_HOME", ".local/share") / "darwinism" / "config"
     configs.mkdir(parents=True, exist_ok=True)
     for desktop in reversed(look["desktops"]):
         shutil.copyfile(look["folder"] / f"{desktop}.toml", configs / f"{desktop}.toml")

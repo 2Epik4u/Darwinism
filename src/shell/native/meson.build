@@ -35,7 +35,7 @@ moc_sources = qt.compile_moc(
     dependencies: qt_native,
 )
 
-module_dir = mavernix_libdir / 'qml' / 'Shell' / 'Native'
+module_dir = darwinism_libdir / 'qml' / 'Shell' / 'Native'
 
 shared_module(
     'shellnative',

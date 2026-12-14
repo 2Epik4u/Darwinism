@@ -4,7 +4,7 @@ An app is a repository of the organisation that carries the app topic (both
 come from the desktop config's [app_store]). Everything the store shows comes
 from the repository's latest release:
 
-    mavernix-app.toml     the listing: name, description, icon, screenshots,
+    darwinism-app.toml     the listing: name, description, icon, screenshots,
                           and where the program is inside the bundle
     the files it names    the icon and screenshots
     NAME-x86_64.tar.gz    the bundle the store installs (for this machine's
@@ -29,7 +29,7 @@ from pathlib import Path
 
 import web
 
-LISTING_FILE = "mavernix-app.toml"
+LISTING_FILE = "darwinism-app.toml"
 
 # What a listing must say, and what it may. Without an icon, the store shows
 # the icon theme's plain program.
@@ -54,7 +54,7 @@ def extension_bundle_name(extension_name):
 
 
 def read_listing(text, source):
-    """The listing in `text` (a mavernix-app.toml), checked; `source` names it in problems."""
+    """The listing in `text` (a darwinism-app.toml), checked; `source` names it in problems."""
     try:
         listing = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:

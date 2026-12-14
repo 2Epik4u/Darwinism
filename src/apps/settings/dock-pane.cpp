@@ -1,4 +1,5 @@
 #include "dock-pane.hpp"
+#include "classic-desktop-choices.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -68,6 +69,18 @@ DockPane::DockPane(Choices& choices, QWidget* parent) : QWidget(parent), choices
     form->addRow(magnification,
         with_end_words(magnified_size, word("dock_magnification_min", "Min"), word("dock_magnification_max", "Max")));
     form->addRow(QString(), hides);
+
+    if (classic_desktop::installed(choices))
+    {
+        auto* snow_leopard = new QCheckBox(word("dock_snow_leopard", "Snow Leopard Dock"));
+        const QVariant chosen_look =
+            classic_desktop::setting(choices, QStringLiteral("snow_leopard_dock"), false);
+        snow_leopard->setChecked(chosen_look.toBool() || chosen_look.toString() == QLatin1String("true"));
+        connect(snow_leopard, &QCheckBox::toggled, this, [this](bool on) {
+            classic_desktop::set(this->choices, QStringLiteral("snow_leopard_dock"), on);
+        });
+        form->addRow(QString(), snow_leopard);
+    }
 
     click_minimizes =
         new QCheckBox(word("dock_click_minimizes", "Click the front program's icon to minimize its window"));

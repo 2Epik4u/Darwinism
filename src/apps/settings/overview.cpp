@@ -1,5 +1,7 @@
 #include "overview.hpp"
 
+#include <QFile>
+
 #include <QAbstractButton>
 #include <QColor>
 #include <QIcon>
@@ -173,7 +175,10 @@ Overview::Overview(const QList<QList<Entry>>& groups, const QVariantMap& looks, 
         for (int place = 0; place < group.size(); place++)
         {
             const Entry& entry = group[place];
-            const QIcon icon = QIcon::fromTheme(entry.icon, QIcon::fromTheme(QStringLiteral("preferences-system")));
+            const QIcon icon = entry.icon.startsWith(QLatin1Char('/')) && QFile::exists(entry.icon)
+                ? QIcon(entry.icon)
+                : QIcon::fromTheme(entry.icon.startsWith(QLatin1Char('/')) ? QStringLiteral("preferences-system-notifications") : entry.icon,
+                      QIcon::fromTheme(QStringLiteral("preferences-system")));
             auto* button =
                 new OverviewCell(icon, in_lines(entry.title, QFontMetrics(label_font), widest_label), cell, this);
             button->setFont(label_font);

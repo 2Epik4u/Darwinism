@@ -7,7 +7,7 @@
 // read again, so `apps` always says what is installed.
 //
 // What the back end prints on its error output goes to the log,
-// ~/.cache/mavernix/app-store.log.
+// ~/.cache/darwinism/app-store.log.
 
 #pragma once
 

@@ -43,7 +43,7 @@ PanelWindow {
     readonly property bool inOverlay: raised || (windowReflections && !fullscreenApplication)
     WlrLayershell.layer: inOverlay ? WlrLayer.Overlay : WlrLayer.Top
     // Lets the compositor tell this surface from the shell's others.
-    WlrLayershell.namespace: "mavernix-dock"
+    WlrLayershell.namespace: "darwinism-dock"
 
     readonly property bool fullscreenApplication: ToplevelManager.toplevels.values.some(window =>
         window.fullscreen && window.activated && window.screens.some(screen => screen.name === dock.screen?.name))
@@ -56,8 +56,11 @@ PanelWindow {
     required property var choices
     property var confirmDialog: null
     property var sounds: null
+    property var classic: null
 
-    readonly property var looks: settings.theme.dock
+    readonly property var looks: classic !== null && typeof classic.dockLooks === "function"
+        ? classic.dockLooks(settings.theme.dock, settings.theme_directory)
+        : settings.theme.dock
     readonly property var config: settings.config.dock
     readonly property string themeDirectory: settings.theme_directory
     readonly property var previewFrame: settings.theme.desktop?.icons?.preview_frame ?? null
@@ -84,7 +87,7 @@ PanelWindow {
     onReflectedShelfChanged: Qt.callLater(dock.sendReflectedShelf)
     Process {
         id: reflectionBridge
-        command: ["mavernix-dock-geometry"]
+        command: ["darwinism-dock-geometry"]
         running: dock.windowReflections
         stdinEnabled: true
         onStarted: Qt.callLater(dock.sendReflectedShelf)
@@ -158,11 +161,11 @@ PanelWindow {
         followDrag(windowX, windowY)
     }
 
-    // The application grid's own entry (mavernix-app-grid, written by the
+    // The application grid's own entry (darwinism-app-grid, written by the
     // session's configure-desktop) is kept as the dock's app grid tile, which
     // opens the grid in place: the desktop's own tile if its config has one,
     // the way to put it back once it was taken out.
-    readonly property string appGridEntry: "mavernix-app-grid"
+    readonly property string appGridEntry: "darwinism-app-grid"
     function asShellTile(listedAs) {
         if (listedAs !== appGridEntry) {
             return listedAs
@@ -438,7 +441,7 @@ PanelWindow {
 
     WindowPictures {
         id: windowPictures
-        folder: Quickshell.env("XDG_RUNTIME_DIR") + "/mavernix/window-pictures"
+        folder: Quickshell.env("XDG_RUNTIME_DIR") + "/darwinism/window-pictures"
         // Large enough for the largest icon in device pixels.
         side: Math.round(dock.largestIconSize * (dock.screen?.devicePixelRatio ?? 1))
         badgeShare: dock.minimizedLooks.badge_share ?? 0
@@ -1148,7 +1151,7 @@ PanelWindow {
         anchors { left: true; right: true; bottom: true }
         implicitHeight: dock.looks.icon_shadow !== undefined ? dock.height : dock.shelfHeight
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: "mavernix-dock-shelf"
+        WlrLayershell.namespace: "darwinism-dock-shelf"
         WlrLayershell.layer: WlrLayer.Overlay
         color: "transparent"
         mask: Region {}
@@ -1367,7 +1370,7 @@ PanelWindow {
             readonly property bool small: looks.small_fill !== undefined
                                           && dock.tileSize < looks.small_below_tile_size
 
-            visible: !place.isSeparator && (tile?.running ?? false)
+            visible: !place.isSeparator && ((tile?.running ?? false) || (tile?.alwaysRunning ?? false))
             fill: small ? looks.small_fill : looks.fill
             themeDirectory: dock.themeDirectory
             width: small ? looks.small_width : looks.width

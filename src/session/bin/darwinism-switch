@@ -1,0 +1,14 @@
+#!/bin/sh
+# Switches the running session to another installed desktop config, which
+# also becomes the one started at the next login.
+#
+#   darwinism-switch NAME
+if [ $# -ne 1 ]; then
+    echo "usage: darwinism-switch NAME   (the desktops are the .toml files in ~/.local/share/darwinism/config/ and PREFIX/share/darwinism/config/)" >&2
+    exit 2
+fi
+if [ -z "${DESKTOP_SHELL_SETTINGS:-}" ]; then
+    echo "darwinism-switch: DESKTOP_SHELL_SETTINGS is not set; run it inside the desktop session." >&2
+    exit 1
+fi
+exec "$(dirname "$(readlink -f "$0")")/../configure-desktop" switch "$(dirname "$DESKTOP_SHELL_SETTINGS")" "$1"

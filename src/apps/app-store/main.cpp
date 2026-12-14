@@ -1,4 +1,4 @@
-// The App Store: installs the apps the Mavernix organisation publishes on
+// The App Store: installs the apps the Darwinism organisation publishes on
 // GitHub, for the user alone. A Qt Quick window (qml/) over a Python back end
 // (backend/) that does the fetching and the installing.
 //
@@ -25,7 +25,7 @@ static QVariantMap read_settings()
     const QString path = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
     if (path.isEmpty())
     {
-        std::fprintf(stderr, "mavernix-app-store: DESKTOP_SHELL_SETTINGS is not set. The program is meant to be "
+        std::fprintf(stderr, "darwinism-app-store: DESKTOP_SHELL_SETTINGS is not set. The program is meant to be "
                              "started inside the desktop session, which sets it (start-desktop).\n");
         std::exit(1);
     }
@@ -33,7 +33,7 @@ static QVariantMap read_settings()
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
     {
-        std::fprintf(stderr, "mavernix-app-store: cannot read the settings file %s\n", qPrintable(path));
+        std::fprintf(stderr, "darwinism-app-store: cannot read the settings file %s\n", qPrintable(path));
         std::exit(1);
     }
     return QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
@@ -63,14 +63,14 @@ int main(int argc, char** argv)
 {
     QGuiApplication app(argc, argv);
     // The dock and the panel recognise the window by its desktop entry.
-    QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-app-store"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("darwinism-app-store"));
 
     const QVariantMap settings = read_settings();
     const QVariantMap wishes =
         settings.value(QStringLiteral("config")).toMap().value(QStringLiteral("app_store")).toMap();
-    Store store(wishes.value(QStringLiteral("organisation"), QStringLiteral("Mavernix")).toString(),
-        wishes.value(QStringLiteral("topic"), QStringLiteral("mavernix-app")).toString(),
-        wishes.value(QStringLiteral("extensions_repository"), QStringLiteral("mavernix-extensions")).toString());
+    Store store(wishes.value(QStringLiteral("organisation"), QStringLiteral("Darwinism")).toString(),
+        wishes.value(QStringLiteral("topic"), QStringLiteral("darwinism-app")).toString(),
+        wishes.value(QStringLiteral("extensions_repository"), QStringLiteral("darwinism-extensions")).toString());
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("theme-icon"), new ThemeIconProvider);
@@ -79,7 +79,7 @@ int main(int argc, char** argv)
     engine.load(QStringLiteral(QML_DIRECTORY "/Main.qml"));
     if (engine.rootObjects().isEmpty())
     {
-        std::fprintf(stderr, "mavernix-app-store: could not load %s/Main.qml (messages above)\n", QML_DIRECTORY);
+        std::fprintf(stderr, "darwinism-app-store: could not load %s/Main.qml (messages above)\n", QML_DIRECTORY);
         return 1;
     }
     return app.exec();

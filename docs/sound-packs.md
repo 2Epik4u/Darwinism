@@ -67,7 +67,7 @@ Where freedesktop.org's sound naming specification has a name for an event, that
 | `screen-capture` | a screenshot was taken (with the screenshot keys) |
 | `bell`, `dialog-warning`, `dialog-error` | a program beeps, warns or reports an error (only programs raise these, the desktop itself doesn't yet) |
 
-Anything can play an event, even one you made up: `mavernix-sound EVENT` plays the pack's sound for it, if the pack has one. The command is on the path in every session.
+Anything can play an event, even one you made up: `darwinism-sound EVENT` plays the pack's sound for it, if the pack has one. The command is on the path in every session.
 
 ## Packs that come with the desktop
 

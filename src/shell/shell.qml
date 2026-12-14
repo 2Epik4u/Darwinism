@@ -136,6 +136,15 @@ ShellRoot {
         screen: shell.mainScreen
         settings: shell.settings
         banners: banners
+        classic: classic
+    }
+
+    Classic {
+        id: classic
+        userChoices: userChoices
+        settings: shell.settings
+        shell: shell
+        screen: shell.mainScreen
     }
 
     UserChoices {
@@ -325,7 +334,7 @@ ShellRoot {
         }
     }
 
-    // `mavernix-sound EVENT` runs `qs ipc call sounds play EVENT`.
+    // `darwinism-sound EVENT` runs `qs ipc call sounds play EVENT`.
     IpcHandler {
         target: "sounds"
         function play(event: string): void {
@@ -356,6 +365,7 @@ ShellRoot {
         screen: shell.mainScreen
         settings: shell.settings
         shell: shell
+        classic: classic
         choices: userChoices
         sounds: sounds
         confirmDialog: confirmDialog

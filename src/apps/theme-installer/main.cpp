@@ -1,8 +1,8 @@
 // The Theme Installer: makes the Sea Lion themes from the user's own copy of
 // installer, with a window that shows each step.
 //
-//   mavernix-theme-installer [INSTALLER]
-//   mavernix-theme-installer --whats-new
+//   darwinism-theme-installer [INSTALLER]
+//   darwinism-theme-installer --whats-new
 //
 // INSTALLER (a file dropped on the program's icon) starts the window at that
 // step. --whats-new, used at login (src/session/at_login.py), shows instead
@@ -30,7 +30,7 @@ static QVariantMap read_settings()
     const QString path = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
     if (path.isEmpty())
     {
-        std::fprintf(stderr, "mavernix-theme-installer: DESKTOP_SHELL_SETTINGS is not set. "
+        std::fprintf(stderr, "darwinism-theme-installer: DESKTOP_SHELL_SETTINGS is not set. "
                              "The program is meant to be started inside the desktop session, "
                              "which sets it (start-desktop).\n");
         std::exit(1);
@@ -39,7 +39,7 @@ static QVariantMap read_settings()
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
     {
-        std::fprintf(stderr, "mavernix-theme-installer: cannot read the settings file %s\n", qPrintable(path));
+        std::fprintf(stderr, "darwinism-theme-installer: cannot read the settings file %s\n", qPrintable(path));
         std::exit(1);
     }
 
@@ -50,7 +50,7 @@ int main(int argc, char** argv)
 {
     QGuiApplication application(argc, argv);
     // The dock and the panel recognise the window by its desktop entry.
-    QGuiApplication::setDesktopFileName(QStringLiteral("mavernix-theme-installer"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("darwinism-theme-installer"));
 
     const QVariantMap settings = read_settings();
     const QString first_argument = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();

@@ -16,7 +16,7 @@ OverviewGesture::OverviewGesture(QObject* parent) : QObject(parent)
     {
         return;
     }
-    const QString dir = runtime + QStringLiteral("/mavernix");
+    const QString dir = runtime + QStringLiteral("/darwinism");
     QDir().mkpath(dir);
     socket_path = dir + QStringLiteral("/overview-gesture.sock");
     open_flag_path = dir + QStringLiteral("/overview-open");

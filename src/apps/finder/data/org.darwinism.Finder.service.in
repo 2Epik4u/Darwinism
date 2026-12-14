@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.darwinism.Finder
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/darwinism-finder --dbus

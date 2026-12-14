@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=App Styles
+Comment=Choose how each Darwinism app looks: Snow Leopard, Mavericks or Mojave
+Exec=darwinism-app-styles
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=design;style;theme;snow leopard;mavericks;mojave;classic;
+StartupWMClass=App Styles

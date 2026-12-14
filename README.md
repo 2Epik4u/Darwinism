@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="data/icons/mavernix.svg" alt="Mavernix" width="160">
+  <img src="data/icons/darwinism.svg" alt="Darwinism" width="160">
 </p>
 
 <h1 align="center">Darwinism</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://discord.gg/9JC4cWKzjT"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Join the Mavernix Discord to chat with people who use Mavernix/Darwinism! "></a>
+  <a href="https://discord.gg/9JC4cWKzjT"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Join the Darwinism Discord to chat with people who use Darwinism!"></a>
 </p>
 
 Darwinism is a Linux desktop with a menu bar up top, a dock down below, and windows that cast real shadows, inspired by MacOS. Under the hood it's built on [Wayfire](https://github.com/WayfireWM/wayfire) and [Quickshell](https://quickshell.org).
@@ -48,6 +48,11 @@ Bug reports, themes and docs fixes are all welcome, and you don't need to know a
 ## Docs
 
 [Usage](docs/usage.md) · [Configuration](docs/configuration.md) · [Themes](docs/themes/README.md) · [Looks](docs/looks.md) · [Panel items](docs/panel-items.md) · [Extensions](docs/extensions.md) · [App Store](docs/app-store.md) · [Sound packs](docs/sound-packs.md) · [Architecture](docs/architecture.md)
+
+## Credits
+
+- **[TJdownchurch](https://github.com/TJdownchurch)**: Classic macOS apps (`src/apps/darwin-apps`, `src/apps/finder`, `src/apps/messages`), the shared Aqua widget/theme library (`aqua`), and the Snow Leopard Dock & Mountain Lion Notification Center work.
+- **Mavernix**: Original Wayfire + Quickshell desktop session foundation.
 
 ## License
 

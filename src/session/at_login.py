@@ -87,7 +87,7 @@ def arrange_taking_settings_back(config, state_dir):
         # A value naming our state folder or toolkit theme is left over from
         # a crashed session.
         value = before.get(name)
-        if value is None or "/mavernix/" in value or value == "DesktopTheme":
+        if value is None or "/darwinism/" in value or value == "DesktopTheme":
             settings.append(name)
         else:
             settings.append(f"{name}={value}")
@@ -101,7 +101,7 @@ def arrange_taking_settings_back(config, state_dir):
         logs = [f"--setenv=DESKTOP_STATE_DIR={state_dir}"]
     result = subprocess.run(
         ["systemd-run", "--user", "--collect", "--quiet",
-         "--unit", f"mavernix-after-{compositor}",
+         "--unit", f"darwinism-after-{compositor}",
          "--description", "Takes the desktop session's settings back out after it",
          *logs, script, compositor] + settings,
         capture_output=True, text=True)
@@ -193,7 +193,7 @@ def start_users_programs():
 def placed_launchers_path():
     """Lists the launchers placed on the user's desktop so far."""
     config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(config_home, "mavernix", "placed-on-desktop")
+    return os.path.join(config_home, "darwinism", "placed-on-desktop")
 
 
 def place_launchers_once(config, settings_path):
@@ -254,10 +254,10 @@ def offer_new_theme_imports():
         return
     if not looks:
         return
-    if shutil.which("mavernix-theme-installer") is None:
-        say("a new import of a look would bring something, but mavernix-theme-installer is not on the PATH")
+    if shutil.which("darwinism-theme-installer") is None:
+        say("a new import of a look would bring something, but darwinism-theme-installer is not on the PATH")
         return
-    start(["mavernix-theme-installer", "--whats-new"])
+    start(["darwinism-theme-installer", "--whats-new"])
 
 
 def main():

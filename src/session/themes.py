@@ -39,7 +39,7 @@ def fail(message):
 def user_themes_dir():
     """The user's own themes, which come before the installed ones."""
     data_home = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-    return Path(data_home) / "mavernix" / "themes"
+    return Path(data_home) / "darwinism" / "themes"
 
 
 def theme_folders():
@@ -50,7 +50,7 @@ def theme_folders():
 def joined_themes_dir():
     """Where themes built on another are put together; made anew at every start."""
     cache_home = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(cache_home) / "mavernix" / "joined-themes"
+    return Path(cache_home) / "darwinism" / "joined-themes"
 
 
 def theme_directory(name):

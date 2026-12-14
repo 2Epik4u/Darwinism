@@ -1,15 +1,15 @@
 # Building and installing
 
-**Mavernix 0.1 is made for Arch Linux**, and that's the only place it's built and tested so far (October 2026). Other distributions can work if they have versions like the ones below, but none has been tested yet. Many of them also don't package Quickshell or a recent Wayfire.
+**Darwinism 0.1 is made for Arch Linux**, and that's the only place it's built and tested so far (October 2026). Other distributions can work if they have versions like the ones below, but none has been tested yet. Many of them also don't package Quickshell or a recent Wayfire.
 
-One thing to remember: the compositor plugins only load into the exact Wayfire version they were built against. So whenever Wayfire is updated, rebuild Mavernix too.
+One thing to remember: the compositor plugins only load into the exact Wayfire version they were built against. So whenever Wayfire is updated, rebuild Darwinism too.
 
 ## On Arch Linux
 
-The easy way. The AUR has the latest release as [`mavernix`](https://aur.archlinux.org/packages/mavernix):
+The easy way. The AUR has the latest release as [`darwinism`](https://aur.archlinux.org/packages/darwinism):
 
 ```sh
-yay -S mavernix      # or paru
+yay -S darwinism      # or paru
 ```
 
 Its `PKGBUILD` lives in `packaging/arch/PKGBUILD`. You can also use it to build a release from your own copy of this repository:
@@ -21,7 +21,7 @@ makepkg -si
 
 ## On Fedora
 
-Fedora 44 and 45 have an older Wayfire and Quickshell than Mavernix needs, so `packaging/fedora` builds those too, as packages, along with Mavernix; [its README](../packaging/fedora/README.md) says how. There's no repository to install them from yet.
+Fedora 44 and 45 have an older Wayfire and Quickshell than Darwinism needs, so `packaging/fedora` builds those too, as packages, along with Darwinism; [its README](../packaging/fedora/README.md) says how. There's no repository to install them from yet.
 
 ## What you need
 
@@ -78,13 +78,13 @@ sudo meson install -C build
 
 By default this installs into `/usr/local`. Use `meson setup build --prefix=/usr` if you want `/usr` instead.
 
-The login screen entry goes into `PREFIX/share/wayland-sessions/mavernix.desktop`. Login screens look in `/usr/share/wayland-sessions/`, so with the default prefix you'll need to link it there:
+The login screen entry goes into `PREFIX/share/wayland-sessions/darwinism.desktop`. Login screens look in `/usr/share/wayland-sessions/`, so with the default prefix you'll need to link it there:
 
 ```sh
-sudo ln -s /usr/local/share/wayland-sessions/mavernix.desktop /usr/share/wayland-sessions/
+sudo ln -s /usr/local/share/wayland-sessions/darwinism.desktop /usr/share/wayland-sessions/
 ```
 
-Then log out and pick "Mavernix" on the login screen.
+Then log out and pick "Darwinism" on the login screen.
 
 To remove it again, run `sudo ninja -C build uninstall`.
 
@@ -105,7 +105,7 @@ The container has no sound, network or battery services, so those panel items wo
 Once it's installed, you can run the desktop as a window inside any Wayland desktop. It doesn't change anything outside the window, and it ends when you close the window:
 
 ```sh
-WLR_BACKENDS=wayland /usr/local/lib/mavernix/session/start-desktop plain
+WLR_BACKENDS=wayland /usr/local/lib/darwinism/session/start-desktop plain
 ```
 
-Notifications and application menus then go to the outer desktop, if it handles them. The log is in `$XDG_RUNTIME_DIR/mavernix/session.log`.
+Notifications and application menus then go to the outer desktop, if it handles them. The log is in `$XDG_RUNTIME_DIR/darwinism/session.log`.

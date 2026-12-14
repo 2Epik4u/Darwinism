@@ -6,8 +6,8 @@
 
 - Pick the icon theme in Settings, App Style: one for programs, and one for the Dock, the menu bar, the app grid, the program switcher and the search. KDE programs follow it too, and the list marks the themes Plasma and GNOME use.
 - Another theme at night, such as Sea Lion Dark after Sea Lion: Settings, Theme, Schedule (toggleable, off by default). A banner says so a few minutes before, and a click on it changes at once. It waits while a full-screen window is in front.
-- The journal says when a program with a window closes or is cut off: `journalctl --user -t mavernix-compositor` (toggleable in the config, on by default).
-- Programs started from the Dock, the app grid and the search run as their own services, and the journal says how each one ended: `journalctl --user -t mavernix-programs` (toggleable in the config, on by default).
+- The journal says when a program with a window closes or is cut off: `journalctl --user -t darwinism-compositor` (toggleable in the config, on by default).
+- Programs started from the Dock, the app grid and the search run as their own services, and the journal says how each one ended: `journalctl --user -t darwinism-programs` (toggleable in the config, on by default).
 - The end of each session's logs goes to the journal, and the last session's logs stay next to the new ones as previous-session.log and previous-login.log.
 
 ### Fixed
@@ -33,7 +33,7 @@ Log out and back in once after updating.
 
 - A quick Super+Tab right after closing the switcher with Escape no longer leaves it open.
 - The pointer resting where the switcher appears no longer takes the mark from the keyboard.
-- Plugins in ~/.config/mavernix/wayfire.ini are now added to the desktop's own instead of replacing them.
+- Plugins in ~/.config/darwinism/wayfire.ini are now added to the desktop's own instead of replacing them.
 
 Log out and back in once after updating.
 
@@ -54,7 +54,7 @@ Log out and back in once after updating.
 - Sliders for the menu bar's transparency, the blur, the Dock's reflections, how long banners stay, how close windows snap, and how far outside a window it can be resized.
 - Each Settings pane has Restore Defaults, and Reset All Settings puts everything back (your old settings are kept in a backup file). Both ask first.
 - Right-click the Dock for Reset to Original Size.
-- Wayfire settings of your own go in ~/.config/mavernix/wayfire.ini.
+- Wayfire settings of your own go in ~/.config/darwinism/wayfire.ini.
 
 ### Fixed
 
@@ -155,7 +155,7 @@ Log out and back in once after updating.
 
 ## 0.5.4 (2026-10-30)
 
-- An app can have its title bar run on into its toolbar, as the App Store's does, by adding `X-Mavernix-JoinedToolBar=true` to its desktop entry.
+- An app can have its title bar run on into its toolbar, as the App Store's does, by adding `X-Darwinism-JoinedToolBar=true` to its desktop entry.
 
 ## 0.5.3 (2026-10-30)
 
@@ -193,7 +193,7 @@ Log out and back in once after updating.
 
 ## 0.4.0 (2026-10-30)
 
-- New App Store. It offers apps made for Mavernix, starting with Bandstand, a music player. GET, then INSTALL, and the app is in your app grid; when a new version comes out, it's under Updates. Apps are installed for you alone, so no password is needed. In Sea Lion it looks like OS X 10.9's App Store, with its toolbar joined to the title bar, Mavericks' own back and forward buttons and search field, and it sits in the Dock next to System Preferences.
+- New App Store. It offers apps made for Darwinism, starting with Bandstand, a music player. GET, then INSTALL, and the app is in your app grid; when a new version comes out, it's under Updates. Apps are installed for you alone, so no password is needed. In Sea Lion it looks like OS X 10.9's App Store, with its toolbar joined to the title bar, Mavericks' own back and forward buttons and search field, and it sits in the Dock next to System Preferences.
 
 ## 0.3.0 (2026-10-29)
 
@@ -206,7 +206,7 @@ Log out and back in once after updating.
 ## 0.2.1 (2026-10-29)
 
 - Discord closed to the tray while maximized comes back when you open it again from the tray or the Dock. Before, its window could fail to appear until Discord was quit.
-- Programs that draw their own title bar no longer get Mavernix's title bar for a moment as they open.
+- Programs that draw their own title bar no longer get Darwinism's title bar for a moment as they open.
 - The logo's top face is now the Leopard Aurora sky.
 
 ## 0.2.0 (2026-10-29)
@@ -259,7 +259,7 @@ Log out and back in once after updating.
 ## 0.1.2 (2026-10-25)
 
 - Mouse pointers as part of a theme (`[cursors]`), for the compositor, GTK and other programs; Sea Lion's are made from the installer's own (the arrow, text beam and spinning wait cursor from CoreGraphics, the rest from HIServices' drawings).
-- An About This Computer window (`mavernix-about`), in plain's Desktop menu and as "About This PC" in Sea Lion's logo menu: Sea Lion's is laid out as the original's, with its picture and small buttons, plain's is the system's name in large type; the processor, memory, startup disk, graphics and model, from files any user may read.
+- An About This Computer window (`darwinism-about`), in plain's Desktop menu and as "About This PC" in Sea Lion's logo menu: Sea Lion's is laid out as the original's, with its picture and small buttons, plain's is the system's name in large type; the processor, memory, startup disk, graphics and model, from files any user may read.
 - The Theme Installer accepts installers of other OS X 10.9 versions: only the artwork files it reads by position must be 10.9.5's, not the CoreUI library, whose colours are found by name.
 - Switching desktop while the session runs (the Theme Installer's Use button, Settings' Theme pane) wrote the new desktop but left the old panel and dock running until the next login: the shell inherited Wayfire's ignored SIGHUP.
 - Qt programs got Kvantum's own dark look instead of the theme's: Kvantum does not look for themes through `XDG_DATA_DIRS`, so the session links its theme into `~/.config/Kvantum/`.
@@ -282,7 +282,7 @@ The first public release.
 - A desktop session on Wayfire and Quickshell: panel with the program's menus and status items, dock with magnification and folders, desktop icons, menus, notifications and their list, program switcher, app grid, window overview, search, lock screen, several desktops.
 - Compositor plugins: window frames drawn from the theme, minimise effects, window pictures for the dock, touchpad gestures, tiling keys, shared edges between tiled windows.
 - A settings window.
-- The `plain` theme, and a theme format documented in `docs/themes/`; a theme can build on another (`based_on`), and `mavernix-check-theme` holds a theme to the format.
+- The `plain` theme, and a theme format documented in `docs/themes/`; a theme can build on another (`based_on`), and `darwinism-check-theme` holds a theme to the format.
 - Toolkit themes for Qt (through Kvantum) and GTK made from the desktop theme.
 - File actions on the desktop through GLib's `gio`; folders open in the system's own file manager.
 - The desktop's own menus in the panel while no window is active (`[desktop_menus]`): new folder, the usual folders, the app grid, emptying the wastebasket.

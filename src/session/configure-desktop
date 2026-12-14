@@ -129,7 +129,7 @@ write_default_programs() {
     fi
 }
 
-# A desktop entry for one of the desktop's own programs (mavernix-FOLDER),
+# A desktop entry for one of the desktop's own programs (darwinism-FOLDER),
 # if it was built. Its name and icon in the config override the defaults; the
 # config's table is the folder's name with _ for -, like [theme_installer],
 # the table the program itself reads.
@@ -139,8 +139,8 @@ write_program_entry() {
     local folder=$1 default_name=$2 default_icon=$3 categories=$4
     local mime_types=${5:-} argument=${6:-}
     local table=${folder//-/_}
-    local program="$program_dir/mavernix-$folder"
-    local entry="$state_dir/share/applications/mavernix-$folder.desktop"
+    local program="$program_dir/darwinism-$folder"
+    local entry="$state_dir/share/applications/darwinism-$folder.desktop"
     if [[ ! -x "$program" ]]; then
         rm -f "$entry"
         return 0
@@ -175,7 +175,7 @@ write_program_entries() {
 # dock's app grid tile again (Dock.qml, asShellTile). Named and pictured as
 # the desktop's own tile, unless [app_grid] name or icon says otherwise.
 write_app_grid_entry() {
-    local entry="$state_dir/share/applications/mavernix-app-grid.desktop"
+    local entry="$state_dir/share/applications/darwinism-app-grid.desktop"
     local tile
     tile=$(python3 -c "
 import json, sys
@@ -350,7 +350,7 @@ restart_shell() {
 # Read by pick_desktop.py; the settings window writes the same file.
 remember_choice() {
     local name=$1
-    local chosen_file="${XDG_CONFIG_HOME:-$HOME/.config}/mavernix/desktop"
+    local chosen_file="${XDG_CONFIG_HOME:-$HOME/.config}/darwinism/desktop"
     mkdir -p "$(dirname "$chosen_file")"
     echo "$name" > "$chosen_file"
 }

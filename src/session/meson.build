@@ -1,11 +1,11 @@
 # The session scripts: start the desktop and write the compositor's and the
 # shell's settings from a desktop config and its theme.
 
-session_dir = mavernix_libdir / 'session'
+session_dir = darwinism_libdir / 'session'
 
 paths = configuration_data()
-paths.set('LIBRARY_DIR', get_option('prefix') / mavernix_libdir)
-paths.set('DATA_DIR', get_option('prefix') / mavernix_datadir)
+paths.set('LIBRARY_DIR', get_option('prefix') / darwinism_libdir)
+paths.set('DATA_DIR', get_option('prefix') / darwinism_datadir)
 configure_file(input: 'paths.sh.in', output: 'paths.sh', configuration: paths,
     install_dir: session_dir)
 configure_file(input: 'paths.py.in', output: 'paths.py', configuration: paths,
@@ -41,16 +41,16 @@ install_data(
     'kded6rc',
     install_dir: session_dir,
 )
-install_data('bin/mavernix-dock-geometry', 'bin/mavernix-switch', 'bin/mavernix-reconfigure', 'bin/mavernix-file-action',
-    'bin/mavernix-check-theme', 'bin/mavernix-extensions-changed', 'bin/mavernix-start-program',
+install_data('bin/darwinism-dock-geometry', 'bin/darwinism-switch', 'bin/darwinism-reconfigure', 'bin/darwinism-file-action',
+    'bin/darwinism-check-theme', 'bin/darwinism-extensions-changed', 'bin/darwinism-start-program',
     install_dir: session_dir / 'bin', install_mode: 'rwxr-xr-x')
 install_data('notice/shell.qml', install_dir: session_dir / 'notice')
 install_data('portals/wayfire-portals.conf', install_dir: session_dir / 'portals')
 
 # The login screen's entry.
 configure_file(
-    input: 'mavernix.desktop.in',
-    output: 'mavernix.desktop',
+    input: 'darwinism.desktop.in',
+    output: 'darwinism.desktop',
     configuration: paths,
     install_dir: get_option('datadir') / 'wayland-sessions',
 )

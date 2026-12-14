@@ -10,7 +10,7 @@
 namespace
 {
 const QString SERVICE = QStringLiteral("org.bluez");
-const QString AGENT_PATH = QStringLiteral("/org/mavernix/bluetooth_agent");
+const QString AGENT_PATH = QStringLiteral("/org/darwinism/bluetooth_agent");
 // Can show a code and take one typed: every way of pairing works.
 const QString CAPABILITY = QStringLiteral("KeyboardDisplay");
 const QString REJECTED = QStringLiteral("org.bluez.Error.Rejected");

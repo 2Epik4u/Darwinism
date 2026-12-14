@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Macintosh HD
+Comment=The startup disk
+Icon=darwinism-macintosh-hd
+Exec=darwinism-finder /
+Terminal=false
+Categories=System;FileManager;
+Keywords=disk;drive;root;computer;
+StartupNotify=false

@@ -11,7 +11,7 @@
 
 // Rewrites the settings GTK programs follow (src/session/start-desktop puts
 // it on the path); window frames follow the user's file by themselves.
-static const QString reconfigure_command = QStringLiteral("mavernix-reconfigure");
+static const QString reconfigure_command = QStringLiteral("darwinism-reconfigure");
 static const QString left_side = QStringLiteral("left");
 static const QString close_button = QStringLiteral("close");
 

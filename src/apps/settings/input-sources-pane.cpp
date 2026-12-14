@@ -16,7 +16,7 @@
 // The session's command that writes the compositor's settings anew from
 // the config and the user's choices; the compositor takes the new keyboard
 // at once (see trackpad-pane.cpp).
-static const QString reconfigure_command = QStringLiteral("mavernix-reconfigure");
+static const QString reconfigure_command = QStringLiteral("darwinism-reconfigure");
 
 // The keys that go on to the next layout, by the config's name for each
 // (src/session/make_wayfire_config.py LAYOUT_SWITCH_OPTIONS) and what each is

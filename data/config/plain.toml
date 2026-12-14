@@ -87,8 +87,8 @@ name = "Desktop"
 
 [[desktop_menus.menus]]
 entries = [
-    { label = "About This Computer", command = ["mavernix-about"] },
-    { label = "Settings…", command = ["mavernix-settings", "desktop"] },
+    { label = "About This Computer", command = ["darwinism-about"] },
+    { label = "Settings…", command = ["darwinism-settings", "desktop"] },
     { separator = true },
     { label = "Empty Wastebasket…", action = "empty_trash" },
 ]
@@ -97,7 +97,7 @@ entries = [
 title = "File"
 entries = [
     { label = "New Window", command = ["gio", "open", "~"] },
-    { label = "New Folder", command = ["mavernix-file-action", "new-folder", "~/Desktop", "New folder"] },
+    { label = "New Folder", command = ["darwinism-file-action", "new-folder", "~/Desktop", "New folder"] },
     { separator = true },
     { label = "Find…", action = "search" },
 ]
@@ -127,7 +127,7 @@ output_label = "Output Device:"
 input_label = "Input Device:"
 mute_label = "Mute"
 settings_label = "Sound Settings…"
-settings_command = ["mavernix-settings", "sound"]
+settings_command = ["darwinism-settings", "sound"]
 
 [status.network]
 # A network applet whose tray icon is left out, so there is one network
@@ -135,7 +135,7 @@ settings_command = ["mavernix-settings", "sound"]
 tray_program = "nm-applet"
 # "own" for the Wi-Fi menu below, "program" for the applet's menu.
 menu = "own"
-settings_command = ["mavernix-settings", "network"]
+settings_command = ["darwinism-settings", "network"]
 # The menu's wording; %1 is a network's or a cable's name.
 on_label = "Wi-Fi: On"
 off_label = "Wi-Fi: Off"
@@ -169,7 +169,7 @@ nearby_label = "Nearby Devices"
 searching_label = "Searching…"
 pairing_label = "%1 (pairing…)"
 settings_label = "Bluetooth Settings…"
-settings_command = ["mavernix-settings", "bluetooth"]
+settings_command = ["darwinism-settings", "bluetooth"]
 # Pairing questions; %1 is the device's name, %2 a code.
 pin_label = "Type the PIN for “%1”."
 pin_note = "It is often 0000 or 1234, or written in the device's manual."
@@ -187,7 +187,7 @@ ok_label = "OK"
 show_percentage = true
 charged_label = "Charged"
 settings_label = "Open Energy Preferences…"
-settings_command = ["mavernix-settings", "energy"]
+settings_command = ["darwinism-settings", "energy"]
 # Warnings at these charges while on battery; %1 is the charge.
 low_percent = 10
 critical_percent = 5
@@ -206,7 +206,7 @@ show_percentage_label = "Show percentage"
 [status.session]
 icon = "system-shutdown"
 menu = [
-    { label = "Settings…", command = ["mavernix-settings"] },
+    { label = "Settings…", command = ["darwinism-settings"] },
     { separator = true },
     { label = "Lock Screen", action = "lock" },
     { label = "Suspend", command = ["systemctl", "suspend"] },
@@ -362,10 +362,10 @@ soon_title = "%1 at %2"
 soon_text = "Click to change it now. Open windows keep their look until reopened."
 
 [dock]
-groups = [[{ name = "Applications", icon = "view-app-grid", shell = "app_grid" }, { name = "Home", icon = "user-home", folder = "~", view = "list", order = "name" }, "foot", "mavernix-settings"], [{ name = "Programs", icon = "folder-applications", programs = true, view = "grid", subfolders = [{ name = "System Tools", icon = "folder", categories = ["System"] }] }, { name = "Downloads", icon = "folder-download", folder = "~/Downloads", view = "list", order = "added" }]]
+groups = [[{ name = "Applications", icon = "view-app-grid", shell = "app_grid" }, { name = "Home", icon = "user-home", folder = "~", view = "list", order = "name" }, "foot", "darwinism-settings"], [{ name = "Programs", icon = "folder-applications", programs = true, view = "grid", subfolders = [{ name = "System Tools", icon = "folder", categories = ["System"] }] }, { name = "Downloads", icon = "folder-download", folder = "~/Downloads", view = "list", order = "added" }]]
 magnification = false
 autohide = false
-settings_command = ["mavernix-settings", "dock"]
+settings_command = ["darwinism-settings", "dock"]
 trash = true
 trash_label = "Wastebasket"
 trash_command = ["gio", "open", "trash:///"]
@@ -428,16 +428,16 @@ home_folder = "Home"
 show = true
 folder = "~/Desktop"
 # Launchers placed on the desktop once, at a user's first login.
-place_once = ["mavernix-theme-installer"]
+place_once = ["darwinism-theme-installer"]
 # File actions, each given the paths. A command left out removes its menu
 # entry.
 open_command = ["gio", "open"]
 trash_command = ["gio", "trash"]
 rename_command = ["gio", "rename"]
-new_folder_command = ["mavernix-file-action", "new-folder"]
-move_in_command = ["mavernix-file-action", "move-into"]
-duplicate_command = ["mavernix-file-action", "duplicate"]
-background_command = ["mavernix-settings", "desktop"]
+new_folder_command = ["darwinism-file-action", "new-folder"]
+move_in_command = ["darwinism-file-action", "move-into"]
+duplicate_command = ["darwinism-file-action", "duplicate"]
+background_command = ["darwinism-settings", "desktop"]
 
 [desktop_files.words]
 new_folder = "New Folder"
@@ -455,7 +455,7 @@ sort_by_modified = "Sort by Date Modified"
 sort_by_added = "Sort by Date Added"
 
 [about]
-# The About This Computer window (mavernix-about). Its name is the window's
+# The About This Computer window (darwinism-about). Its name is the window's
 # title and the program's name in the dock.
 name = "About This Computer"
 # In large type at the top, when the theme has no picture for the place.
@@ -475,7 +475,7 @@ more_rows = []
 # greyed).
 # update_command = ["…"]
 # more_command = ["…"]
-footer = ["Mavernix"]
+footer = ["Darwinism"]
 
 [about.words]
 processor = "Processor"
@@ -487,22 +487,22 @@ update = "Update…"
 more = "More…"
 
 [app_store]
-# The App Store (mavernix-app-store): its name in the app grid and the dock,
+# The App Store (darwinism-app-store): its name in the app grid and the dock,
 # and where it finds apps: the repositories of this GitHub organisation that
 # carry this topic (docs/app-store.md says how to publish one).
 name = "App Store"
-organisation = "Mavernix"
-topic = "mavernix-app"
+organisation = "Darwinism"
+topic = "darwinism-app"
 # The organisation's repository whose releases offer extensions; empty for none.
-extensions_repository = "mavernix-extensions"
+extensions_repository = "darwinism-extensions"
 
 # A fact can be fixed here instead of asked of the machine:
 # [about.values]
 # computer = "My own build"
 
 [extensions]
-# Extensions switched on, from ~/.config/mavernix/extensions/ or
-# PREFIX/share/mavernix/extensions/ (docs/extensions.md).
+# Extensions switched on, from ~/.config/darwinism/extensions/ or
+# PREFIX/share/darwinism/extensions/ (docs/extensions.md).
 enabled = []
 # An extension's settings override its extension.toml:
 # [extensions.NAME]
@@ -918,17 +918,17 @@ autostart = [["nm-applet", "--indicator"]]
 users_autostart = true
 # Write one line to the journal when a program with a window closes or is
 # cut off, to find out later why it went away:
-#   journalctl --user -t mavernix-compositor
+#   journalctl --user -t darwinism-compositor
 note_closed_programs = true
 # Start programs from the Dock, the app grid and the search as their own
 # systemd services, with a line in the journal when one starts and how it
 # ended (quit, error, killed, crashed). Their output goes there too, at most
 # 100 lines every 30 seconds each:
-#   journalctl --user -t mavernix-programs
+#   journalctl --user -t darwinism-programs
 note_program_ends = true
 # When the session ends, put the last 100 lines of its logs (session.log and
 # login.log) in the journal, so they are still there after the next login:
-#   journalctl --user -t mavernix-session
+#   journalctl --user -t darwinism-session
 note_session_ends = true
 
 [commands]
@@ -938,5 +938,5 @@ terminal = { key = "<super> KEY_ENTER", run = ["foot"] }
 end_session = { key = "<ctrl> <alt> KEY_BACKSPACE", run = ["sh", "-c", "kill \"$DESKTOP_SESSION_PID\""] }
 # Screenshots to the desktop and the clipboard (needs `grim`, `slurp` for a
 # part and `wl-clipboard` for the clipboard).
-screenshot = { key = "KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }
-screenshot_part = { key = "<shift> KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; mavernix-sound screen-capture; }"] }
+screenshot = { key = "KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim \"$f\" && { wl-copy --type image/png < \"$f\"; darwinism-sound screen-capture; }"] }
+screenshot_part = { key = "<shift> KEY_SYSRQ", run = ["sh", "-c", "f=\"$HOME/Desktop/Screenshot $(date +'%Y-%m-%d at %H.%M.%S').png\"; grim -g \"$(slurp)\" \"$f\" && { wl-copy --type image/png < \"$f\"; darwinism-sound screen-capture; }"] }

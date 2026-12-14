@@ -1,6 +1,6 @@
 // The desktop's settings window.
 //
-//   mavernix-settings [PANE]
+//   darwinism-settings [PANE]
 //
 // Shows the overview of all panes, or the pane named ("dock", "desktop").
 // The session's settings are found through DESKTOP_SHELL_SETTINGS.
@@ -17,7 +17,7 @@ int main(int argc, char** argv)
 {
     QApplication application(argc, argv);
     // The dock and the panel recognise the windows by their desktop entry.
-    QApplication::setDesktopFileName(QStringLiteral("mavernix-settings"));
+    QApplication::setDesktopFileName(QStringLiteral("darwinism-settings"));
 
     Choices choices;
     // The theme's interface face, as in the shell; else the toolkit's.

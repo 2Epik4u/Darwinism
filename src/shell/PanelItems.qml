@@ -371,7 +371,7 @@ Row {
                         const cur = row.panel.choices?.value("dock", "minimize_into_app_icon") ?? true
                         row.panel.choices?.set("dock", "minimize_into_app_icon", !cur)
                     } else if (id === 1003) {
-                        Quickshell.execDetached(["mavernix-settings", "dock"])
+                        Quickshell.execDetached(["darwinism-settings", "dock"])
                     } else if (id >= 0 && id < logoBox.entries.length) {
                         row.panel.runEntry(logoBox.formattedEntry(logoBox.entries[id]))
                     }

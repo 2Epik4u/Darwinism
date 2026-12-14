@@ -64,7 +64,7 @@ def refresh(looks_dir, configs_dir):
 
 
 def main():
-    configs = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "mavernix" / "config"
+    configs = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "darwinism" / "config"
     if LOOKS_DIR.is_dir() and configs.is_dir():
         for desktop in refresh(LOOKS_DIR, configs):
             print(f"refresh_desktops: brought {desktop} up to date", file=sys.stderr)

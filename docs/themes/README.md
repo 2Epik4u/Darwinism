@@ -12,7 +12,7 @@ The code doesn't know which theme is loaded. The desktop comes with one theme, `
 2. **You can read and edit it by hand.** A theme is text plus pictures. You should be able to open it, change a number and see what happens.
 3. **Every look can be artwork or plain drawing.** Anywhere a part can use a picture, it can use a colour, a gradient, a radius and a border instead. That's how `plain` gets by without any images.
 4. **Animations are data.** The theme picks each animation's kind, duration and curve.
-5. **Unknown keys get reported.** A misspelt key shouldn't quietly fall back to a default. `mavernix-check-theme` points it out (see [Checking a theme](#checking-a-theme)). Optional keys you leave out fall back to the defaults documented here.
+5. **Unknown keys get reported.** A misspelt key shouldn't quietly fall back to a default. `darwinism-check-theme` points it out (see [Checking a theme](#checking-a-theme)). Optional keys you leave out fall back to the defaults documented here.
 
 ## Layout of a theme
 
@@ -300,12 +300,12 @@ You'll find the dock's `[dock.launch_bounce]` and `magnification_ramp_ms`, the b
 The examples on these pages *are* the format. Every key a theme can have shows up in one of them. `check_theme.py` compares your theme against them and lists every key they don't have. That's almost always a typo:
 
 ```sh
-mavernix-check-theme ~/.local/share/mavernix/themes/my-theme   # inside the session; outside it: PREFIX/lib/mavernix/session/bin/mavernix-check-theme
+darwinism-check-theme ~/.local/share/darwinism/themes/my-theme   # inside the session; outside it: PREFIX/lib/darwinism/session/bin/darwinism-check-theme
 ```
 
 The tests run it on the plain theme, and the Theme Installer runs it on every theme it makes.
 
-The compositor also reads the window frame's tables when the session starts. If it finds an unknown or misspelt key, or a value of the wrong kind, it refuses the theme and names the key in its message. You'll find that in the session's log (`$XDG_RUNTIME_DIR/mavernix/session.log`), and the frames fall back to a built-in plain look. The tests check the two shipped themes the same way (`tests/test-theme-file.cpp`).
+The compositor also reads the window frame's tables when the session starts. If it finds an unknown or misspelt key, or a value of the wrong kind, it refuses the theme and names the key in its message. You'll find that in the session's log (`$XDG_RUNTIME_DIR/darwinism/session.log`), and the frames fall back to a built-in plain look. The tests check the two shipped themes the same way (`tests/test-theme-file.cpp`).
 
 ## What a theme must not contain
 

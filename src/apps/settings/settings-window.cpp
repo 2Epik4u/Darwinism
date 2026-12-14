@@ -37,6 +37,7 @@
 #include "keyboard-pane.hpp"
 #include "sound-pane.hpp"
 #include "startup-pane.hpp"
+#include "notifications-pane.hpp"
 #include "display-pane.hpp"
 #include "energy-pane.hpp"
 #include "overview.hpp"
@@ -85,6 +86,8 @@ struct KnownPane
     const char* keywords;
 };
 static const KnownPane known_panes[] = {
+    {"notifications", SETTINGS_DATADIR "/Notifications.png", "Notifications",
+        "notification center alerts banners linen mountain lion button itunes"},
     {"dock", "preferences-dock", "Dock & Menu Bar",
         "taskbar launcher magnification hide autohide size menu bar clock time 24 hour status icons"},
     {"icons", "applications-other", "App Icons & Names", "application program icon picture change name rename"},
@@ -204,6 +207,27 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
         wanted_groups.append(wanted);
     }
 
+    {
+        bool placed = false;
+        for (const QStringList& group : wanted_groups)
+        {
+            placed = placed || group.contains(QStringLiteral("notifications"));
+        }
+        for (QStringList& group : wanted_groups)
+        {
+            const qsizetype dock_place = group.indexOf(QStringLiteral("dock"));
+            if (!placed && dock_place >= 0)
+            {
+                group.insert(dock_place + 1, QStringLiteral("notifications"));
+                placed = true;
+            }
+        }
+        if (!placed && !wanted_groups.isEmpty())
+        {
+            wanted_groups.first().append(QStringLiteral("notifications"));
+        }
+    }
+
     QList<QList<Overview::Entry>> groups;
     pages->addWidget(new QWidget);
     for (const QStringList& wanted : wanted_groups)
@@ -215,7 +239,7 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
             if (pane == nullptr)
             {
                 std::fprintf(stderr,
-                    "mavernix-settings: the config asks for a pane \"%s\", "
+                    "darwinism-settings: the config asks for a pane \"%s\", "
                     "which this program does not have; known: theme, desktop, dock, icons, sound, trackpad, mouse, "
                     "energy, "
                     "display, desktops, windows, toolkits, extensions, network, bluetooth, keyboard, defaults\n",
@@ -511,6 +535,10 @@ QWidget* SettingsWindow::makePane(const QString& name)
     if (name == QLatin1String("startup"))
     {
         return new StartupPane(choices);
+    }
+    if (name == QLatin1String("notifications"))
+    {
+        return new NotificationsPane(choices);
     }
 
     return nullptr;

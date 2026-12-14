@@ -16,10 +16,10 @@
 #include "pane-parts.hpp"
 
 // The session's command that makes the running session another desktop, and
-// the one that starts at the next login (src/session/bin/mavernix-switch).
-static const QString switch_command = QStringLiteral("mavernix-switch");
+// the one that starts at the next login (src/session/bin/darwinism-switch).
+static const QString switch_command = QStringLiteral("darwinism-switch");
 // The program that makes more looks (src/apps/theme-installer/).
-static const QString installer_command = QStringLiteral("mavernix-theme-installer");
+static const QString installer_command = QStringLiteral("darwinism-theme-installer");
 
 // The desktop named in the file that holds the user's choice; empty if
 // there is no such file.
@@ -63,8 +63,24 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
 
     // Shown by readable name; the item's data is the desktop's own name.
     auto* desktop = new QComboBox;
+    if (current.startsWith(QLatin1String("classic-")))
+    {
+        current = current.mid(8);
+        for (const char* tail : {"-nc-sldock", "-sldock", "-nc"})
+        {
+            if (current.endsWith(QLatin1String(tail)))
+            {
+                current.chop(int(qstrlen(tail)));
+                break;
+            }
+        }
+    }
     for (const QString& name : choices.desktops())
     {
+        if (name.startsWith(QLatin1String("classic-")))
+        {
+            continue;
+        }
         desktop->addItem(readable_name(name), name);
     }
     desktop->setCurrentIndex(desktop->findData(current));
@@ -155,6 +171,10 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
     // there, and a desktop that cannot see it would never switch back.
     for (const QString& name : choices.desktopsSharingChoices())
     {
+        if (name.startsWith(QLatin1String("classic-")))
+        {
+            continue;
+        }
         night->addItem(readable_name(name), name);
         if (night_name.isEmpty() && name != current)
         {

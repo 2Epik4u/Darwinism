@@ -6,11 +6,11 @@ Most things can be changed in the Settings window. This page is for everything e
 
 A *desktop* is a config file. It names a theme and says how the desktop behaves.
 
-Mavernix comes with one, `plain`: light and flat, with the keys you'd expect on Linux. It lives in `data/config/` and is installed into `/usr/share/mavernix/config/`. The Theme Installer adds the desktops for each look it builds to `~/.local/share/mavernix/config/`. For Sea Lion, those are `sea-lion` and `sea-lion-dark` (see [using the desktop](usage.md#the-sea-lion-look)).
+Darwinism comes with one, `plain`: light and flat, with the keys you'd expect on Linux. It lives in `data/config/` and is installed into `/usr/share/darwinism/config/`. The Theme Installer adds the desktops for each look it builds to `~/.local/share/darwinism/config/`. For Sea Lion, those are `sea-lion` and `sea-lion-dark` (see [using the desktop](usage.md#the-sea-lion-look)).
 
 If you haven't picked one, the desktop the Theme Installer added last starts. Before it has added any, that's `plain`.
 
-To pick one, use the Theme pane in Settings. The change happens right away and is saved in `~/.config/mavernix/desktop`. In a terminal inside the session, `mavernix-switch NAME` does the same thing.
+To pick one, use the Theme pane in Settings. The change happens right away and is saved in `~/.config/darwinism/desktop`. In a terminal inside the session, `darwinism-switch NAME` does the same thing.
 
 Switching rewrites everything that depends on the desktop and restarts the panel and dock, and the compositor redraws every window frame. Programs that are already open keep their old look until you start them again. That's because a toolkit only reads its theme when a program starts.
 
@@ -34,13 +34,13 @@ The schedule acts only when the clock passes one of the two times. A theme you p
 
 ### A desktop of your own
 
-Copy one of the config files into `~/.local/share/mavernix/config/` under a new name. You can also start one directly with `start-desktop /path/to/my.toml`. `plain.toml` explains each key whose meaning isn't obvious.
+Copy one of the config files into `~/.local/share/darwinism/config/` under a new name. You can also start one directly with `start-desktop /path/to/my.toml`. `plain.toml` explains each key whose meaning isn't obvious.
 
 You don't have to copy everything. A config that says `based_on = "NAME"` is that desktop with your own keys laid on top. So a tiny file can change just one thing about a desktop you like.
 
 ## What you change while using it
 
-Some things you change as you go: which programs are in the dock, its size, magnification, and anything you set in the Settings window. These aren't written into the config. They go into a file of your own, `~/.config/mavernix/NAME.json`, which is laid over the config every time the desktop starts.
+Some things you change as you go: which programs are in the dock, its size, magnification, and anything you set in the Settings window. These aren't written into the config. They go into a file of your own, `~/.config/darwinism/NAME.json`, which is laid over the config every time the desktop starts.
 
 Want a desktop's defaults back? Settings has **Restore Defaults…** at the bottom of each pane, for that pane's choices, and **Reset All Settings…** under the overview, for all of them. Both ask first. Reset All keeps a copy of the file as `NAME.json.backup`; renaming it back undoes the reset. Deleting the file by hand does the same as Reset All. The Dock's own menu (right-click a separator) has **Reset to Original Size** once you've resized it.
 
@@ -82,7 +82,7 @@ X11 programs (Steam, games under Proton or Wine, most SDL games) treat that same
 X11 games get the screen they ask for:
 
 - A full-screen game (Wine and Proton games go full screen themselves) opens on the screen it asked for, normally the main one. Otherwise the compositor would put it on whichever screen had the focus, perhaps not the one whose resolution it chose.
-- Some native games open a window without a frame that covers the whole screen, instead of asking to be full screen. Mavernix makes such a window full screen, as KWin and GNOME do; otherwise the compositor would fit it between the menu bar and the Dock, and the game would be cut short.
+- Some native games open a window without a frame that covers the whole screen, instead of asking to be full screen. Darwinism makes such a window full screen, as KWin and GNOME do; otherwise the compositor would fit it between the menu bar and the Dock, and the game would be cut short.
 
 To turn both off, untick "Games fill the screen they ask for" in Settings, Windows, or set `[window] borderless_full_screen = false`.
 
@@ -106,7 +106,7 @@ How hard you have to shake is up to you: Settings, Mouse, **Shake needed**, from
 
 ## Wayfire's own settings
 
-The session writes Wayfire's settings file anew at every login and on every change, so editing it by hand doesn't last. Put your own Wayfire settings in `~/.config/mavernix/wayfire.ini` instead. It's added after everything the session writes, and Wayfire takes the last value it reads, so yours win. For example:
+The session writes Wayfire's settings file anew at every login and on every change, so editing it by hand doesn't last. Put your own Wayfire settings in `~/.config/darwinism/wayfire.ini` instead. It's added after everything the session writes, and Wayfire takes the last value it reads, so yours win. For example:
 
 ```ini
 [output:DP-1]
@@ -234,8 +234,8 @@ name = "Desktop"
 
 [[desktop_menus.menus]]           # the first menu opens from the name itself, so it has no title
 entries = [
-    { label = "About This Computer", command = ["mavernix-about"] },
-    { label = "Settings…", command = ["mavernix-settings", "desktop"] },
+    { label = "About This Computer", command = ["darwinism-about"] },
+    { label = "Settings…", command = ["darwinism-settings", "desktop"] },
     { separator = true },
     { label = "Empty Wastebasket…", action = "empty_trash" },
 ]
@@ -256,7 +256,7 @@ You can rename the desktop in Settings, Desktop ("Name in the menu bar"), for ex
 
 ## About This Computer
 
-`mavernix-about` opens a small window that tells you about your computer: its processor, memory, startup disk, graphics and model, plus the system's name and version. You'll find it in plain's Desktop menu, and in Sea Lion's logo menu as "About This PC".
+`darwinism-about` opens a small window that tells you about your computer: its processor, memory, startup disk, graphics and model, plus the system's name and version. You'll find it in plain's Desktop menu, and in Sea Lion's logo menu as "About This PC".
 
 What it shows, and every word in it, is set under `[about]`. How it looks is up to the theme's `[about]` (see `docs/themes/programs.md`).
 
@@ -272,7 +272,7 @@ more_rows = ["graphics", "computer"]   # shown by the second button while it has
 keep_idle_buttons = false              # true keeps a button with nothing to start, greyed out
 # update_command = ["…"]               # what the first button starts
 # more_command = ["…"]                 # what the second button starts
-footer = ["Mavernix"]
+footer = ["Darwinism"]
 
 [about.words]
 processor = "Processor"
@@ -288,20 +288,20 @@ more = "More…"
 # computer = "My own build"
 ```
 
-These are the facts you can put in braces: `{os_name}`, `{os_version}`, `{kernel}`, `{host_name}`, `{computer}`, `{processor}`, `{memory}`, `{graphics}`, `{startup_disk}`. They're read from files any user can read (`/proc`, `/sys`, udev's notes, `/etc/os-release`, and the `hwdata` list of graphics cards). Run `mavernix-about --facts` to see what it finds.
+These are the facts you can put in braces: `{os_name}`, `{os_version}`, `{kernel}`, `{host_name}`, `{computer}`, `{processor}`, `{memory}`, `{graphics}`, `{startup_disk}`. They're read from files any user can read (`/proc`, `/sys`, udev's notes, `/etc/os-release`, and the `hwdata` list of graphics cards). Run `darwinism-about --facts` to see what it finds.
 
 ## App Store
 
-`mavernix-app-store` installs apps made for Mavernix, such as Bandstand. It finds them on GitHub: every repository of an organisation that carries a certain topic is an app, and its latest release brings what the store shows and installs. Apps are installed for you alone, in `~/.local/share/mavernix/apps/`, so no password is needed. How to publish an app is in [app-store.md](app-store.md). To make its window's title bar run on into its toolbar, list `mavernix-app-store` in `joined_tool_bar_apps`, as Sea Lion does.
+`darwinism-app-store` installs apps made for Darwinism, such as Bandstand. It finds them on GitHub: every repository of an organisation that carries a certain topic is an app, and its latest release brings what the store shows and installs. Apps are installed for you alone, in `~/.local/share/darwinism/apps/`, so no password is needed. How to publish an app is in [app-store.md](app-store.md). To make its window's title bar run on into its toolbar, list `darwinism-app-store` in `joined_tool_bar_apps`, as Sea Lion does.
 
 Where it looks, and every word it shows, is set under `[app_store]`. How it looks is up to the theme's `[app_store]` (see `docs/themes/programs.md`).
 
 ```toml
 [app_store]
 name = "App Store"                     # the window's title, and its name in the app grid and the dock
-organisation = "Mavernix"              # the GitHub organisation whose apps it offers
-topic = "mavernix-app"                 # the topic that makes a repository an app
-extensions_repository = "mavernix-extensions"   # the repository whose releases offer extensions; empty for none
+organisation = "Darwinism"              # the GitHub organisation whose apps it offers
+topic = "darwinism-app"                 # the topic that makes a repository an app
+extensions_repository = "darwinism-extensions"   # the repository whose releases offer extensions; empty for none
 
 [app_store.words]
 featured = "Featured"                  # the tabs
@@ -310,7 +310,7 @@ updates = "Updates"
 search = "Search"                      # in the empty search field
 results = "Results for “{text}”"
 no_results = "No apps match “{text}”."
-featured_heading = "Apps for Mavernix"
+featured_heading = "Apps for Darwinism"
 get = "GET"                            # the button: GET, then INSTALL to confirm, then OPEN
 install = "INSTALL"
 open = "OPEN"
@@ -342,7 +342,7 @@ updates_available = "{count} Updates Available"
 
 Some settings are stored per user rather than per desktop. Without some care, another desktop's choices would show up here too: Plasma's dark colours, its icons and font in GTK programs, KDE's background modules and their notifications. So the session keeps its own copies, without touching the other desktop's:
 
-- **GTK's settings store** (dconf): the session has its own database, `~/.config/dconf/mavernix`, next to the usual `user` one. The theme's light or dark mode, icon theme and font are written into it every time the desktop starts.
+- **GTK's settings store** (dconf): the session has its own database, `~/.config/dconf/darwinism`, next to the usual `user` one. The theme's light or dark mode, icon theme and font are written into it every time the desktop starts.
 - **A settings folder for the session**, listed in `XDG_CONFIG_DIRS` after your own. It holds the desktop portal's choice of helpers, and a `kded6rc` that switches off Plasma's own modules in KDE's background service while you're here. Your own settings for a module still win.
 - **KDE's wallet**: when the login screen started the wallet, the session hands it your login, so it doesn't ask for your password.
 
@@ -360,7 +360,7 @@ Dock's blur doesn't depend on the menu bar's translucency.
 `blur.panel` and `blur.dock` only say that a surface can blur; on their own
 they blur nothing, so older imports that set them stay unblurred.
 It uses Wayfire's `blur` plugin with an explicit matcher for `desktop-panel`
-and/or `mavernix-dock`; ordinary windows are excluded.
+and/or `darwinism-dock`; ordinary windows are excluded.
 
 ```toml
 [blur]

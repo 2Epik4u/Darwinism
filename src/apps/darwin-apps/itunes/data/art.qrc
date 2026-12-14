@@ -1,0 +1,28 @@
+<RCC>
+    <qresource prefix="/itunes-art">
+        <file alias="it10-apple.png">art/it10-apple.png</file>
+        <file alias="it11-apple.png">art/it11-apple.png</file>
+        <file alias="mav-back.png">art/mav-back.png</file>
+        <file alias="mav-forward.png">art/mav-forward.png</file>
+        <file alias="mav-play.png">art/mav-play.png</file>
+        <file alias="moj-airplay.png">art/moj-airplay.png</file>
+        <file alias="moj-lcd-apple-dark.png">art/moj-lcd-apple-dark.png</file>
+        <file alias="moj-lcd-apple.png">art/moj-lcd-apple.png</file>
+        <file alias="moj-next.png">art/moj-next.png</file>
+        <file alias="moj-pause.png">art/moj-pause.png</file>
+        <file alias="moj-play.png">art/moj-play.png</file>
+        <file alias="moj-prev.png">art/moj-prev.png</file>
+        <file alias="moj-side-albums.png">art/moj-side-albums.png</file>
+        <file alias="moj-side-artists.png">art/moj-side-artists.png</file>
+        <file alias="moj-side-genius.png">art/moj-side-genius.png</file>
+        <file alias="moj-side-genres.png">art/moj-side-genres.png</file>
+        <file alias="moj-side-playlist.png">art/moj-side-playlist.png</file>
+        <file alias="moj-side-recent.png">art/moj-side-recent.png</file>
+        <file alias="moj-side-smart.png">art/moj-side-smart.png</file>
+        <file alias="moj-side-songs.png">art/moj-side-songs.png</file>
+        <file alias="moj-upnext.png">art/moj-upnext.png</file>
+        <file alias="transport-back.png">art/transport-back.png</file>
+        <file alias="transport-forward.png">art/transport-forward.png</file>
+        <file alias="transport-play.png">art/transport-play.png</file>
+    </qresource>
+</RCC>

@@ -11,8 +11,8 @@ desktop=${1:-}
 # Build and install as root, then re-run as the host user's ID: Wayfire
 # refuses to run as root, and /out must stay writable.
 if [[ $(id -u) == 0 ]]; then
-    if [[ -n $MAVERNIX_FEDORA ]]; then
-        /src/packaging/fedora/build-rpms "/out/fedora-$MAVERNIX_FEDORA" > /out/build.log 2>&1
+    if [[ -n $DARWINISM_FEDORA ]]; then
+        /src/packaging/fedora/build-rpms "/out/fedora-$DARWINISM_FEDORA" > /out/build.log 2>&1
     else
         meson setup /build /src --prefix=/usr > /out/build.log 2>&1
         meson compile -C /build >> /out/build.log 2>&1
@@ -48,24 +48,24 @@ mkdir -p "$HOME/.config/Kvantum"
 ln -sfn /out/state/app-theme/share/themes/DesktopTheme/Kvantum "$HOME/.config/Kvantum/DesktopTheme"
 printf '[General]\ntheme=DesktopTheme\n' > "$HOME/.config/Kvantum/kvantum.kvconfig"
 
-# The virtual screen, the size of a 13-inch laptop's; with MAVERNIX_SCREENS=2,
+# The virtual screen, the size of a 13-inch laptop's; with DARWINISM_SCREENS=2,
 # a 1920x1080 one to its right as well.
 printf '[output:HEADLESS-1]\nmode = 1280x800\nscale = 1\n' > /out/screen.ini
-if [[ ${MAVERNIX_SCREENS:-1} == 2 ]]; then
+if [[ ${DARWINISM_SCREENS:-1} == 2 ]]; then
     export WLR_HEADLESS_OUTPUTS=2
     printf '[output:HEADLESS-2]\nmode = 1920x1080\nscale = 1\n' >> /out/screen.ini
     # The VNC window shows one screen, HEADLESS-1, so the menu bar and dock
     # start there (the user's choices, shared by the bundled desktops).
-    mkdir -p "$HOME/.config/mavernix"
-    printf '{"display": {"main_screen": "HEADLESS-1"}}\n' > "$HOME/.config/mavernix/plain.json"
+    mkdir -p "$HOME/.config/darwinism"
+    printf '{"display": {"main_screen": "HEADLESS-1"}}\n' > "$HOME/.config/darwinism/plain.json"
 fi
 
 export DESKTOP_STATE_DIR=/out/state
 export DESKTOP_EXTRA_INI=/out/screen.ini
 # Fedora's packages keep it in /usr/lib64.
-session_dir=/usr/lib/mavernix/session
-if [[ -n $MAVERNIX_FEDORA ]]; then
-    session_dir=/usr/lib64/mavernix/session
+session_dir=/usr/lib/darwinism/session
+if [[ -n $DARWINISM_FEDORA ]]; then
+    session_dir=/usr/lib64/darwinism/session
 fi
 "$session_dir/start-desktop" ${desktop:+"$desktop"} &
 session=$!

@@ -1,0 +1,14 @@
+<RCC>
+    <qresource prefix="/art">
+        <file alias="mav-align-0.png">art/mav-align-0.png</file>
+        <file alias="mav-align-0@2x.png">art/mav-align-0@2x.png</file>
+        <file alias="mav-align-1.png">art/mav-align-1.png</file>
+        <file alias="mav-align-1@2x.png">art/mav-align-1@2x.png</file>
+        <file alias="mav-align-2.png">art/mav-align-2.png</file>
+        <file alias="mav-align-2@2x.png">art/mav-align-2@2x.png</file>
+        <file alias="mav-align-3.png">art/mav-align-3.png</file>
+        <file alias="mav-align-3@2x.png">art/mav-align-3@2x.png</file>
+        <file alias="mav-list.png">art/mav-list.png</file>
+        <file alias="mav-list@2x.png">art/mav-list@2x.png</file>
+    </qresource>
+</RCC>

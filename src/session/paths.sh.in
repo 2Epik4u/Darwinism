@@ -14,7 +14,7 @@ qml_module_dir=$library_dir/qml
 shell_dir=$data_dir/shell
 config_dir=$data_dir/config
 # Desktops the Theme Installer added, for this user only.
-user_config_dir=${XDG_DATA_HOME:-$HOME/.local/share}/mavernix/config
+user_config_dir=${XDG_DATA_HOME:-$HOME/.local/share}/darwinism/config
 
 # Prints the config file of the desktop called NAME, the user's own first;
 # fails if there is none: find_desktop_config NAME

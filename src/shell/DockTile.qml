@@ -119,6 +119,11 @@ Item {
         return []
     }
     readonly property bool running: minimizedWindow === null && windows.length > 0
+    readonly property bool alwaysRunning: (entry?.id ?? "").replace(/\.desktop$/, "") === "darwinism-finder"
+                                          || (entry?.id ?? "").replace(/\.desktop$/, "") === "darwinism-finder"
+                                          || appId === "darwinism-finder"
+                                          || appId === "darwinism-finder"
+                                          || (entry?.name ?? name) === "Finder"
     // The program's window in front as the pointer came onto the icon; a
     // press on the dock takes the focus from it before the press is handled.
     property var frontWindow: null

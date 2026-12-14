@@ -52,7 +52,7 @@ Item {
 
     FileView {
         id: lockedNote
-        path: Quickshell.env("XDG_RUNTIME_DIR") + "/mavernix-locked"
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/darwinism-locked"
         blockLoading: true
         printErrors: false
     }

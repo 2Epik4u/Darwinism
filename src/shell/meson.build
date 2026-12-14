@@ -5,7 +5,7 @@ subdir('native')
 
 install_subdir(
     '.',
-    install_dir: mavernix_datadir / 'shell',
+    install_dir: darwinism_datadir / 'shell',
     strip_directory: true,
     exclude_directories: ['native'],
     exclude_files: ['meson.build'],

@@ -6,7 +6,7 @@ A *look* is something the Theme Installer can make: one or more themes, plus the
 looks/sea-lion/
   look.toml          what the window says about it, how its installer is recognised, what it installs
   needed-files.txt   the files taken from the installer, each with its SHA-256
-  sea-lion.toml        its desktops (configs), installed into ~/.local/share/mavernix/config/
+  sea-lion.toml        its desktops (configs), installed into ~/.local/share/darwinism/config/
   sea-lion-dark.toml
 ```
 
@@ -43,14 +43,14 @@ When you drop a file on the Theme Installer, it checks it against every look's `
 
 7-Zip reads the whole disk image every time it opens one, even just to list it. For OS X 10.9's 5.3 GB InstallESD.dmg on a slow disk, that's minutes. So the import opens the image as few times as it can:
 
-- The list of files it reads to recognise a dropped image is kept in `~/.cache/mavernix/listings/`, keyed by the image's path, size and change time. Only the newest four are kept. The import uses this list instead of listing the image again.
+- The list of files it reads to recognise a dropped image is kept in `~/.cache/darwinism/listings/`, keyed by the image's path, size and change time. Only the newest four are kept. The import uses this list instead of listing the image again.
 - The parts the look needs are copied out together in one pass. Then the import pulls their files out and deletes the parts one by one. This needs enough free space in `~/.cache` for all of those parts at once (4.4 GB for Sea Lion).
 
 The window reads the dropped file alongside its other work and shows that it's doing so. If you choose another file in the meantime, that one replaces it.
 
 ## The log
 
-Everything the Theme Installer does goes into `~/.cache/mavernix/theme-installer.log` (it honours `$XDG_CACHE_HOME`). That includes the check of the computer, each file it reads and what it makes from it, every stage of an import (including the part in the sandbox), the error output of the back end and its tools, and switching to the new desktop. When something fails, the window tells you where the log is.
+Everything the Theme Installer does goes into `~/.cache/darwinism/theme-installer.log` (it honours `$XDG_CACHE_HOME`). That includes the check of the computer, each file it reads and what it makes from it, every stage of an import (including the part in the sandbox), the error output of the back end and its tools, and switching to the new desktop. When something fails, the window tells you where the log is.
 
 ## Not yet
 

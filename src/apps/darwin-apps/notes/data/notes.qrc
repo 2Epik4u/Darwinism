@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/notes">
+        <file>ml-leather@2x.png</file>
+        <file>ml-torn@2x.png</file>
+    </qresource>
+</RCC>

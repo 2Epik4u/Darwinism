@@ -10,7 +10,7 @@ it. With --enable, the running shell is then asked to switch NAME on. The
 shell keeps the user's choices, so it writes them, not this script.
 
 configure-desktop runs this at login; the App Store, through
-mavernix-extensions-changed, after it installs or removes an extension.
+darwinism-extensions-changed, after it installs or removes an extension.
 
 The shell keeps a QML file's code for as long as it runs, by its path, so an
 extension's new files would never run under its old paths. Each extension's

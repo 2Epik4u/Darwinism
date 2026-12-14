@@ -85,7 +85,7 @@ To remove a desktop, click its round button. Its windows move to the desktop bef
 
 ## The Sea Lion look
 
-Sea Lion brings back the desktop of OS X 10.9 Mavericks: the window frames, panel and dock, menus, icons, sounds and desktop pictures, in light and dark. It doesn't come with Mavernix. Instead, the **Theme Installer** builds it on your computer from an OS X installer you already have. The result contains Apple's artwork, so please keep it to yourself and don't share it.
+Sea Lion brings back the desktop of OS X 10.9 Mavericks: the window frames, panel and dock, menus, icons, sounds and desktop pictures, in light and dark. It doesn't come with Darwinism. Instead, the **Theme Installer** builds it on your computer from an OS X installer you already have. The result contains Apple's artwork, so please keep it to yourself and don't share it.
 
 These installers work:
 
@@ -103,7 +103,7 @@ Modified installers, such as the ones from hackintosh distributions, won't be ac
 
 The import needs a few tools. If one is missing, the Theme Installer tells you which: `7zip`, `cpio`, `bzip2`, `libicns`, `ffmpeg`, `poppler` and `python-pillow`. Two more are worth having. With `bubblewrap` installed, it reads the installer in a sandbox with no network access. With `lbzip2`, it unpacks on all your processor cores, which is several times faster.
 
-The themes are saved in `~/.local/share/mavernix/themes/`. Importing again replaces them.
+The themes are saved in `~/.local/share/darwinism/themes/`. Importing again replaces them.
 
 ## Settings
 
@@ -119,6 +119,6 @@ Anything that isn't in Settings is in the desktop's config. See [configuration](
 - **The screen is locked and won't take your password:** press Ctrl+Alt+F3 to get a text console and log in there. Then either run `loginctl unlock-session` with the session's number (`loginctl` lists it), or run `pkill wayfire` to end the desktop.
 - **The panel or the dock is gone:** give it a few seconds, they restart on their own. If they keep failing, a notice tells you.
 - **The desktop won't start at all:** a notice tells you why, and a key takes you back to the login screen.
-- **Logs:** `$XDG_RUNTIME_DIR/mavernix/session.log` has the compositor's log. `login.log` next to it has the shell and everything started at login. Please include the end of both when you report a bug. The last session's are next to them as `previous-session.log` and `previous-login.log`, and the end of each session's logs goes to the journal too: `journalctl --user -t mavernix-session` (switch it off with `[session] note_session_ends = false`).
-- **A program closed by itself:** `journalctl --user -t mavernix-compositor` has a line for each program with a window that went away. It says whether the program closed its connection (it quit, crashed or was killed) or the compositor cut it off, how many windows were still open, and the error the compositor sent it, if any. `[session] note_closed_programs = false` turns these lines off.
-- **How a program ended:** programs started from the Dock, the app grid and the search run as their own systemd services. `journalctl --user -t mavernix-programs` says when each started and whether it quit, ended with an error, was ended by a signal or crashed. `journalctl --user -u 'app-mavernix-*'` has what the programs wrote themselves, at most 100 lines every 30 seconds each. `[session] note_program_ends = false` starts them as before, without the lines.
+- **Logs:** `$XDG_RUNTIME_DIR/darwinism/session.log` has the compositor's log. `login.log` next to it has the shell and everything started at login. Please include the end of both when you report a bug. The last session's are next to them as `previous-session.log` and `previous-login.log`, and the end of each session's logs goes to the journal too: `journalctl --user -t darwinism-session` (switch it off with `[session] note_session_ends = false`).
+- **A program closed by itself:** `journalctl --user -t darwinism-compositor` has a line for each program with a window that went away. It says whether the program closed its connection (it quit, crashed or was killed) or the compositor cut it off, how many windows were still open, and the error the compositor sent it, if any. `[session] note_closed_programs = false` turns these lines off.
+- **How a program ended:** programs started from the Dock, the app grid and the search run as their own systemd services. `journalctl --user -t darwinism-programs` says when each started and whether it quit, ended with an error, was ended by a signal or crashed. `journalctl --user -u 'app-darwinism-*'` has what the programs wrote themselves, at most 100 lines every 30 seconds each. `[session] note_program_ends = false` starts them as before, without the lines.

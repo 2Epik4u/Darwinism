@@ -633,7 +633,7 @@ Window {
                                 { label: "Operating System:", value: window.factFor("os_name") + (window.factFor("os_version") !== "" ? " " + window.factFor("os_version") : "") },
                                 { label: "Kernel:", value: window.factFor("kernel") },
                                 { label: "Host Name:", value: window.factFor("host_name") },
-                                { label: "Desktop:", value: "Mavernix" }
+                                { label: "Desktop:", value: "Darwinism" }
                               ]
                             : [
                                 { label: "Model:", value: window.factFor("computer") },

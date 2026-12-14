@@ -66,7 +66,7 @@ void DisplayModes::ask()
         QStringLiteral("screen-modes/list"), this, [this](const QJsonObject& answer, const QString& problem) {
         if (!problem.isEmpty())
         {
-            qInfo("mavernix-settings: the screens' modes are not known (%s)", qPrintable(problem));
+            qInfo("darwinism-settings: the screens' modes are not known (%s)", qPrintable(problem));
             return;
         }
         QList<ModedScreen> found;

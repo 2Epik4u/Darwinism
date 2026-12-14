@@ -21,7 +21,7 @@ static QString log_path()
     {
         cache = QDir::homePath() + QStringLiteral("/.cache");
     }
-    return cache + QStringLiteral("/mavernix/app-store.log");
+    return cache + QStringLiteral("/darwinism/app-store.log");
 }
 
 // Each line the back end reports is one JSON object.

@@ -10,7 +10,7 @@
 #
 # Optional environment:
 #   DESKTOP_STATE_DIR      generated settings and logs
-#                          (default: $XDG_RUNTIME_DIR/mavernix)
+#                          (default: $XDG_RUNTIME_DIR/darwinism)
 #   DESKTOP_EXTRA_INI      a file of further compositor settings to append
 #   DESKTOP_EXTRA_PLUGINS  further compositor plugins to load, space-separated
 set -euo pipefail
@@ -37,7 +37,7 @@ elif ! config=$(find_desktop_config "$name"); then
     exit 1
 fi
 
-state_dir=${DESKTOP_STATE_DIR:-${XDG_RUNTIME_DIR:?start-desktop: XDG_RUNTIME_DIR is not set; a login session sets it}/mavernix}
+state_dir=${DESKTOP_STATE_DIR:-${XDG_RUNTIME_DIR:?start-desktop: XDG_RUNTIME_DIR is not set; a login session sets it}/darwinism}
 mkdir -p "$state_dir"
 
 # Runs a command under a full-screen notice (a bare compositor showing
@@ -130,7 +130,7 @@ done
 # touching Plasma's "user" database (write_interface_settings.py). No hyphen:
 # dconf names a D-Bus object after the database, and D-Bus forbids hyphens.
 dconf_profile="$state_dir/dconf-profile"
-echo "user-db:mavernix" > "$dconf_profile"
+echo "user-db:darwinism" > "$dconf_profile"
 export DCONF_PROFILE="$dconf_profile"
 
 # configure-desktop works from this file, at login and on every switch.
@@ -193,17 +193,17 @@ export PATH="$session_dir/bin:$PATH"
 
 # Written here because it names the shell's place.
 mkdir -p "$state_dir/bin"
-cat > "$state_dir/bin/mavernix-sound" <<SCRIPT
+cat > "$state_dir/bin/darwinism-sound" <<SCRIPT
 #!/bin/sh
 # Written by start-desktop. Plays the desktop's sound for an event,
-# by the event's name: mavernix-sound trash-empty
+# by the event's name: darwinism-sound trash-empty
 if [ \$# -ne 1 ]; then
-    echo "usage: mavernix-sound EVENT   (the events are listed in docs/sound-packs.md)" >&2
+    echo "usage: darwinism-sound EVENT   (the events are listed in docs/sound-packs.md)" >&2
     exit 2
 fi
 exec qs -p "$shell_dir" ipc call sounds play "\$1"
 SCRIPT
-chmod +x "$state_dir/bin/mavernix-sound"
+chmod +x "$state_dir/bin/darwinism-sound"
 
 export PATH="$state_dir/bin:$PATH"
 

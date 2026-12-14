@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=iCal Helper
+Comment=iCal's alarms, and today's date on its icon
+Exec=darwinism-ical --helper
+Icon=darwinism-ical
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

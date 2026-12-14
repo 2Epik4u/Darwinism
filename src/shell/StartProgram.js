@@ -1,6 +1,6 @@
 // Starts a program's desktop entry, or one of its actions ("New Window"),
-// through mavernix-start-program: as its own systemd service, so the
-// journal tells how it ended (see src/session/bin/mavernix-start-program).
+// through darwinism-start-program: as its own systemd service, so the
+// journal tells how it ended (see src/session/bin/darwinism-start-program).
 // Quickshell's own execute() would run it as a child of the shell.
 
 .pragma library
@@ -36,6 +36,6 @@ function start(quickshell, entry, action) {
     // execDetached takes no object from a library, so the entry's folder
     // (its Path key) goes along as --in.
     const folder = entry.workingDirectory ?? ""
-    quickshell.execDetached(["mavernix-start-program"]
+    quickshell.execDetached(["darwinism-start-program"]
         .concat(folder !== "" ? ["--in", folder] : [], [entry.id], command))
 }

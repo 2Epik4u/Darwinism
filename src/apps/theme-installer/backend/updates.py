@@ -14,7 +14,7 @@ once: a value the user changes afterwards stays. What its `import_brings`
 lists only a new import gives; the Theme Installer offers that import, once
 per such update (offers_import).
 
-The user's answers are kept in ~/.config/mavernix/theme-installer.json:
+The user's answers are kept in ~/.config/darwinism/theme-installer.json:
 `later`, the newest revision with something to import that the user put off,
 for each look, and `last_installer`, the installer last imported from.
 
@@ -255,7 +255,7 @@ def offers_import(look_id, look, themes_dir):
 
 def state_path():
     config_home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return config_home / "mavernix" / "theme-installer.json"
+    return config_home / "darwinism" / "theme-installer.json"
 
 
 def read_state():

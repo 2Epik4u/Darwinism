@@ -40,7 +40,7 @@ static bool app_asks_to_join(const std::string& app_id)
         std::string line;
         while (std::getline(entry, line))
         {
-            if (line == "X-Mavernix-JoinedToolBar=true")
+            if (line == "X-Darwinism-JoinedToolBar=true")
             {
                 return true;
             }

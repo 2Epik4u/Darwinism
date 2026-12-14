@@ -7,7 +7,7 @@ one ini file. `--extra FILE` appends sections unchanged, `--extra-plugins`
 adds plugin names (both for dev/run-in-container), and `--autostart
 NAME=COMMAND` (repeatable) starts a program with the session.
 
-The user's own Wayfire settings, in ~/.config/mavernix/wayfire.ini, come
+The user's own Wayfire settings, in ~/.config/darwinism/wayfire.ini, come
 last: Wayfire takes the last value given for an option, so they win.
 """
 
@@ -73,7 +73,7 @@ OVERLAY_BLUR_SURFACES = (
 def blur_section(config, theme):
     """Opt-in background blur for named shell surfaces, never normal windows."""
     looks = {**theme.get("blur", {}), **config.get("blur", {})}
-    dock_surface = "mavernix-dock-shelf" if config.get("dock", {}).get("window_reflections") else "mavernix-dock"
+    dock_surface = "darwinism-dock-shelf" if config.get("dock", {}).get("window_reflections") else "darwinism-dock"
     # blur.panel and blur.dock say a surface can blur; the checkboxes in the
     # Dock & Menu Bar pane (blur.menu_bar, blur.dock_shelf, off at first)
     # switch it on.
@@ -304,7 +304,7 @@ GRID_OWN_BINDINGS = [
 ]
 
 # [desktops] still / slides_as_two names -> the shell's surface names.
-STILL_PARTS = {"dock": "mavernix-dock", "panel": "desktop-panel"}
+STILL_PARTS = {"dock": "darwinism-dock", "panel": "desktop-panel"}
 
 # vswitch's default bindings; unbound unless the config sets them.
 VSWITCH_OWN_BINDINGS = [
@@ -1135,7 +1135,7 @@ def desktop_sections(config, theme, key_lines):
                 fail(f'[desktops] {key} names "{part}"; known: {", ".join(STILL_PARTS)}')
     surface_names = dict(STILL_PARTS)
     if config.get("dock", {}).get("window_reflections"):
-        surface_names["dock"] += " mavernix-dock-shelf"
+        surface_names["dock"] += " darwinism-dock-shelf"
     if still or as_two:
         sections.append([
             "[still-surfaces]",

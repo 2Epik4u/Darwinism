@@ -47,14 +47,14 @@ class SessionTestCase(unittest.TestCase):
         os.environ.pop("WAYFIRE_SOCKET", None)
 
         # The installed data folder, made of the sources' configs and themes.
-        data = folder / "share" / "mavernix"
+        data = folder / "share" / "darwinism"
         data.mkdir(parents=True)
         (data / "config").symlink_to(CONFIG_DIR)
         (data / "themes").symlink_to(THEMES_DIR)
         subprocess.run([sys.executable, str(SESSION_SOURCE_DIR / "check_theme.py"), "--collect",
                         str(THEME_DOCS_DIR), str(data / "theme-keys.json")], check=True)
         paths = (SESSION_SOURCE_DIR / "paths.py.in").read_text()
-        paths = paths.replace("@LIBRARY_DIR@", str(folder / "lib" / "mavernix"))
+        paths = paths.replace("@LIBRARY_DIR@", str(folder / "lib" / "darwinism"))
         paths = paths.replace("@DATA_DIR@", str(data))
         (folder / "paths.py").write_text(paths)
 
@@ -80,7 +80,7 @@ class SessionTestCase(unittest.TestCase):
 
     def user_theme(self, name, text):
         """A theme of the user's own, with theme.toml holding `text`."""
-        folder = self.home / ".local" / "share" / "mavernix" / "themes" / name
+        folder = self.home / ".local" / "share" / "darwinism" / "themes" / name
         folder.mkdir(parents=True)
         (folder / "theme.toml").write_text(text)
         return folder
@@ -98,7 +98,7 @@ class TestWrittenSettings(SessionTestCase):
                 self.assertEqual(Path(settings["themed-decoration"]["theme"]).name, desktop)
 
     def test_the_users_own_wayfire_settings_come_last(self):
-        own = self.home / ".config" / "mavernix" / "wayfire.ini"
+        own = self.home / ".config" / "darwinism" / "wayfire.ini"
         own.parent.mkdir(parents=True)
         own.write_text("[workarounds]\ndisable_primary_selection = true\n")
         written = self.home / "plain.ini"
@@ -108,7 +108,7 @@ class TestWrittenSettings(SessionTestCase):
         self.assertTrue(text.rstrip().endswith("disable_primary_selection = true"))
 
     def test_the_users_own_plugins_are_added_to_the_list(self):
-        own = self.home / ".config" / "mavernix" / "wayfire.ini"
+        own = self.home / ".config" / "darwinism" / "wayfire.ini"
         own.parent.mkdir(parents=True)
         own.write_text("[core]\nplugins = oswitch move\n\n[oswitch]\nnext_output_with_win = <shift> <super> KEY_RIGHT\n")
         written = self.home / "plain.ini"
@@ -147,7 +147,7 @@ class TestWrittenSettings(SessionTestCase):
                 self.assertIn("window", settings["theme"])
 
     def test_a_half_installed_extension_is_not_taken_for_one(self):
-        folder = self.home / ".config" / "mavernix" / "extensions"
+        folder = self.home / ".config" / "darwinism" / "extensions"
         for name in ("echo", ".echo-old"):
             (folder / name).mkdir(parents=True)
             (folder / name / "extension.toml").write_text('title = "Echo"\n')
@@ -179,7 +179,7 @@ echo "$* (list written: $listed)" >> {self.asked_shell}
         self.environment["PATH"] = f"{shell_bin}:{self.environment['PATH']}"
 
     def add_extension(self, name):
-        folder = self.home / ".config" / "mavernix" / "extensions" / name
+        folder = self.home / ".config" / "darwinism" / "extensions" / name
         folder.mkdir(parents=True)
         (folder / "extension.toml").write_text(f'title = "{name}"\n')
 
@@ -209,7 +209,7 @@ echo "$* (list written: $listed)" >> {self.asked_shell}
             return Path(found["echo"]["load_directory"])
 
         self.add_extension("echo")
-        folder = self.home / ".config" / "mavernix" / "extensions" / "echo"
+        folder = self.home / ".config" / "darwinism" / "extensions" / "echo"
         first = load_directory()
         self.assertEqual(first.resolve(), folder.resolve())
         self.assertEqual(load_directory(), first)
@@ -262,14 +262,14 @@ class TestPickedDesktop(SessionTestCase):
         return self.run_script("pick_desktop.py").strip()
 
     def choose(self, name):
-        chosen = self.home / ".config" / "mavernix" / "desktop"
+        chosen = self.home / ".config" / "darwinism" / "desktop"
         chosen.parent.mkdir(parents=True, exist_ok=True)
         chosen.write_text(name + "\n")
 
     def import_sea_lion(self):
         """What the Theme Installer leaves: Sea Lion's themes and its desktops.
         Any theme will do as the imported one; the plain theme is at hand."""
-        data = self.home / ".local" / "share" / "mavernix"
+        data = self.home / ".local" / "share" / "darwinism"
         for theme in ("sea-lion-dark", "sea-lion"):
             shutil.copytree(THEMES_DIR / "plain", data / "themes" / theme)
         (data / "config").mkdir(parents=True)
@@ -291,7 +291,7 @@ class TestPickedDesktop(SessionTestCase):
     def test_the_schedule_picks_by_the_time_of_login(self):
         self.import_sea_lion()
         self.choose("sea-lion")
-        choices = self.home / ".config" / "mavernix" / "plain.json"
+        choices = self.home / ".config" / "darwinism" / "plain.json"
         choices.write_text(json.dumps({"theme_schedule": TestThemeSchedule.SCHEDULE}))
 
         def at(hour):
@@ -306,12 +306,12 @@ class TestPickedDesktop(SessionTestCase):
         self.assertEqual(at(12), "sea-lion")
         # One keeping its choices in a file of its own would not see the
         # schedule and never switch back: passed over.
-        shutil.copy(CONFIG_DIR / "plain.toml", self.home / ".local" / "share" / "mavernix" / "config" / "mine.toml")
+        shutil.copy(CONFIG_DIR / "plain.toml", self.home / ".local" / "share" / "darwinism" / "config" / "mine.toml")
         choices.write_text(json.dumps({"theme_schedule": {**TestThemeSchedule.SCHEDULE, "night": "mine"}}))
         self.assertEqual(at(22), "sea-lion")
         choices.write_text(json.dumps({"theme_schedule": TestThemeSchedule.SCHEDULE}))
         # A night desktop that cannot start is passed over.
-        shutil.rmtree(self.home / ".local" / "share" / "mavernix" / "themes" / "sea-lion-dark")
+        shutil.rmtree(self.home / ".local" / "share" / "darwinism" / "themes" / "sea-lion-dark")
         self.assertEqual(at(22), "sea-lion")
 
     def test_a_choice_whose_theme_is_missing_is_passed_over(self):
@@ -413,7 +413,7 @@ class TestThemes(SessionTestCase):
             icons.mkdir(parents=True, exist_ok=True)
             (icons / "index.theme").write_text(f"[Icon Theme]\nName={installed}\n")
         self.environment["XDG_DATA_DIRS"] = str(self.home / "data-dir")
-        choices = self.home / ".config" / "mavernix" / "plain.json"
+        choices = self.home / ".config" / "darwinism" / "plain.json"
         choices.parent.mkdir(parents=True, exist_ok=True)
         choices.write_text(json.dumps({"icons": picked}))
 
@@ -1003,8 +1003,8 @@ class TestShellBlur(SessionTestCase):
     def test_blur_is_opt_in_and_targets_only_selected_shell_surfaces(self):
         self.assertEqual(self.generator.blur_section({}, {}), ([], []))
         for enabled, expected in (({"panel": True}, ['desktop-panel']),
-                                  ({"dock": True}, ['mavernix-dock']),
-                                  ({"panel": True, "dock": True}, ['desktop-panel', 'mavernix-dock'])):
+                                  ({"dock": True}, ['darwinism-dock']),
+                                  ({"panel": True, "dock": True}, ['desktop-panel', 'darwinism-dock'])):
             with self.subTest(enabled=enabled):
                 section, plugins = self.generator.blur_section(
                     {"blur": {**enabled, **self.WANTED}, **self.SWITCHED_ON}, {})
@@ -1025,7 +1025,7 @@ class TestShellBlur(SessionTestCase):
     def test_opaque_menu_bar_does_not_disable_dock_blur(self):
         matcher = self.matcher({"blur": {"panel": True, "dock": True, **self.WANTED},
                                 "panel": {"translucent_menu_bar": False}})
-        self.assertEqual(matcher, 'blur_by_default = app_id is "mavernix-dock"')
+        self.assertEqual(matcher, 'blur_by_default = app_id is "darwinism-dock"')
 
     def test_menu_bar_blur_is_independent_and_optional(self):
         for translucent, blurred, expected in ((True, False, False), (True, True, True),
@@ -1035,18 +1035,18 @@ class TestShellBlur(SessionTestCase):
                                         "blur": {"panel": True, "dock": True,
                                                  "menu_bar": blurred, "dock_shelf": True}})
                 self.assertEqual('desktop-panel' in matcher, expected)
-                self.assertIn('mavernix-dock', matcher)
+                self.assertIn('darwinism-dock', matcher)
 
     def test_dock_blur_is_its_own_checkbox(self):
         for wanted, expected in ((False, False), (True, True)):
             with self.subTest(wanted=wanted):
                 matcher = self.matcher({"blur": {"dock": True, "dock_shelf": wanted}})
-                self.assertEqual('mavernix-dock' in matcher, expected)
+                self.assertEqual('darwinism-dock' in matcher, expected)
 
     def test_reflective_shelf_gets_dock_blur(self):
         config = {"dock": {"window_reflections": True}, "blur": {"dock": True, "dock_shelf": True}}
         lines, _ = self.generator.blur_section(config, {})
-        self.assertIn('blur_by_default = app_id is "mavernix-dock-shelf"', lines)
+        self.assertIn('blur_by_default = app_id is "darwinism-dock-shelf"', lines)
 
     def test_strength_values_are_validated(self):
         for key, value in (("method", "bad"), ("iterations", -1), ("iterations", 2.5),
@@ -1176,11 +1176,11 @@ class TestLogGuard(unittest.TestCase):
 
 
 class TestStartProgram(unittest.TestCase):
-    """bin/mavernix-start-program, which starts programs as their own services."""
+    """bin/darwinism-start-program, which starts programs as their own services."""
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
-        self.script = SESSION_SOURCE_DIR / "bin" / "mavernix-start-program"
+        self.script = SESSION_SOURCE_DIR / "bin" / "darwinism-start-program"
 
     def tearDown(self):
         self.folder.cleanup()

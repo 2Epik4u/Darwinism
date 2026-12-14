@@ -18,8 +18,9 @@ depends=(
   'gvfs'
   'adwaita-icon-theme' 'adwaita-icon-theme-legacy' 'adwaita-cursors' 'ttf-dejavu'
   '7zip' 'cpio' 'bzip2' 'lbzip2' 'libicns' 'ffmpeg' 'poppler' 'bubblewrap'
+  'libvterm' 'poppler-qt6' 'taglib' 'mpv' 'gsfonts'
 )
-makedepends=('meson' 'ninja' 'glm' 'vulkan-headers')
+makedepends=('meson' 'ninja' 'cmake' 'glm' 'vulkan-headers')
 optdepends=(
   'foot: the terminal the dock and Super+Enter open'
   "pipewire: sound, and the panel's volume item"
@@ -44,6 +45,12 @@ sha256sums=('9c6bbc32c9f8f421313b29e940feefa2a4b195f7184d82e13572a8302ec41fb8')
 build() {
   arch-meson "$pkgname-$pkgver" build
   meson compile -C build
+
+  for app_dir in darwin-apps finder messages; do
+    cmake -B "build-$app_dir" -S "$pkgname-$pkgver/src/apps/$app_dir" \
+      -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+    cmake --build "build-$app_dir"
+  done
 }
 
 check() {
@@ -52,6 +59,10 @@ check() {
 
 package() {
   meson install -C build --destdir "$pkgdir"
+
+  for app_dir in darwin-apps finder messages; do
+    DESTDIR="$pkgdir" cmake --install "build-$app_dir"
+  done
 
   install -Dm644 "$pkgname-$pkgver/src/compositor/decoration/LICENSE-wayfire" \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE-wayfire"

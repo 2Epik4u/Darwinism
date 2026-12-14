@@ -2,8 +2,8 @@
 
 # wlroots exposes its API only when WLR_USE_UNSTABLE is defined.
 wayfire_plugin_args = ['-DWLR_USE_UNSTABLE', '-DWAYFIRE_PLUGIN']
-wayfire_plugin_dir = mavernix_libdir / 'wayfire'
-wayfire_metadata_dir = mavernix_datadir / 'wayfire'
+wayfire_plugin_dir = darwinism_libdir / 'wayfire'
+wayfire_metadata_dir = darwinism_datadir / 'wayfire'
 
 subdir('closed-programs')
 subdir('decoration')

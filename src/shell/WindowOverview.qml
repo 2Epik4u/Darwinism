@@ -247,7 +247,7 @@ PanelWindow {
 
     WindowPictures {
         id: pictures
-        folder: Quickshell.env("XDG_RUNTIME_DIR") + "/mavernix/window-pictures"
+        folder: Quickshell.env("XDG_RUNTIME_DIR") + "/darwinism/window-pictures"
     }
     Connections {
         target: pictures

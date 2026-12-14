@@ -1,6 +1,6 @@
 // [theme_schedule]: one desktop by day and another at night, by the clock.
 // A banner says so warn_minutes ahead; a click on it switches at once. At
-// the time, mavernix-switch makes the change, but not while a window is full
+// the time, darwinism-switch makes the change, but not while a window is full
 // screen (a game, a video): then it waits until none is.
 //
 // It acts only when the clock passes night_from or day_from, so a theme the
@@ -155,7 +155,7 @@ Scope {
     function switchTo(desktop) {
         forget()
         if (desktop !== running) {
-            Quickshell.execDetached(["mavernix-switch", desktop])
+            Quickshell.execDetached(["darwinism-switch", desktop])
         }
     }
 

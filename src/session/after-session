@@ -12,7 +12,7 @@
 # session is over, so what ended it is still there after the next login or
 # a restart:
 #
-#   journalctl --user -t mavernix-session
+#   journalctl --user -t darwinism-session
 set -u
 
 compositor_pid=$1
@@ -41,7 +41,7 @@ if command -v systemd-cat > /dev/null; then
     for log in "${logs[@]}"; do
         fd=${log%%:*}
         { echo "The session's ${log#*:} ended with:"; tail -n "$LOG_LINES" <&"$fd"; } |
-            systemd-cat -t mavernix-session
+            systemd-cat -t darwinism-session
     done
 fi
 

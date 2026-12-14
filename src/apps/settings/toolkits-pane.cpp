@@ -1,4 +1,5 @@
 #include "toolkits-pane.hpp"
+#include "classic-app-styles.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -22,8 +23,8 @@ static const QStringList icon_theme_keys = {QStringLiteral("programs"), QStringL
 
 // Switching to the running desktop rewrites the icon themes for GTK, Qt and
 // KDE programs, tells services about them and restarts the Dock and menu bar
-// (src/session/bin/mavernix-switch).
-static const QString switch_command = QStringLiteral("mavernix-switch");
+// (src/session/bin/darwinism-switch).
+static const QString switch_command = QStringLiteral("darwinism-switch");
 
 // How long an icon theme box must rest before its choice is applied.
 static const int icon_theme_rest_ms = 700;
@@ -179,4 +180,6 @@ ToolkitsPane::ToolkitsPane(Choices& choices, QWidget* parent) : QWidget(parent),
             word("toolkits_icons_desktop_note", "Also the app grid, the program switcher and the search."), 0));
     form->addRow(word("toolkits_gtk", "GTK programs:"), with_note(gtk_theme, word("toolkits_gtk_theme_note", "")));
     form->addRow(word("toolkits_qt", "Qt programs:"), with_note(qt_theme, word("toolkits_qt_theme_note", "")));
+    form->addRow(word("toolkits_darwinism_apps", "Darwinism apps:"), classic_app_styles());
+    form->addRow(word("toolkits_mavernix_apps", "Darwinism apps:"), classic_app_styles());
 }

@@ -44,7 +44,7 @@ The panel shows the first line the command prints, in the panel's own font and c
 
    ```toml
    [panel]
-   item_folders = ["/home/me/.config/mavernix/status"]   # a full path
+   item_folders = ["/home/me/.config/darwinism/status"]   # a full path
    ```
 
    Folders from the config are searched first, so a file there with the same name as a built-in item replaces it.

@@ -88,7 +88,7 @@ SoundPane::SoundPane(Choices& choices, QWidget* parent) : QWidget(parent)
     auto* try_it = new QPushButton(word("sound_try", "Play a sound"));
     try_it->setEnabled(enabled->isChecked());
     connect(try_it, &QPushButton::clicked, this,
-        []() { QProcess::startDetached(QStringLiteral("mavernix-sound"), {QStringLiteral("bell")}); });
+        []() { QProcess::startDetached(QStringLiteral("darwinism-sound"), {QStringLiteral("bell")}); });
 
     // The alert sound, among those the pack in use brings (files named
     // "alert-NAME"); a pack without any offers no choice.
@@ -108,7 +108,7 @@ SoundPane::SoundPane(Choices& choices, QWidget* parent) : QWidget(parent)
     connect(alert, &QComboBox::currentIndexChanged, this, [alert, &choices](int index) {
         // An empty name is "no choice": the pack's own.
         choices.set(QStringLiteral("sounds"), QStringLiteral("alert"), index > 0 ? alert->itemText(index) : QString());
-        QProcess::startDetached(QStringLiteral("mavernix-sound"), {QStringLiteral("bell")});
+        QProcess::startDetached(QStringLiteral("darwinism-sound"), {QStringLiteral("bell")});
     });
 
     auto* feedback = new QCheckBox(word("sound_volume_feedback", "Play a sound when the volume is changed"));

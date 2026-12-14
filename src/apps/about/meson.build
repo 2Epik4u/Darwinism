@@ -7,15 +7,15 @@ moc_sources = qt.compile_moc(
     dependencies: qt_quick,
 )
 
-qml_install_dir = mavernix_datadir / 'apps' / 'about' / 'qml'
+qml_install_dir = darwinism_datadir / 'apps' / 'about' / 'qml'
 install_subdir('qml', install_dir: qml_install_dir, strip_directory: true)
 
 executable(
-    'mavernix-about',
+    'darwinism-about',
     ['main.cpp', 'machine.cpp', 'launcher.cpp', moc_sources],
     dependencies: [qt_quick],
     # Where the program finds its QML files, as installed.
     cpp_args: ['-DQML_DIRECTORY="' + (get_option('prefix') / qml_install_dir) + '"'],
     install: true,
-    install_dir: mavernix_bindir,
+    install_dir: darwinism_bindir,
 )

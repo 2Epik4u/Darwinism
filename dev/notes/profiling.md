@@ -20,7 +20,7 @@ kdeconnectd, …) from starting a second time. The runtime folder must have a
 short path: a Wayland socket's path can't be longer than 108 bytes.
 
 ```sh
-rt=/run/user/$(id -u)/mavernix-bench
+rt=/run/user/$(id -u)/darwinism-bench
 home=/tmp/bench-home
 mkdir -p "$home/.config" "$home/xdg-empty" "$rt" && chmod 700 "$rt"
 printf '[output:HEADLESS-1]\nmode = 1280x800\nscale = 1\n' > "$home/screen.ini"
@@ -31,20 +31,20 @@ env -i PATH=/usr/bin HOME="$home" USER="$USER" XDG_RUNTIME_DIR="$rt" \
     WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128 \
     DESKTOP_STATE_DIR="$home/state" DESKTOP_EXTRA_INI="$home/screen.ini" \
     DESKTOP_EXTRA_PLUGINS=stipc \
-    dbus-run-session -- /tmp/bench-prefix/lib/mavernix/session/start-desktop sea-lion
+    dbus-run-session -- /tmp/bench-prefix/lib/darwinism/session/start-desktop sea-lion
 ```
 
 `XDG_DATA_HOME` should point at a copy of your `~/.local/share` (themes,
 desktops), not the real one. Fix up the theme's font symlink in the copy.
 
 To stop it, end only the processes whose environment names that runtime
-folder (`grep -z mavernix-bench /proc/PID/environ`), then unmount its
+folder (`grep -z darwinism-bench /proc/PID/environ`), then unmount its
 `gvfs` and `doc` FUSE mounts with `fusermount3 -u` before removing the folder.
 Never `pkill` a program by name: that also hits the one on your own desktop.
 
 ## Driving it
 
-- Shell actions: `XDG_RUNTIME_DIR=$rt qs -p /tmp/bench-prefix/share/mavernix/shell ipc call shell run app_grid`
+- Shell actions: `XDG_RUNTIME_DIR=$rt qs -p /tmp/bench-prefix/share/darwinism/shell ipc call shell run app_grid`
   (also `notification_list`, `window_overview`, …).
 - Pointer and keys: the `stipc` plugin, through the compositor's socket
   (`$rt/wayfire-*.socket`, 4-byte little-endian length, then JSON):

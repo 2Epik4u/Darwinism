@@ -419,7 +419,7 @@ void ExtensionsPane::openOwnFolder() const
     // Where make_shell_config.py looks for the user's extensions first;
     // made if missing, so that there is a folder to open.
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
-                           QStringLiteral("/mavernix/extensions");
+                           QStringLiteral("/darwinism/extensions");
     QDir().mkpath(folder);
     QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
 }

@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=iTunes
+GenericName=Music Player
+Comment=Play and organise your music, and Apple Music through Cider
+Exec=darwinism-itunes %F
+Icon=darwinism-itunes
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/x-wav;audio/x-aiff;audio/x-mpegurl;audio/mpegurl;application/vnd.apple.mpegurl;audio/x-scpls;
+Keywords=music;player;itunes;cider;apple music;
+StartupWMClass=iTunes
+Actions=AppleMusic;
+
+[Desktop Action AppleMusic]
+Name=Apple Music (Cider)
+Exec=darwinism-itunes --cider

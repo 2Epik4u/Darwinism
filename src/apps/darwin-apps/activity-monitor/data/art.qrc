@@ -1,0 +1,20 @@
+<RCC>
+    <qresource prefix="/art">
+        <file alias="mav-gear.png">art/mav-gear.png</file>
+        <file alias="mav-gear@2x.png">art/mav-gear@2x.png</file>
+        <file alias="mav-info.png">art/mav-info.png</file>
+        <file alias="mav-info@2x.png">art/mav-info@2x.png</file>
+        <file alias="mav-stop.png">art/mav-stop.png</file>
+        <file alias="mav-stop@2x.png">art/mav-stop@2x.png</file>
+        <file alias="ml-inspect.png">art/ml-inspect.png</file>
+        <file alias="ml-inspect@2x.png">art/ml-inspect@2x.png</file>
+        <file alias="ml-sample.png">art/ml-sample.png</file>
+        <file alias="ml-sample@2x.png">art/ml-sample@2x.png</file>
+        <file alias="moj-gear.png">art/moj-gear.png</file>
+        <file alias="moj-gear@2x.png">art/moj-gear@2x.png</file>
+        <file alias="moj-info.png">art/moj-info.png</file>
+        <file alias="moj-info@2x.png">art/moj-info@2x.png</file>
+        <file alias="moj-stop.png">art/moj-stop.png</file>
+        <file alias="moj-stop@2x.png">art/moj-stop@2x.png</file>
+    </qresource>
+</RCC>

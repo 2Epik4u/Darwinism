@@ -4,7 +4,7 @@
 
 Please report it privately. On GitHub, go to the repository's **Security** tab and click **Report a vulnerability**. Please don't open a public issue for it.
 
-Mavernix is a small project, kept up in people's spare time. We'll answer your report as soon as we can, and fix the problem before it's made public.
+Darwinism is a small project, kept up in people's spare time. We'll answer your report as soon as we can, and fix the problem before it's made public.
 
 ## What counts
 

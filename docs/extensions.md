@@ -1,8 +1,8 @@
 # Extensions
 
-Extensions add things to the desktop that aren't part of it: features only some people want. Each one is a folder in `~/.config/mavernix/extensions/`, or in `/usr/share/mavernix/extensions/` if it's installed for everyone. If you have a folder with the same name as an installed one, yours takes its place. A folder whose name starts with a dot is skipped (the App Store keeps one while it installs or updates). The desktop config decides which extensions are switched on (`[extensions] enabled`). You can also change that while the desktop runs, in the Extensions pane of the settings window. The desktop looks for extensions when you log in, and again whenever the App Store installs or removes one (`mavernix-extensions-changed`); a folder you add by hand shows at the next login, or after you run that command.
+Extensions add things to the desktop that aren't part of it: features only some people want. Each one is a folder in `~/.config/darwinism/extensions/`, or in `/usr/share/darwinism/extensions/` if it's installed for everyone. If you have a folder with the same name as an installed one, yours takes its place. A folder whose name starts with a dot is skipped (the App Store keeps one while it installs or updates). The desktop config decides which extensions are switched on (`[extensions] enabled`). You can also change that while the desktop runs, in the Extensions pane of the settings window. The desktop looks for extensions when you log in, and again whenever the App Store installs or removes one (`darwinism-extensions-changed`); a folder you add by hand shows at the next login, or after you run that command.
 
-An extension is QML plus whatever small programs it brings. Nothing gets compiled. The shell keeps the code of a file it has read for as long as it runs, so after you change something, run `mavernix-extensions-changed` in a terminal on the desktop: the extension starts again with your changes. Switching it off and on again isn't enough.
+An extension is QML plus whatever small programs it brings. Nothing gets compiled. The shell keeps the code of a file it has read for as long as it runs, so after you change something, run `darwinism-extensions-changed` in a terminal on the desktop: the extension starts again with your changes. Switching it off and on again isn't enough.
 
 ## What a folder holds
 
@@ -92,4 +92,4 @@ Older desktops don't have `popover`, and an item that sets it fails to load ther
 
 ## Trying one
 
-Switch it on in the desktop config (`[extensions] enabled = ["NAME"]`) or in the settings window. Then check the shell's log (`$XDG_RUNTIME_DIR/mavernix/login.log`) for "extensions:" and for QML errors. If an extension has an error in a file, it's left out with a message and the desktop carries on. `dev/run-in-container` is a safe place to try one.
+Switch it on in the desktop config (`[extensions] enabled = ["NAME"]`) or in the settings window. Then check the shell's log (`$XDG_RUNTIME_DIR/darwinism/login.log`) for "extensions:" and for QML errors. If an extension has an error in a file, it's left out with a message and the desktop carries on. `dev/run-in-container` is a safe place to try one.

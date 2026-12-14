@@ -3,3 +3,7 @@
 
 # Python caches its compiled files next to the sources.
 __pycache__/
+
+/build-darwin-apps/
+/build-finder/
+/build-messages/

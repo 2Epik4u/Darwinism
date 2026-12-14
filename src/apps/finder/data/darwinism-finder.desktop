@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Finder
+GenericName=File Manager
+Comment=Browse files the Mavericks way
+Exec=darwinism-finder %U
+Icon=darwinism-finder
+Terminal=false
+Categories=System;FileTools;FileManager;Core;Qt;
+MimeType=inode/directory;application/x-gnome-saved-search;x-scheme-handler/trash;
+Keywords=files;folders;finder;browse;
+StartupWMClass=darwinism-finder
+StartupNotify=true
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Finder Window
+Exec=darwinism-finder

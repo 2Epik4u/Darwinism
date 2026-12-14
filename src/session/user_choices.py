@@ -1,6 +1,6 @@
 """The user's own changes to a desktop config, and laying them over it.
 
-The shell writes what the user changes to $XDG_CONFIG_HOME/mavernix/NAME.json,
+The shell writes what the user changes to $XDG_CONFIG_HOME/darwinism/NAME.json,
 holding only what differs, shaped like the config:
 
     { "dock": { "groups": [["foot", "featherpad"]] } }
@@ -21,7 +21,7 @@ from paths import CONFIG_DIR
 def settings_home():
     """The folder that holds what the user has chosen about the desktop."""
     config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return Path(config_home) / "mavernix"
+    return Path(config_home) / "darwinism"
 
 
 def default_desktop_path():
@@ -43,7 +43,7 @@ def read_config_file(config_path):
 def user_config_dir():
     """Desktops the Theme Installer added, for this user only."""
     data_home = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
-    return Path(data_home) / "mavernix" / "config"
+    return Path(data_home) / "darwinism" / "config"
 
 
 def find_desktop_config(name, beside=None):

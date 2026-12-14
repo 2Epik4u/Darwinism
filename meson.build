@@ -1,15 +1,15 @@
-# Mavernix: a Wayland desktop session built on Wayfire and Quickshell.
+# Darwinism: a Wayland desktop session built on Wayfire and Quickshell.
 #
 #   meson setup build
 #   meson compile -C build
 #   meson test -C build
 #   meson install -C build
 #
-# Everything is installed under PREFIX/lib/mavernix and PREFIX/share/mavernix,
+# Everything is installed under PREFIX/lib/darwinism and PREFIX/share/darwinism,
 # apart from the login screen's entry. docs/building.md lists what is needed.
 
 project(
-    'mavernix',
+    'darwinism',
     'cpp',
     version: '0.6.2',
     license: 'GPL-3.0-or-later',
@@ -24,8 +24,8 @@ project(
 
 # Relative to the prefix; the session's scripts get the full paths
 # (src/session/meson.build).
-mavernix_libdir = get_option('libdir') / 'mavernix'
-mavernix_datadir = get_option('datadir') / 'mavernix'
+darwinism_libdir = get_option('libdir') / 'darwinism'
+darwinism_datadir = get_option('datadir') / 'darwinism'
 
 qt = import('qt6')
 wayfire = dependency('wayfire', version: '>=0.11.0')

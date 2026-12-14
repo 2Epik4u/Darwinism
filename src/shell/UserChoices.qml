@@ -74,7 +74,7 @@ Item {
     }
 
     // These tables belong to the compositor, which reads them from a settings
-    // file the session writes; `mavernix-reconfigure` rewrites it when the
+    // file the session writes; `darwinism-reconfigure` rewrites it when the
     // user's file changes in one of them.
 
     readonly property var compositorTables:
@@ -113,7 +113,7 @@ Item {
                 || before.panel_translucency !== part.panel_translucency
                 || before.dock_reflections !== part.dock_reflections
             Quickshell.execDetached(blurChanged
-                ? ["mavernix-reconfigure", "--restart-shell"] : ["mavernix-reconfigure"])
+                ? ["darwinism-reconfigure", "--restart-shell"] : ["darwinism-reconfigure"])
         }
         givenToCompositor = text
     }

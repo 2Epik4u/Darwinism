@@ -1,8 +1,8 @@
 # What the desktop reads rather than runs: the desktop configs, the themes
-# and the keys of the theme format. Installed into PREFIX/share/mavernix.
+# and the keys of the theme format. Installed into PREFIX/share/darwinism.
 
-install_subdir('config', install_dir: mavernix_datadir)
-install_subdir('themes', install_dir: mavernix_datadir)
+install_subdir('config', install_dir: darwinism_datadir)
+install_subdir('themes', install_dir: darwinism_datadir)
 subdir('icons')
 
 # The keys the theme documents name, which check_theme.py holds themes to.
@@ -24,5 +24,5 @@ custom_target(
         '../docs/themes/window-frame.md',
     ),
     install: true,
-    install_dir: mavernix_datadir,
+    install_dir: darwinism_datadir,
 )

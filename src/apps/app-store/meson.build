@@ -1,7 +1,7 @@
 # The App Store: a Qt Quick window over a Python back end that finds, installs
 # and removes the apps an organisation publishes on GitHub.
 
-backend_install_dir = mavernix_libdir / 'app-store'
+backend_install_dir = darwinism_libdir / 'app-store'
 install_subdir('backend', install_dir: backend_install_dir, strip_directory: true)
 
 moc_sources = qt.compile_moc(
@@ -9,11 +9,11 @@ moc_sources = qt.compile_moc(
     dependencies: qt_quick,
 )
 
-qml_install_dir = mavernix_datadir / 'apps' / 'app-store' / 'qml'
+qml_install_dir = darwinism_datadir / 'apps' / 'app-store' / 'qml'
 install_subdir('qml', install_dir: qml_install_dir, strip_directory: true)
 
 executable(
-    'mavernix-app-store',
+    'darwinism-app-store',
     ['main.cpp', 'store.cpp', moc_sources],
     dependencies: [qt_quick],
     cpp_args: [
@@ -22,5 +22,5 @@ executable(
         '-DBACKEND_DIRECTORY="' + (get_option('prefix') / backend_install_dir) + '"',
     ],
     install: true,
-    install_dir: mavernix_bindir,
+    install_dir: darwinism_bindir,
 )

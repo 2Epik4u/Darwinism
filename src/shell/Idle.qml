@@ -73,7 +73,7 @@ Item {
             // [power] lid_turns_off_screen: the session writes the built-in
             // screen off while the lid is shut and another screen is on.
             if (choices.value("power", "lid_turns_off_screen") ?? false) {
-                Quickshell.execDetached(["mavernix-reconfigure"])
+                Quickshell.execDetached(["darwinism-reconfigure"])
             }
             // Docked, the lid is left alone, as logind leaves it.
             if (closed && !docked && idle.lidClosed === "lock") {

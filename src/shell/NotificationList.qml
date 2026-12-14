@@ -26,8 +26,16 @@ PanelWindow {
     required property var settings
     required property var banners
 
+    property var classic: null
+    readonly property string topSlotSource: classic !== null && classic.notificationCenter
+        ? "file://" + classic.directory + "/NotificationTop.qml"
+        : ""
+
     readonly property var theme: settings.theme
-    readonly property var looks: (theme.notifications ?? ({})).list ?? ({})
+    readonly property var themeLooks: (theme.notifications ?? ({})).list ?? ({})
+    readonly property var looks: classic !== null && classic.notificationCenter
+        ? Object.assign({}, themeLooks, classic.listLooks)
+        : themeLooks
     readonly property var words: settings.config.notifications ?? ({})
     readonly property string themeDirectory: settings.theme_directory
 
@@ -154,7 +162,7 @@ PanelWindow {
             ListText {
                 visible: list.sections.length === 0
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: (list.looks.empty_text_top ?? 280)
+                y: (list.looks.empty_text_top ?? 280) + topSlot.height
                 text: list.words.none_label ?? "No notifications"
                 font.bold: true
             }
@@ -163,7 +171,7 @@ PanelWindow {
                 anchors.fill: parent
                 contentHeight: column.height
                 clip: true
-                visible: list.sections.length > 0
+                visible: list.sections.length > 0 || list.topSlotSource !== ""
 
                 TrackpadScroll {}
 
@@ -171,9 +179,44 @@ PanelWindow {
                     id: column
                     width: parent.width
 
-                    Item {
+                    Loader {
+                        id: topSlot
                         width: parent.width
-                        height: list.looks.heading_height ?? 22
+                        active: list.topSlotSource !== ""
+                        visible: active && status === Loader.Ready
+                        height: visible
+                            ? (list.looks.top_slot_height
+                               ?? list.classic?.looks?.notification_list_top_height
+                               ?? item?.implicitHeight ?? 0)
+                            : 0
+                        onLoaded: {
+                            const given = {
+                                list: () => list,
+                                extension: () => list.classic?.asExtension ?? null,
+                                background: () => list.classic,
+                                theme: () => list.theme,
+                                looks: () => list.looks,
+                                themeDirectory: () => list.themeDirectory,
+                                open: () => list.open
+                            }
+                            for (const key in given) {
+                                if (key in item) {
+                                    item[key] = Qt.binding(given[key])
+                                }
+                            }
+                        }
+                        source: list.topSlotSource
+                        onStatusChanged: {
+                            if (status === Loader.Error) {
+                                console.warn("notifications: Classic could not fill the top of the list (messages above).")
+                            }
+                        }
+                    }
+
+                    Item {
+                        visible: list.sections.length > 0 && (list.looks.show_heading ?? true)
+                        width: parent.width
+                        height: visible ? (list.looks.heading_height ?? 22) : 0
                         ListText {
                             x: list.looks.text_left ?? 30
                             anchors.verticalCenter: parent.verticalCenter

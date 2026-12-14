@@ -233,8 +233,8 @@ class plugin_t : public wf::plugin_interface_t
 
         if (const char* runtime = std::getenv("XDG_RUNTIME_DIR"))
         {
-            overview_sock_path = std::string(runtime) + "/mavernix/overview-gesture.sock";
-            overview_open_path = std::string(runtime) + "/mavernix/overview-open";
+            overview_sock_path = std::string(runtime) + "/darwinism/overview-gesture.sock";
+            overview_open_path = std::string(runtime) + "/darwinism/overview-open";
             overview_sock = ::socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
         }
 

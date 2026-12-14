@@ -1,6 +1,6 @@
 """Installing, updating and removing apps, for the user alone (no password needed).
 
-Each installed app gets a folder in ~/.local/share/mavernix/apps/:
+Each installed app gets a folder in ~/.local/share/darwinism/apps/:
 
     NAME/bundle/          the release's bundle, unpacked as it came
     NAME/installed.json   which version it is, and its listing (catalog.py)
@@ -9,18 +9,18 @@ Each installed app gets a folder in ~/.local/share/mavernix/apps/:
 and a desktop entry in ~/.local/share/applications/, copied from the bundle
 with Exec and Icon pointing into that folder. The entry puts the app in the
 app grid, and lets the dock recognise its windows. The store marks the entry
-as its own (X-Mavernix-App-Store), so removing an app never deletes an entry
+as its own (X-Darwinism-App-Store), so removing an app never deletes an entry
 the user made.
 
 An update unpacks the new version beside the old one and swaps the two at the
 end, so a failed update leaves the old version as it was.
 
-An extension is just its folder, put in ~/.config/mavernix/extensions/NAME/,
+An extension is just its folder, put in ~/.config/darwinism/extensions/NAME/,
 where the desktop looks for the user's own. The store leaves a file in it,
 .app-store.json (the same record as an app's installed.json), and its icon;
 a folder without that file is the user's and is never replaced or removed.
 Once it is in place, the store tells a running desktop
-(mavernix-extensions-changed), which takes it up at once: a new extension is
+(darwinism-extensions-changed), which takes it up at once: a new extension is
 switched on, an updated one stays on or off as it was.
 """
 
@@ -36,9 +36,9 @@ from pathlib import Path
 
 import web
 
-STORE_KEY = "X-Mavernix-App-Store"
+STORE_KEY = "X-Darwinism-App-Store"
 # Run with the desktop session's PATH; outside a session there is none.
-DESKTOP_COMMAND = "mavernix-extensions-changed"
+DESKTOP_COMMAND = "darwinism-extensions-changed"
 # Long enough for a busy desktop; the extension is in place whatever happens.
 DESKTOP_TIMEOUT_SECONDS = 20
 
@@ -48,12 +48,12 @@ def data_folder():
 
 
 def apps_folder():
-    return data_folder() / "mavernix" / "apps"
+    return data_folder() / "darwinism" / "apps"
 
 
 def extensions_folder():
     config = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
-    return Path(config) / "mavernix" / "extensions"
+    return Path(config) / "darwinism" / "extensions"
 
 
 EXTENSION_RECORD = ".app-store.json"

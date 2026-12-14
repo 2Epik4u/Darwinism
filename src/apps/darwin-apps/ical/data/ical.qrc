@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/ical">
+        <file alias="blank.png">ical-blank.png</file>
+        <file alias="mojave-blank.png">ical-mojave-blank.png</file>
+        <file>ml-leather@2x.png</file>
+        <file>ml-torn@2x.png</file>
+    </qresource>
+</RCC>

@@ -32,7 +32,7 @@ Choices::Choices()
     if (path.isEmpty() || !file.open(QIODevice::ReadOnly))
     {
         std::fprintf(stderr,
-            "mavernix-settings: cannot read the session's settings "
+            "darwinism-settings: cannot read the session's settings "
             "(DESKTOP_SHELL_SETTINGS is \"%s\"). The program is meant to be started "
             "inside the desktop session, which sets it (start-desktop).\n",
             qPrintable(path));
