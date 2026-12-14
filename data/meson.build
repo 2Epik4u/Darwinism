@@ -4,6 +4,7 @@
 install_subdir('config', install_dir: darwinism_datadir)
 install_subdir('themes', install_dir: darwinism_datadir)
 install_subdir('sddm/darwinism', install_dir: get_option('datadir') / 'sddm' / 'themes')
+install_subdir('sddm/darwinism-sea-lion', install_dir: get_option('datadir') / 'sddm' / 'themes')
 subdir('icons')
 
 # The keys the theme documents name, which check_theme.py holds themes to.

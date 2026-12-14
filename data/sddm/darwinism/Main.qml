@@ -7,10 +7,11 @@ Item {
     width: 1280
     height: 800
 
+    readonly property bool isSeaLion: (config.look ? String(config.look) : "mojave") === "sea-lion"
     readonly property string bgPath: config.background ? String(config.background) : ""
-    readonly property real bgBlur: config.blur !== undefined ? Number(config.blur) : 0.55
+    readonly property real bgBlur: config.blur !== undefined ? Number(config.blur) : (isSeaLion ? 0.0 : 0.55)
     readonly property string fontFamily: config.fontFamily ? String(config.fontFamily) : "Sans"
-    readonly property string clockFormat: config.clockFormat ? String(config.clockFormat) : "ddd h:mm AP"
+    readonly property string clockFormat: config.clockFormat ? String(config.clockFormat) : (isSeaLion ? "ddd HH:mm" : "ddd h:mm AP")
 
     property int userIndex: Math.max(0, userModel.lastIndex)
     property int sessionIndex: Math.max(0, sessionModel.lastIndex)
@@ -63,9 +64,9 @@ Item {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#1c2838" }
-                GradientStop { position: 0.55; color: "#3d3345" }
-                GradientStop { position: 1.0; color: "#7a5343" }
+                GradientStop { position: 0.0; color: root.isSeaLion ? "#2e353d" : "#1c2838" }
+                GradientStop { position: 0.55; color: root.isSeaLion ? "#232830" : "#3d3345" }
+                GradientStop { position: 1.0; color: root.isSeaLion ? "#181c22" : "#7a5343" }
             }
         }
 
@@ -170,29 +171,39 @@ Item {
             }
         }
 
-        // Round avatar
+        // Sea Lion / Mavericks light-grey card
+        Rectangle {
+            visible: root.isSeaLion
+            anchors.fill: parent
+            radius: 8
+            color: "#f0f0f0"
+            border.width: 1
+            border.color: "#b0b0b0"
+        }
+
+        // Round avatar (or rounded square in Sea Lion)
         Item {
             id: avatarFrame
-            width: 96
-            height: 96
+            width: root.isSeaLion ? 80 : 96
+            height: root.isSeaLion ? 80 : 96
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 12
+            y: root.isSeaLion ? 22 : 12
 
             Rectangle {
                 id: avatarFallback
                 anchors.fill: parent
-                radius: width / 2
-                color: "#2effffff"
+                radius: root.isSeaLion ? 6 : width / 2
+                color: root.isSeaLion ? "#d4d4d4" : "#2effffff"
                 border.width: 1
-                border.color: "#44ffffff"
+                border.color: root.isSeaLion ? "#b8b8b8" : "#44ffffff"
                 visible: avatarImage.status !== Image.Ready
 
                 Text {
                     anchors.centerIn: parent
                     text: root.currentUserRealName().slice(0, 1).toUpperCase()
-                    color: "#ffffff"
+                    color: root.isSeaLion ? "#404040" : "#ffffff"
                     font.family: root.fontFamily
-                    font.pixelSize: 36
+                    font.pixelSize: root.isSeaLion ? 30 : 36
                     font.bold: true
                 }
             }
@@ -211,7 +222,7 @@ Item {
                 visible: false
                 layer.enabled: true
                 anchors.fill: parent
-                radius: width / 2
+                radius: root.isSeaLion ? 6 : width / 2
             }
 
             MultiEffect {
@@ -227,6 +238,7 @@ Item {
 
         // User name + shadow
         Text {
+            visible: !root.isSeaLion
             anchors.horizontalCenter: parent.horizontalCenter
             y: userNameText.y + 1
             text: userNameText.text
@@ -236,21 +248,21 @@ Item {
         Text {
             id: userNameText
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 124
+            y: root.isSeaLion ? 116 : 124
             text: root.currentUserRealName()
-            color: "#ffffff"
+            color: root.isSeaLion ? "#202020" : "#ffffff"
             font.family: root.fontFamily
-            font.pixelSize: 20
-            font.bold: false
+            font.pixelSize: root.isSeaLion ? 16 : 20
+            font.bold: root.isSeaLion
         }
 
         // Switch user button when multiple users exist
         Text {
             visible: userModel.count > 1
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 152
+            y: root.isSeaLion ? 140 : 152
             text: "Switch User"
-            color: "#b3ffffff"
+            color: root.isSeaLion ? "#555555" : "#b3ffffff"
             font.family: root.fontFamily
             font.pixelSize: 11
             MouseArea {
@@ -264,38 +276,38 @@ Item {
             }
         }
 
-        // Translucent Mojave password pill
+        // Password field (Mojave translucent pill vs Sea Lion white input)
         Rectangle {
             id: passwordField
             anchors.horizontalCenter: parent.horizontalCenter
-            y: userModel.count > 1 ? 174 : 166
-            width: 196
-            height: 26
-            radius: 5
-            color: "#38ffffff"
+            y: userModel.count > 1 ? (root.isSeaLion ? 162 : 174) : (root.isSeaLion ? 156 : 166)
+            width: root.isSeaLion ? 180 : 196
+            height: root.isSeaLion ? 24 : 26
+            radius: root.isSeaLion ? 3 : 5
+            color: root.isSeaLion ? "#ffffff" : "#38ffffff"
             border.width: 1
-            border.color: "#4dffffff"
+            border.color: root.isSeaLion ? "#8e8e8e" : "#4dffffff"
 
             Text {
                 visible: passwordInput.text === ""
-                x: 10
+                x: root.isSeaLion ? 7 : 10
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.errorText !== "" ? root.errorText : "Enter Password"
-                color: root.errorText !== "" ? "#ffd2cc" : "#a6ffffff"
+                text: root.errorText !== "" ? root.errorText : (root.isSeaLion ? "Password" : "Enter Password")
+                color: root.errorText !== "" ? (root.isSeaLion ? "#c0392b" : "#ffd2cc") : (root.isSeaLion ? "#888888" : "#a6ffffff")
                 font.family: root.fontFamily
                 font.pixelSize: 13
             }
 
             TextInput {
                 id: passwordInput
-                x: 10
-                width: parent.width - 20 - (arrowButton.visible ? arrowButton.width + 4 : 0)
+                x: root.isSeaLion ? 7 : 10
+                width: parent.width - (root.isSeaLion ? 14 : 20) - (arrowButton.visible ? arrowButton.width + 4 : 0)
                 anchors.verticalCenter: parent.verticalCenter
                 clip: true
                 focus: true
                 echoMode: TextInput.Password
                 passwordMaskDelay: 0
-                color: "#ffffff"
+                color: root.isSeaLion ? "#202020" : "#ffffff"
                 font.family: root.fontFamily
                 font.pixelSize: 13
                 onAccepted: root.attemptLogin()
@@ -310,12 +322,12 @@ Item {
                 width: 18
                 height: 18
                 radius: 9
-                color: "#44ffffff"
+                color: root.isSeaLion ? "#dcdcdc" : "#44ffffff"
 
                 Text {
                     anchors.centerIn: parent
                     text: "→"
-                    color: "#ffffff"
+                    color: root.isSeaLion ? "#303030" : "#ffffff"
                     font.pixelSize: 12
                 }
 

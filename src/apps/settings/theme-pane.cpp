@@ -148,12 +148,40 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
                                             "OS X 10.9, from Apple's installer files."),
             more_note->fontMetrics(), note_width));
 
+    auto* sync_sddm = new QPushButton(word("theme_login_screen", "Use This Look on Login Screen"));
+    sync_sddm->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(sync_sddm, &QPushButton::clicked, this, [desktop, problem]() {
+        const QString name = desktop->currentData().toString();
+        const QString sddmTheme = name.startsWith(QLatin1String("sea-lion"))
+                                      ? QStringLiteral("darwinism-sea-lion")
+                                      : QStringLiteral("darwinism");
+        const QString confPath = QStringLiteral("/etc/sddm.conf.d/darwinism.conf");
+        const QByteArray body = QStringLiteral("[Theme]\nCurrent=%1\n").arg(sddmTheme).toUtf8();
+        QFile f(confPath);
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        {
+            f.write(body);
+            problem->clear();
+            return;
+        }
+        QProcess proc;
+        proc.start(QStringLiteral("pkexec"),
+                   {QStringLiteral("sh"), QStringLiteral("-c"),
+                    QStringLiteral("mkdir -p /etc/sddm.conf.d && printf '[Theme]\\nCurrent=%s\\n' \"$1\" > /etc/sddm.conf.d/darwinism.conf"),
+                    QStringLiteral("_"), sddmTheme});
+        if (proc.waitForFinished(30000) && proc.exitCode() == 0)
+            problem->clear();
+        else
+            problem->setText(QStringLiteral("Could not update %1.").arg(confPath));
+    });
+
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
     form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
     form->setVerticalSpacing(14);
     form->addRow(word("theme_choice", "Theme:"), desktop);
     form->addRow(QString(), note);
+    form->addRow(QString(), sync_sddm);
     form->addRow(QString(), problem);
 
     auto* at_night = new QCheckBox(word("theme_night", "At night, use"));
