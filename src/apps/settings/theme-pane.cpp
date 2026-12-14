@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QPushButton>
 #include <QTimeEdit>
 
@@ -152,27 +153,48 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
     sync_sddm->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(sync_sddm, &QPushButton::clicked, this, [desktop, problem]() {
         const QString name = desktop->currentData().toString();
-        const QString sddmTheme = name.startsWith(QLatin1String("sea-lion"))
-                                      ? QStringLiteral("darwinism-sea-lion")
-                                      : QStringLiteral("darwinism");
-        const QString confPath = QStringLiteral("/etc/sddm.conf.d/darwinism.conf");
-        const QByteArray body = QStringLiteral("[Theme]\nCurrent=%1\n").arg(sddmTheme).toUtf8();
-        QFile f(confPath);
-        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        const bool seaLion = name.startsWith(QLatin1String("sea-lion"));
+        const QString sddmTheme = seaLion ? QStringLiteral("darwinism-sea-lion") : QStringLiteral("darwinism");
+        const QString themeDir = QStandardPaths::locate(
+            QStandardPaths::GenericDataLocation, QStringLiteral("darwinism/themes/%1").arg(name),
+            QStandardPaths::LocateDirectory);
+        const QString sddmDir = QStringLiteral("/usr/share/sddm/themes/%1").arg(sddmTheme);
+        QString bgFile;
+        QStringList copyCmds;
+        if (!themeDir.isEmpty())
         {
-            f.write(body);
-            problem->clear();
-            return;
+            for (const char* f : {"login-sleep.png", "login-restart.png", "login-shutdown.png"})
+            {
+                const QString src = themeDir + QStringLiteral("/images/%1").arg(QLatin1String(f));
+                if (QFileInfo::exists(src))
+                    copyCmds << QStringLiteral("cp -f '%1' '%2/%3'").arg(src, sddmDir, QLatin1String(f));
+            }
+            for (const QString& cand : {themeDir + QStringLiteral("/images/login-wallpaper.png"),
+                                        themeDir + QStringLiteral("/images/login-wallpaper.jpg"),
+                                        themeDir + QStringLiteral("/wallpapers/Mojave.jpg")})
+            {
+                if (QFileInfo::exists(cand))
+                {
+                    bgFile = QStringLiteral("login-wallpaper.") + QFileInfo(cand).suffix();
+                    copyCmds << QStringLiteral("cp -f '%1' '%2/%3'").arg(cand, sddmDir, bgFile);
+                    break;
+                }
+            }
         }
+        const QString confUpdate = bgFile.isEmpty()
+            ? QString()
+            : QStringLiteral(" && sed -i 's|^background=.*|background=%1|' '%2/theme.conf'").arg(bgFile, sddmDir);
+        const QString script = QStringLiteral(
+            "mkdir -p /etc/sddm.conf.d && printf '[Theme]\\nCurrent=%1\\n' > /etc/sddm.conf.d/darwinism.conf%2%3")
+            .arg(sddmTheme,
+                 copyCmds.isEmpty() ? QString() : QStringLiteral(" && ") + copyCmds.join(QStringLiteral(" && ")),
+                 confUpdate);
         QProcess proc;
-        proc.start(QStringLiteral("pkexec"),
-                   {QStringLiteral("sh"), QStringLiteral("-c"),
-                    QStringLiteral("mkdir -p /etc/sddm.conf.d && printf '[Theme]\\nCurrent=%s\\n' \"$1\" > /etc/sddm.conf.d/darwinism.conf"),
-                    QStringLiteral("_"), sddmTheme});
+        proc.start(QStringLiteral("pkexec"), {QStringLiteral("sh"), QStringLiteral("-c"), script});
         if (proc.waitForFinished(30000) && proc.exitCode() == 0)
             problem->clear();
         else
-            problem->setText(QStringLiteral("Could not update %1.").arg(confPath));
+            problem->setText(QStringLiteral("Could not update /etc/sddm.conf.d/darwinism.conf."));
     });
 
     auto* form = new QFormLayout(this);

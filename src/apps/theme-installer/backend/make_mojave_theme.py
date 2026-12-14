@@ -2191,6 +2191,19 @@ def link_dark_shared_assets(light_dir, output_dir):
             sounds_link.symlink_to(Path("..") / ".." / light_dir.name / "share" / "sounds")
 
 
+def extract_login_assets(root: Path, output: Path, images_dir: Path, wallpaper_name: str):
+    """Copies LoginUIKit sleep/restart/shutdown icons and links login-wallpaper."""
+    luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
+    if luik.is_dir():
+        for name, dest in (("sleep", "login-sleep.png"), ("restart", "login-restart.png"), ("shutdown", "login-shutdown.png")):
+            matches = sorted(luik.rglob(f"*{name}*@2x.png")) or sorted(luik.rglob(f"*{name}*.png"))
+            if matches:
+                shutil.copyfile(matches[0], images_dir / dest)
+    wp = output / "wallpapers" / wallpaper_name
+    if wp.is_file():
+        shutil.copyfile(wp, images_dir / ("login-wallpaper" + wp.suffix))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("work", type=Path, help="work folder with root/ and artwork/")
@@ -2244,6 +2257,7 @@ def main():
         else:
             font_family, display_font_family = detect_font_families(output / "fonts")
 
+    extract_login_assets(root, output, images_dir, wallpaper_name)
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
         has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,

@@ -2243,6 +2243,34 @@ band = {{ color = "#ffffff26", border_color = "#ffffff91", border_width = 1 }}
 """
 
 
+def make_login_pictures(root: Path, images_dir: Path) -> None:
+    """Generates Mavericks login wallpaper (if apple_s1 exists) and copies power icons."""
+    luik = root / "System/Library/PrivateFrameworks/LoginUIKit.framework"
+    if not luik.is_dir():
+        return
+    for name, dest in (("sleep", "login-sleep.png"), ("restart", "login-restart.png"), ("shutdown", "login-shutdown.png")):
+        matches = sorted(luik.rglob(f"*{name}*@2x.png")) or sorted(luik.rglob(f"*{name}*.png"))
+        if matches:
+            shutil.copyfile(matches[0], images_dir / dest)
+    logos = sorted(luik.rglob("apple_s1@2x.png")) or sorted(luik.rglob("apple_s1.png"))
+    if not logos:
+        return
+    w, h = 2560, 1600
+    gw, gh = 640, 400
+    cx, cy = gw / 2.0, gh * 0.295
+    max_dist = math.hypot(cx, gh - cy)
+    grad = Image.new("RGB", (gw, gh))
+    px = grad.load()
+    for y in range(gh):
+        for x in range(gw):
+            t = min(1.0, math.hypot(x - cx, y - cy) / max_dist) ** 1.1
+            px[x, y] = (int(79 + (49 - 79) * t), int(81 + (51 - 81) * t), int(87 + (56 - 87) * t))
+    bg = grad.resize((w, h), Image.Resampling.BILINEAR)
+    logo = Image.open(logos[0]).convert("RGBA")
+    bg.paste(logo, ((w - logo.width) // 2, int((h * 0.295) - (logo.height / 2.0))), logo)
+    bg.save(images_dir / "login-wallpaper.png", "PNG")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("work", type=Path, help="the work folder: root/, artwork/ and coreui-colors.json")
@@ -2286,6 +2314,7 @@ def main():
     copy_about_picture(root, images_dir)
     banner_backgrounds = copy_notification_pictures(root, images_dir)
     copy_notification_list_pictures(root, images_dir)
+    make_login_pictures(root, images_dir)
     status_icons["preferences-system-notifications"] = "images/notifications/list-status.png"
     (arguments.output / "theme.toml").write_text(
         build_theme_text(colors, picture_size, status_icons, dialog_icons, banner_backgrounds))

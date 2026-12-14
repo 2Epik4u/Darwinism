@@ -349,26 +349,37 @@ Item {
 
         Repeater {
             model: [
-                { label: "Sleep", glyph: "☾", enabled: sddm.canSuspend, action: () => sddm.suspend() },
-                { label: "Restart", glyph: "↻", enabled: sddm.canReboot, action: () => sddm.reboot() },
-                { label: "Shut Down", glyph: "⏻", enabled: sddm.canPowerOff, action: () => sddm.powerOff() }
+                { label: "Sleep", glyph: "☾", icon: "login-sleep.png", enabled: sddm.canSuspend, action: () => sddm.suspend() },
+                { label: "Restart", glyph: "↻", icon: "login-restart.png", enabled: sddm.canReboot, action: () => sddm.reboot() },
+                { label: "Shut Down", glyph: "⏻", icon: "login-shutdown.png", enabled: sddm.canPowerOff, action: () => sddm.powerOff() }
             ]
             delegate: Column {
                 required property var modelData
-                visible: modelData.enabled
                 spacing: 6
+                opacity: modelData.enabled ? 1.0 : 0.75
 
                 Rectangle {
                     width: 34
                     height: 34
                     radius: 17
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: powerMouse.containsMouse ? "#40ffffff" : "#24ffffff"
+                    color: powerMouse.containsMouse && modelData.enabled ? "#40ffffff" : "#24ffffff"
                     border.width: 1
                     border.color: "#38ffffff"
 
+                    Image {
+                        id: powerImg
+                        anchors.centerIn: parent
+                        width: 22
+                        height: 22
+                        fillMode: Image.PreserveAspectFit
+                        source: modelData.icon
+                        visible: status === Image.Ready
+                    }
+
                     Text {
                         anchors.centerIn: parent
+                        visible: powerImg.status !== Image.Ready
                         text: modelData.glyph
                         color: "#ffffff"
                         font.pixelSize: 15
@@ -378,7 +389,8 @@ Item {
                         id: powerMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        enabled: modelData.enabled
+                        cursorShape: modelData.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: modelData.action()
                     }
                 }
