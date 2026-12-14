@@ -1304,6 +1304,8 @@ void FinderWindow::navigate(const Location &loc, bool record)
 
 void FinderWindow::syncFolderRoot()
 {
+    if (m_tabs.isEmpty() || m_tab < 0 || m_tab >= m_tabs.size())
+        return;
     const Location &loc = tab().loc;
     if (loc.kind != Location::Folder || m_list->model() != m_model)
         return;
