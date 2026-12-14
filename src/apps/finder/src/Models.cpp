@@ -246,7 +246,20 @@ void FinderModel::setShowHidden(bool show)
 
 static bool hasHiddenPart(const QString &path)
 {
-    return path.contains(QLatin1String("/."));
+    if (path.isEmpty())
+        return false;
+    if (path.contains(QLatin1String("/.")))
+        return true;
+    QString cur = QDir::cleanPath(path);
+    while (cur.size() > 1) {
+        if (FileUtil::isListedHidden(cur))
+            return true;
+        const int slash = cur.lastIndexOf(QLatin1Char('/'));
+        if (slash <= 0)
+            break;
+        cur.truncate(slash);
+    }
+    return false;
 }
 
 void FinderModel::setOpenPath(const QString &path)
