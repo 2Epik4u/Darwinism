@@ -1106,6 +1106,11 @@ def build_theme_text(variant, palette, font_family, button_size, status_icons, d
     overhang = max(0, (bw - 12) // 2)
     spacing = max(2, 8 - 2 * overhang)
     edge_inset = max(4, 8 - overhang)
+    dock_shelf_bg = (
+        f'{{ color = "{palette["dock_bg"]}", radius = 5, border = {{ color = "{palette["dock_border"]}", width = 1 }} }}'
+        if palette["dark"]
+        else f'{{ color = "{palette["dock_bg"]}", radius = 5 }}'
+    )
 
     return f"""# {palette["theme_name"]} theme, built from macOS 10.14 Mojave assets.
 [theme]
@@ -1662,7 +1667,7 @@ tile_appear_scale = 0.1
 shape = "box"
 flat_bottom = true
 height_above_base = [1.0, 1]
-background = {{ color = "{palette["dock_bg"]}", radius = 5 }}
+background = {dock_shelf_bg}
 
 [dock.indicator]
 fill = {{ color = "{palette["dock_indicator"]}", radius = 2 }}
