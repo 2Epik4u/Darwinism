@@ -405,6 +405,9 @@ critical_text = "Your computer will sleep soon unless plugged into a power outle
 [app_store.words]
 search = ""
 
+[lock]
+password_placeholder = "Enter Password"
+
 [about]
 name = "About This Mac"
 version_lines = ["Version {os_version}", "{os_name}", "Kernel {kernel}", "{host_name}"]

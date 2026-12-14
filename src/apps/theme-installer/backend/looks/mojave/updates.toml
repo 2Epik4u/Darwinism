@@ -1032,3 +1032,14 @@ revision = 29
 import_brings = [
     "Apps from the App Store, such as Mail, Notes and Preview, get Mojave's own toolbar and sidebar pictures, and Apple's icons.",
 ]
+
+# Softly blur the desktop wallpaper behind Mojave's lock screen.
+[[update]]
+revision = 30
+themes = ["mojave", "mojave-dark"]
+
+[[update.corrections]]
+table = "lock"
+key = "backdrop_blur"
+was = 0.0
+now = 0.55

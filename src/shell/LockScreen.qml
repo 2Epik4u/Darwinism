@@ -121,10 +121,25 @@ Item {
             id: surface
             color: "black"
 
-            Fill {
+            Item {
+                id: backdropSource
                 anchors.fill: parent
-                fill: lockScreen.desktopFill
-                themeDirectory: lockScreen.themeDirectory
+                visible: (lockScreen.looks.backdrop_blur ?? 0) <= 0
+                layer.enabled: (lockScreen.looks.backdrop_blur ?? 0) > 0
+                Fill {
+                    anchors.fill: parent
+                    fill: lockScreen.desktopFill
+                    themeDirectory: lockScreen.themeDirectory
+                }
+            }
+            MultiEffect {
+                anchors.fill: parent
+                visible: (lockScreen.looks.backdrop_blur ?? 0) > 0
+                source: backdropSource
+                blurEnabled: true
+                blur: lockScreen.looks.backdrop_blur ?? 0
+                blurMax: 64
+                autoPaddingEnabled: false
             }
             Fill {
                 anchors.fill: parent
@@ -266,7 +281,7 @@ Item {
                     TextInput {
                         id: password
                         x: field.fieldLooks.text_inset ?? 4
-                        width: parent.width - 2 * x
+                        width: parent.width - 2 * x - (submitArrow.visible ? submitArrow.width + 4 : 0)
                         anchors.verticalCenter: parent.verticalCenter
                         clip: true
                         focus: true
@@ -280,6 +295,31 @@ Item {
                         onAccepted: {
                             lockScreen.tryPassword(text)
                             text = ""
+                        }
+                    }
+                    Rectangle {
+                        id: submitArrow
+                        visible: password.text !== "" && !pam.active
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.height - 6
+                        height: width
+                        radius: width / 2
+                        color: "#ffffff40"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "→"
+                            color: ThemeValues.color(lockScreen.looks.text_color ?? "#ffffff")
+                            font.pixelSize: Math.max(10, Math.round(parent.height * 0.72))
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                lockScreen.tryPassword(password.text)
+                                password.text = ""
+                            }
                         }
                     }
                 }

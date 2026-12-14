@@ -3,6 +3,7 @@
 
 install_subdir('config', install_dir: darwinism_datadir)
 install_subdir('themes', install_dir: darwinism_datadir)
+install_subdir('sddm', install_dir: get_option('datadir'))
 subdir('icons')
 
 # The keys the theme documents name, which check_theme.py holds themes to.
