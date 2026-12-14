@@ -541,6 +541,17 @@ static int desktopDesign()
     return d.startsWith(QLatin1String("mojave")) ? 2 : d.startsWith(QLatin1String("sea-lion")) ? 1 : -1;
 }
 
+static int desktopIsDark()
+{
+    QFile f(desktopFile());
+    if (!f.open(QIODevice::ReadOnly))
+        return -1;
+    const QString d = QString::fromUtf8(f.readLine()).trimmed().toLower();
+    if (d.isEmpty())
+        return -1;
+    return d.endsWith(QLatin1String("-dark")) ? 1 : 0;
+}
+
 static int wantedDesign()
 {
     {
@@ -590,7 +601,7 @@ Theme::Theme()
     }
     if (m_family.isEmpty())
         m_family = QApplication::font().family();
-    for (const QString &f : {QStringLiteral("SF Pro Text"), QStringLiteral("SF Pro"), QStringLiteral("San Francisco"),
+    for (const QString &f : {QStringLiteral(".SF NS Text"), QStringLiteral("SF Pro Text"), QStringLiteral("SF Pro"), QStringLiteral("San Francisco"),
                              QStringLiteral("Inter"), QStringLiteral("Helvetica Neue"), QStringLiteral("Nimbus Sans")})
         if (m_sfFamily.isEmpty() && families.contains(f, Qt::CaseInsensitive))
             m_sfFamily = f;
@@ -641,10 +652,11 @@ void Theme::watchDesign()
     connect(watcher, &QFileSystemWatcher::fileChanged, this, recheck);
     connect(settle, &QTimer::timeout, this, [this] {
         const int d = wantedDesign();
-        if (d == m_design)
+        const bool wantDark = (m_mode == Dark) || (m_mode == Auto && systemPrefersDark());
+        if (d == m_design && wantDark == m_colors.dark)
             return;
         m_design = d;
-        apply(m_colors.dark, true);
+        apply(wantDark, true);
     });
 }
 
@@ -780,6 +792,9 @@ bool Theme::systemPrefersDark() const
         return true;
     if (env == "light")
         return false;
+    const int deskDark = desktopIsDark();
+    if (deskDark >= 0)
+        return deskDark == 1;
     if (m_colorScheme == QLatin1String("prefer-dark") || m_gtkTheme.contains(QLatin1String("dark"), Qt::CaseInsensitive))
         return true;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)

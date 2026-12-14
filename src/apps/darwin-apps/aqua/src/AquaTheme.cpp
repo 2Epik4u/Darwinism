@@ -671,6 +671,17 @@ int Theme::desktopDesign()
     return -1;
 }
 
+static int desktopIsDark()
+{
+    QFile f(Theme::desktopFile());
+    if (!f.open(QIODevice::ReadOnly))
+        return -1;
+    const QString d = QString::fromUtf8(f.readLine()).trimmed().toLower();
+    if (d.isEmpty())
+        return -1;
+    return d.endsWith(QLatin1String("-dark")) ? 1 : 0;
+}
+
 Design Theme::designFromFile(const QString &app)
 {
     const int own = appEntry(app);
@@ -779,11 +790,14 @@ void Theme::watchDesign()
     connect(watcher, &QFileSystemWatcher::fileChanged, this, recheck);
     connect(settle, &QTimer::timeout, this, [this] {
         const Design m = appsDesign();
-        if (m == m_design)
+        const bool wantDark = (m_mode == Mode::Dark) || (m_mode == Mode::Auto && systemPrefersDark());
+        if (m == m_design && wantDark == m_colors.dark)
             return;
+        const bool designChangedNow = (m != m_design);
         m_design = m;
-        apply(m_colors.dark, true);
-        emit designChanged();
+        apply(wantDark, true);
+        if (designChangedNow)
+            emit designChanged();
     });
 }
 
@@ -857,6 +871,9 @@ bool Theme::systemPrefersDark() const
         return true;
     if (env == "light")
         return false;
+    const int deskDark = desktopIsDark();
+    if (deskDark >= 0)
+        return deskDark == 1;
     if (m_colorScheme == QLatin1String("prefer-dark") || m_gtkTheme.contains(QLatin1String("dark"), Qt::CaseInsensitive))
         return true;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
