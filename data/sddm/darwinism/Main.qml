@@ -152,7 +152,7 @@ Item {
         height: 240
         property real shakeOffset: 0
         x: Math.round((parent.width - width) / 2) + shakeOffset
-        y: Math.round(parent.height * 0.45 - height / 2)
+        y: Math.round(parent.height * (root.isSeaLion ? 0.50 : 0.45) - height / 2)
 
         SequentialAnimation {
             id: shakeAnim
