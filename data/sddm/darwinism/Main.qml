@@ -90,7 +90,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#00000024"
+        color: "#24000000"
     }
 
     // Top-right session pill + clock
@@ -106,14 +106,14 @@ Item {
             height: 22
             width: sessionLabel.implicitWidth + 16
             radius: 11
-            color: sessionMouse.containsMouse ? "#ffffff38" : "#ffffff22"
+            color: sessionMouse.containsMouse ? "#38ffffff" : "#22ffffff"
             anchors.verticalCenter: parent.verticalCenter
 
             Text {
                 id: sessionLabel
                 anchors.centerIn: parent
                 text: root.currentSessionName()
-                color: "#ffffffe6"
+                color: "#e6ffffff"
                 font.family: root.fontFamily
                 font.pixelSize: 12
             }
@@ -130,7 +130,7 @@ Item {
         Text {
             id: clockText
             anchors.verticalCenter: parent.verticalCenter
-            color: "#ffffffe6"
+            color: "#e6ffffff"
             font.family: root.fontFamily
             font.pixelSize: 13
             text: Qt.formatDateTime(new Date(), root.clockFormat)
@@ -182,9 +182,9 @@ Item {
                 id: avatarFallback
                 anchors.fill: parent
                 radius: width / 2
-                color: "#ffffff2e"
+                color: "#2effffff"
                 border.width: 1
-                border.color: "#ffffff44"
+                border.color: "#44ffffff"
                 visible: avatarImage.status !== Image.Ready
 
                 Text {
@@ -230,7 +230,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             y: userNameText.y + 1
             text: userNameText.text
-            color: "#00000080"
+            color: "#80000000"
             font: userNameText.font
         }
         Text {
@@ -250,7 +250,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 152
             text: "Switch User"
-            color: "#ffffffb3"
+            color: "#b3ffffff"
             font.family: root.fontFamily
             font.pixelSize: 11
             MouseArea {
@@ -272,16 +272,16 @@ Item {
             width: 196
             height: 26
             radius: 5
-            color: "#ffffff38"
+            color: "#38ffffff"
             border.width: 1
-            border.color: "#ffffff4d"
+            border.color: "#4dffffff"
 
             Text {
                 visible: passwordInput.text === ""
                 x: 10
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.errorText !== "" ? root.errorText : "Enter Password"
-                color: root.errorText !== "" ? "#ffd2cc" : "#ffffffa6"
+                color: root.errorText !== "" ? "#ffd2cc" : "#a6ffffff"
                 font.family: root.fontFamily
                 font.pixelSize: 13
             }
@@ -310,7 +310,7 @@ Item {
                 width: 18
                 height: 18
                 radius: 9
-                color: "#ffffff44"
+                color: "#44ffffff"
 
                 Text {
                     anchors.centerIn: parent
@@ -351,9 +351,9 @@ Item {
                     height: 34
                     radius: 17
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: powerMouse.containsMouse ? "#ffffff40" : "#ffffff24"
+                    color: powerMouse.containsMouse ? "#40ffffff" : "#24ffffff"
                     border.width: 1
-                    border.color: "#ffffff38"
+                    border.color: "#38ffffff"
 
                     Text {
                         anchors.centerIn: parent
@@ -374,7 +374,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: modelData.label
-                    color: "#ffffffcc"
+                    color: "#ccffffff"
                     font.family: root.fontFamily
                     font.pixelSize: 11
                 }

@@ -306,7 +306,7 @@ Item {
                         width: parent.height - 6
                         height: width
                         radius: width / 2
-                        color: "#ffffff40"
+                        color: "#40ffffff"
                         Text {
                             anchors.centerIn: parent
                             text: "→"
