@@ -64,9 +64,9 @@ Item {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0.0; color: root.isSeaLion ? "#2e353d" : "#1c2838" }
-                GradientStop { position: 0.55; color: root.isSeaLion ? "#232830" : "#3d3345" }
-                GradientStop { position: 1.0; color: root.isSeaLion ? "#181c22" : "#7a5343" }
+                GradientStop { position: 0.0; color: root.isSeaLion ? "#4f5157" : "#1c2838" }
+                GradientStop { position: 0.55; color: root.isSeaLion ? "#3f4146" : "#3d3345" }
+                GradientStop { position: 1.0; color: root.isSeaLion ? "#313338" : "#7a5343" }
             }
         }
 
@@ -171,39 +171,29 @@ Item {
             }
         }
 
-        // Sea Lion / Mavericks light-grey card
-        Rectangle {
-            visible: root.isSeaLion
-            anchors.fill: parent
-            radius: 8
-            color: "#f0f0f0"
-            border.width: 1
-            border.color: "#b0b0b0"
-        }
-
         // Round avatar (or rounded square in Sea Lion)
         Item {
             id: avatarFrame
-            width: root.isSeaLion ? 80 : 96
-            height: root.isSeaLion ? 80 : 96
+            width: root.isSeaLion ? 88 : 96
+            height: root.isSeaLion ? 88 : 96
             anchors.horizontalCenter: parent.horizontalCenter
-            y: root.isSeaLion ? 22 : 12
+            y: root.isSeaLion ? 18 : 12
 
             Rectangle {
                 id: avatarFallback
                 anchors.fill: parent
-                radius: root.isSeaLion ? 6 : width / 2
-                color: root.isSeaLion ? "#d4d4d4" : "#2effffff"
+                radius: root.isSeaLion ? 8 : width / 2
+                color: "#2effffff"
                 border.width: 1
-                border.color: root.isSeaLion ? "#b8b8b8" : "#44ffffff"
+                border.color: "#44ffffff"
                 visible: avatarImage.status !== Image.Ready
 
                 Text {
                     anchors.centerIn: parent
                     text: root.currentUserRealName().slice(0, 1).toUpperCase()
-                    color: root.isSeaLion ? "#404040" : "#ffffff"
+                    color: "#ffffff"
                     font.family: root.fontFamily
-                    font.pixelSize: root.isSeaLion ? 30 : 36
+                    font.pixelSize: 36
                     font.bold: true
                 }
             }
@@ -222,7 +212,7 @@ Item {
                 visible: false
                 layer.enabled: true
                 anchors.fill: parent
-                radius: root.isSeaLion ? 6 : width / 2
+                radius: root.isSeaLion ? 8 : width / 2
             }
 
             MultiEffect {
@@ -238,7 +228,6 @@ Item {
 
         // User name + shadow
         Text {
-            visible: !root.isSeaLion
             anchors.horizontalCenter: parent.horizontalCenter
             y: userNameText.y + 1
             text: userNameText.text
@@ -248,21 +237,21 @@ Item {
         Text {
             id: userNameText
             anchors.horizontalCenter: parent.horizontalCenter
-            y: root.isSeaLion ? 116 : 124
+            y: 124
             text: root.currentUserRealName()
-            color: root.isSeaLion ? "#202020" : "#ffffff"
+            color: "#ffffff"
             font.family: root.fontFamily
-            font.pixelSize: root.isSeaLion ? 16 : 20
-            font.bold: root.isSeaLion
+            font.pixelSize: 20
+            font.bold: false
         }
 
         // Switch user button when multiple users exist
         Text {
             visible: userModel.count > 1
             anchors.horizontalCenter: parent.horizontalCenter
-            y: root.isSeaLion ? 140 : 152
+            y: 152
             text: "Switch User"
-            color: root.isSeaLion ? "#555555" : "#b3ffffff"
+            color: "#b3ffffff"
             font.family: root.fontFamily
             font.pixelSize: 11
             MouseArea {
@@ -344,8 +333,8 @@ Item {
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 34
-        spacing: 36
+        anchors.bottomMargin: 42
+        spacing: 56
 
         Repeater {
             model: [
@@ -355,23 +344,23 @@ Item {
             ]
             delegate: Column {
                 required property var modelData
-                spacing: 6
-                opacity: modelData.enabled ? 1.0 : 0.75
+                spacing: 8
+                opacity: modelData.enabled ? 1.0 : 0.85
 
                 Rectangle {
-                    width: 34
-                    height: 34
-                    radius: 17
+                    width: 48
+                    height: 48
+                    radius: 24
                     anchors.horizontalCenter: parent.horizontalCenter
-                    color: powerMouse.containsMouse && modelData.enabled ? "#40ffffff" : "#24ffffff"
-                    border.width: 1
-                    border.color: "#38ffffff"
+                    color: powerMouse.containsMouse && modelData.enabled ? "#38ffffff" : "#18ffffff"
+                    border.width: 2
+                    border.color: "#ccffffff"
 
                     Image {
                         id: powerImg
                         anchors.centerIn: parent
-                        width: 22
-                        height: 22
+                        width: 32
+                        height: 32
                         fillMode: Image.PreserveAspectFit
                         source: modelData.icon
                         visible: status === Image.Ready
@@ -382,7 +371,7 @@ Item {
                         visible: powerImg.status !== Image.Ready
                         text: modelData.glyph
                         color: "#ffffff"
-                        font.pixelSize: 15
+                        font.pixelSize: 24
                     }
 
                     MouseArea {
@@ -398,9 +387,9 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: modelData.label
-                    color: "#ccffffff"
+                    color: "#e6ffffff"
                     font.family: root.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: 13
                 }
             }
         }
