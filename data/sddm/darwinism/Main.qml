@@ -333,8 +333,8 @@ Item {
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 42
-        spacing: 56
+        anchors.bottomMargin: 44
+        spacing: 60
 
         Repeater {
             model: [
@@ -348,19 +348,18 @@ Item {
                 opacity: modelData.enabled ? 1.0 : 0.85
 
                 Rectangle {
-                    width: 48
-                    height: 48
-                    radius: 24
+                    width: 56
+                    height: 56
+                    radius: 28
                     anchors.horizontalCenter: parent.horizontalCenter
                     color: powerMouse.containsMouse && modelData.enabled ? "#28ffffff" : "transparent"
-                    border.width: powerImg.status === Image.Ready ? 0 : 2
-                    border.color: "#ccffffff"
+                    border.width: 0
 
                     Image {
                         id: powerImg
                         anchors.centerIn: parent
-                        width: 42
-                        height: 42
+                        width: 54
+                        height: 54
                         fillMode: Image.PreserveAspectFit
                         source: modelData.icon
                         visible: status === Image.Ready
@@ -371,7 +370,7 @@ Item {
                         visible: powerImg.status !== Image.Ready
                         text: modelData.glyph
                         color: "#ffffff"
-                        font.pixelSize: 24
+                        font.pixelSize: 32
                     }
 
                     MouseArea {
