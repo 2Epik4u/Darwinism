@@ -1,11 +1,12 @@
 # Maintainer: Davit-2100
 
 pkgname=darwinism
-pkgver=0.6.8.6
+_reponame=Darwinism
+pkgver=0.8.3
 pkgrel=1
 pkgdesc='A lightweight Wayland desktop session with a classic look'
 arch=('x86_64')
-url='https://github.com/Davit-2100/Darwinism/'
+url='https://github.com/Davit-2100/Darwinism'
 license=('GPL-3.0-or-later' 'MIT')
 depends=(
   'wayfire>=0.11.0' 'wayfire<0.12'
@@ -38,16 +39,18 @@ optdepends=(
   "hwdata: the graphics card's name in About This Computer"
   'xdg-desktop-portal-gtk: file choosers for sandboxed programs'
   'xdg-desktop-portal-wlr: screen sharing'
+  'cups: printer management in System Preferences'
+  'sddm: Darwinism Mojave and Sea Lion login themes'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('9c6bbc32c9f8f421313b29e940feefa2a4b195f7184d82e13572a8302ec41fb8')
 
 build() {
-  arch-meson "$pkgname-$pkgver" build
+  arch-meson "$_reponame-$pkgver" build
   meson compile -C build
 
   for app_dir in darwin-apps finder messages; do
-    cmake -B "build-$app_dir" -S "$pkgname-$pkgver/src/apps/$app_dir" \
+    cmake -B "build-$app_dir" -S "$_reponame-$pkgver/src/apps/$app_dir" \
       -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
     cmake --build "build-$app_dir"
   done
@@ -64,6 +67,6 @@ package() {
     DESTDIR="$pkgdir" cmake --install "build-$app_dir"
   done
 
-  install -Dm644 "$pkgname-$pkgver/src/compositor/decoration/LICENSE-wayfire" \
+  install -Dm644 "$_reponame-$pkgver/src/compositor/decoration/LICENSE-wayfire" \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE-wayfire"
 }

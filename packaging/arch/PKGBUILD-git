@@ -1,0 +1,81 @@
+# Maintainer: Davit-2100
+
+pkgname=darwinism-git
+_reponame=Darwinism
+pkgver=0.8.3.r0.g0000000
+pkgrel=1
+pkgdesc='A lightweight Wayland desktop session with a classic look'
+arch=('x86_64')
+url='https://github.com/Davit-2100/Darwinism'
+license=('GPL-3.0-or-later' 'MIT')
+provides=('darwinism')
+conflicts=('darwinism')
+depends=(
+  'wayfire>=0.11.0' 'wayfire<0.12'
+  'quickshell'
+  'qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-wayland' 'qt6-svg' 'qt6-imageformats'
+  'librsvg' 'glib2' 'tomlplusplus' 'libxcb'
+  'python' 'python-pillow'
+  'kvantum'
+  'gsettings-desktop-schemas'
+  'gvfs'
+  'adwaita-icon-theme' 'adwaita-icon-theme-legacy' 'adwaita-cursors' 'ttf-dejavu'
+  '7zip' 'cpio' 'bzip2' 'lbzip2' 'libicns' 'ffmpeg' 'poppler' 'bubblewrap'
+  'libvterm' 'poppler-qt6' 'taglib' 'mpv' 'gsfonts'
+)
+makedepends=('git' 'meson' 'ninja' 'cmake' 'glm' 'vulkan-headers')
+optdepends=(
+  'foot: the terminal the dock and Super+Enter open'
+  "pipewire: sound, and the panel's volume item"
+  'wireplumber: sound'
+  "networkmanager: the panel's network item"
+  "bluez: the panel's Bluetooth item"
+  "upower: the panel's battery item"
+  'grim: pictures of the screen'
+  'slurp: pictures of a part of the screen'
+  'wl-clipboard: pictures of the screen into the clipboard'
+  'brightnessctl: brightness keys'
+  'playerctl: media keys'
+  'network-manager-applet: asking for a network password NetworkManager needs again, and networks that sign in with a user name or a certificate'
+  'dex: starting the programs in ~/.config/autostart'
+  "hwdata: the graphics card's name in About This Computer"
+  'xdg-desktop-portal-gtk: file choosers for sandboxed programs'
+  'xdg-desktop-portal-wlr: screen sharing'
+  'cups: printer management in System Preferences'
+  'sddm: Darwinism Mojave and Sea Lion login themes'
+)
+source=("$_reponame::git+$url.git#branch=feat/macos-accurate-behavior")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_reponame"
+  local ver
+  ver=$(grep -m1 "version:" meson.build | sed -E "s/.*'([^']+)'.*/\1/")
+  printf "%s.r%s.g%s" "$ver" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  arch-meson "$_reponame" build
+  meson compile -C build
+
+  for app_dir in darwin-apps finder messages; do
+    cmake -B "build-$app_dir" -S "$_reponame/src/apps/$app_dir" \
+      -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+    cmake --build "build-$app_dir"
+  done
+}
+
+check() {
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+
+  for app_dir in darwin-apps finder messages; do
+    DESTDIR="$pkgdir" cmake --install "build-$app_dir"
+  done
+
+  install -Dm644 "$_reponame/src/compositor/decoration/LICENSE-wayfire" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE-wayfire"
+}
