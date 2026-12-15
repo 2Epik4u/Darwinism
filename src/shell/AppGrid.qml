@@ -331,11 +331,14 @@ PanelWindow {
                 themeDirectory: grid.themeDirectory
                 layer.enabled: true
                 layer.effect: MultiEffect {
+                    readonly property real baseOffset: grid.theme.blur?.offset ?? 1.7
+                    readonly property real chosenOffset: grid.choices?.value("blur", "offset") ?? baseOffset
+                    readonly property real blurScale: baseOffset > 0 ? chosenOffset / baseOffset : 1.0
                     blurEnabled: (grid.looks.background_blur ?? 0) > 0
-                    blur: 1
+                    blurMax: 64
                     // The theme gives the blur as a Gaussian's sigma in pixels;
                     // Qt's blurMax is a radius, about three sigmas.
-                    blurMax: 3 * (grid.looks.background_blur ?? 0)
+                    blur: Math.min(1, (3 * (grid.looks.background_blur ?? 0) * blurScale) / 64)
                 }
             }
         }
