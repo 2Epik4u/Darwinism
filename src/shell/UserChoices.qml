@@ -104,6 +104,7 @@ Item {
         // of its own, which the blur and the still surfaces match by name.
         part.dock_reflections = held.dock?.window_reflections
             ?? defaults.dock?.window_reflections ?? false
+        part.font_family = held.fonts?.family ?? defaults.fonts?.family ?? ""
         const text = JSON.stringify(part)
         if (givenToCompositor !== undefined && text !== givenToCompositor) {
             const before = JSON.parse(givenToCompositor)
@@ -112,6 +113,7 @@ Item {
             const blurChanged = blurred(before.blur) !== blurred(part.blur)
                 || before.panel_translucency !== part.panel_translucency
                 || before.dock_reflections !== part.dock_reflections
+                || before.font_family !== part.font_family
             Quickshell.execDetached(blurChanged
                 ? ["darwinism-reconfigure", "--restart-shell"] : ["darwinism-reconfigure"])
         }

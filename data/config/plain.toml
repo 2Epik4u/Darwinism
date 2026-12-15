@@ -351,6 +351,10 @@ time_hours = "%1 h ago"
 # "rounded" (Mojave cards) or "square" (Yosemite edge-to-edge rows).
 sidebar_style = "rounded"
 
+[fonts]
+# Empty uses the active theme's font; set e.g. "Helvetica Neue" or "Lucida Grande".
+family = ""
+
 [theme_schedule]
 # One desktop by day and another at night (Settings, Theme). At the time the
 # desktop switches, but not while a window is full screen; warn_minutes

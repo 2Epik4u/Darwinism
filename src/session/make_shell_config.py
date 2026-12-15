@@ -135,6 +135,11 @@ def main():
         sys.exit(f"make_shell_config: {arguments.config} does not name a theme")
     theme_dir = find_theme(config["theme"])
     theme = load_toml(theme_dir / "theme.toml")
+    chosen_font = str(config.get("fonts", {}).get("family", "")).strip()
+    if chosen_font:
+        for font_table in theme.get("fonts", {}).values():
+            if isinstance(font_table, dict) and "family" in font_table:
+                font_table["family"] = chosen_font
     # The icon themes picked in Settings, App Style, each in the theme's place.
     picked_icons = config.get("icons", {})
     shell_theme = usable_icon_theme(theme, theme_dir, picked_icons.get("dock_and_menu_bar"))

@@ -8,6 +8,7 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QPushButton>
@@ -197,11 +198,41 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
             problem->setText(QStringLiteral("Could not update /etc/sddm.conf.d/darwinism.conf."));
     });
 
+    auto* font_choice = new QComboBox;
+    font_choice->setEditable(true);
+    font_choice->addItem(word("theme_font_default", "Theme default"), QString());
+    for (const QString& family : {QStringLiteral("Lucida Grande"), QStringLiteral("Helvetica Neue"),
+             QStringLiteral(".SF NS Text"), QStringLiteral("Inter"), QStringLiteral("Noto Sans"),
+             QStringLiteral("DejaVu Sans")})
+    {
+        font_choice->addItem(family, family);
+    }
+    const QString current_font = choices.value(QStringLiteral("fonts"), QStringLiteral("family")).toString().trimmed();
+    const int font_idx = font_choice->findData(current_font);
+    if (font_idx >= 0)
+        font_choice->setCurrentIndex(font_idx);
+    else if (!current_font.isEmpty())
+        font_choice->setEditText(current_font);
+    connect(font_choice, &QComboBox::activated, this, [&choices, font_choice](int index) {
+        const QVariant data = font_choice->itemData(index);
+        const QString val = data.isValid() ? data.toString() : font_choice->currentText().trimmed();
+        choices.set(QStringLiteral("fonts"), QStringLiteral("family"), val);
+    });
+    if (font_choice->lineEdit())
+    {
+        connect(font_choice->lineEdit(), &QLineEdit::editingFinished, this, [&choices, font_choice]() {
+            const QString typed = font_choice->currentText().trimmed();
+            const QString val = (typed == font_choice->itemText(0)) ? QString() : typed;
+            choices.set(QStringLiteral("fonts"), QStringLiteral("family"), val);
+        });
+    }
+
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
     form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
     form->setVerticalSpacing(14);
     form->addRow(word("theme_choice", "Theme:"), desktop);
+    form->addRow(word("theme_font", "System font:"), font_choice);
     form->addRow(QString(), note);
     form->addRow(QString(), sync_sddm);
     form->addRow(QString(), problem);

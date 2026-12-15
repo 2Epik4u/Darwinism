@@ -1303,7 +1303,7 @@ program_switcher = {{ family = "{font_family}", size = 12, bold = true }}
 desktop_icon = {{ family = "{font_family}", size = 12, bold = true }}
 banner_title = {{ family = "{font_family}", size = 13, bold = true }}
 banner_text  = {{ family = "{font_family}", size = 11 }}
-app_grid_label = {{ family = "{font_family}", size = 13, bold = true }}
+app_grid_label = {{ family = "{font_family}", size = 13, bold = false }}
 
 [window.titlebar]
 height = 22
