@@ -539,9 +539,16 @@ PanelWindow {
     // --- The strip of desktops --------------------------------------------------
 
     readonly property var stripLooks: looks.strip ?? ({})
-    readonly property real stripPictureWidth: stageWidth * (stripLooks.picture_scale ?? 0.1)
-    readonly property real stripPictureHeight: stageHeight * (stripLooks.picture_scale ?? 0.1)
-    readonly property real stripPitch: stripPictureWidth + (stripLooks.picture_gap ?? 40)
+    readonly property real baseStripScale: stripLooks.picture_scale ?? 0.1
+    readonly property real baseStripGap: stripLooks.picture_gap ?? 40
+    readonly property real maxStripRowWidth: Math.max(200, stageWidth - 80)
+    readonly property real naturalStripRowWidth:
+        overview.desktopCount * (stageWidth * baseStripScale) + Math.max(0, overview.desktopCount - 1) * baseStripGap
+    readonly property real stripFit:
+        naturalStripRowWidth > maxStripRowWidth ? maxStripRowWidth / naturalStripRowWidth : 1.0
+    readonly property real stripPictureWidth: stageWidth * baseStripScale * stripFit
+    readonly property real stripPictureHeight: stageHeight * baseStripScale * stripFit
+    readonly property real stripPitch: stripPictureWidth + baseStripGap * stripFit
     readonly property bool stripCollapses: stripLooks.collapse_on_idle ?? false
     readonly property real stripCollapsedHeight: stripLooks.collapsed_height ?? 34
     readonly property real stripExpandedHeight: (stripLooks.top ?? 22) + stripPictureHeight + (stripLooks.bottom_padding ?? 38)
@@ -690,6 +697,30 @@ PanelWindow {
                     visible: overview.dashboardEnabled && desktopItem.index === 0
                     anchors.fill: parent
                     color: overview.isSeaLion ? "#1e1f22" : "#18181ccc"
+
+                    // Miniature widget silhouettes so Dashboard is recognizable in the strip
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: Math.max(2, parent.width * 0.04)
+                        Rectangle {
+                            width: Math.max(6, desktopItem.width * 0.16)
+                            height: width
+                            radius: width / 2
+                            color: "#ffffff2e"
+                        }
+                        Rectangle {
+                            width: Math.max(8, desktopItem.width * 0.22)
+                            height: Math.max(6, desktopItem.height * 0.22)
+                            radius: 2
+                            color: "#275b9c99"
+                        }
+                        Rectangle {
+                            width: Math.max(6, desktopItem.width * 0.16)
+                            height: Math.max(6, desktopItem.height * 0.24)
+                            radius: 2
+                            color: "#fef08a88"
+                        }
+                    }
                 }
                 Item {
                     visible: !(overview.dashboardEnabled && desktopItem.index === 0)
