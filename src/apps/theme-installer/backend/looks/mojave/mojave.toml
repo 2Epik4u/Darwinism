@@ -18,6 +18,7 @@ button_order = ["close", "minimize", "maximize"]
 [panel]
 left = ["logo", "app_name", "menus"]
 right = ["tray", "bluetooth", "volume", "network", "battery", "clock", "search", "notifications"]
+translucent_menu_bar = true
 quit_label = "Quit %1"
 logo_menu = [
     { label = "About This Mac", command = ["darwinism-about"] },
@@ -438,4 +439,4 @@ iterations = 2
 degrade = 2
 offset = 2.0
 saturation = 1.15
-alpha_threshold = 0.42
+alpha_threshold = 0.15

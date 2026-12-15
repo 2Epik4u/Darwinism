@@ -42,7 +42,7 @@ DesktopPane::DesktopPane(Choices& choices, QWidget* parent) : QWidget(parent)
         chosen_opacity.isValid()
             ? chosen_opacity.toDouble()
             : choices.themeTable(QStringLiteral("blur")).value(QStringLiteral("panel_opacity"), 1.0).toDouble();
-    auto* transparency = stops_slider({1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3}, opacity,
+    auto* transparency = stops_slider({1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1}, opacity,
         [&choices](double value) { choices.set(QStringLiteral("blur"), QStringLiteral("panel_opacity"), value); });
     auto* transparency_row = with_end_words(transparency,
         words.value(QStringLiteral("menu_bar_transparency_low"), QStringLiteral("Opaque")).toString(),
