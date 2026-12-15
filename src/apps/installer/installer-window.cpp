@@ -116,8 +116,9 @@ InstallerWindow::InstallerWindow(const QString& packagePath, QWidget* parent)
     : QMainWindow(parent)
 {
     setFixedSize(620, 440);
-    setWindowIcon(QIcon::fromTheme(QStringLiteral("system-software-install"),
-                                   QIcon::fromTheme(QStringLiteral("package-x-generic"))));
+    setWindowIcon(QIcon::fromTheme(QStringLiteral("com.apple.installer"),
+                                   QIcon::fromTheme(QStringLiteral("system-software-install"),
+                                                    QIcon::fromTheme(QStringLiteral("package-x-generic")))));
 
     auto* central = new QWidget(this);
     setCentralWidget(central);
@@ -146,8 +147,9 @@ InstallerWindow::InstallerWindow(const QString& packagePath, QWidget* parent)
     pkg_icon = new QLabel;
     pkg_icon->setFixedSize(112, 112);
     pkg_icon->setAlignment(Qt::AlignCenter);
-    const QIcon icon = QIcon::fromTheme(QStringLiteral("package-x-generic"),
-                                        QIcon::fromTheme(QStringLiteral("system-software-install")));
+    const QIcon icon = QIcon::fromTheme(QStringLiteral("com.apple.installer"),
+                                        QIcon::fromTheme(QStringLiteral("package-x-generic"),
+                                                         QIcon::fromTheme(QStringLiteral("system-software-install"))));
     pkg_icon->setPixmap(icon.pixmap(96, 96));
     left_col->addWidget(pkg_icon, 0, Qt::AlignHCenter);
 
