@@ -300,6 +300,8 @@ drag_to_edge_ms = 900
 still = ["dock", "panel"]
 # Fingers for a sideways touchpad swipe between desktops; 0 for none.
 swipe_fingers = 3
+# Fixed Dashboard space on the far left.
+dashboard = true
 
 [gestures]
 # Three- and four-finger swipes and pinches ("in", "out"): an action named
@@ -581,6 +583,9 @@ desktops_swipe_four = "Four fingers"
 desktops_drag_to_edge = "A window held at the screen's side goes to the next desktop"
 desktops_show_group_icons = "Show application icons under windows"
 desktops_show_group_icons_note = "When turned off, window names appear when you point at a window."
+desktops_dashboard = "Dashboard:"
+desktops_dashboard_off = "Off"
+desktops_dashboard_space = "As Space"
 windows_title = "Windows"
 windows_snap = "Windows snap to the screen's sides"
 windows_snap_note = "Dragging a window to a side, a corner or the top resizes it, so it fills that half, quarter or the whole screen."

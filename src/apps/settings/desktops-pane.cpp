@@ -73,6 +73,16 @@ DesktopsPane::DesktopsPane(Choices& choices, QWidget* parent) : QWidget(parent),
         this->choices.set(QStringLiteral("window_overview"), QStringLiteral("show_group_icons"), on);
     });
 
+    auto* dashboard = new QComboBox;
+    dashboard->addItem(word("desktops_dashboard_off", "Off"), false);
+    dashboard->addItem(word("desktops_dashboard_space", "As Space"), true);
+    const QVariant dash_val = choices.value(table, QStringLiteral("dashboard"));
+    const bool dash_on = !dash_val.isValid() || dash_val.toBool();
+    dashboard->setCurrentIndex(dash_on ? 1 : 0);
+    connect(dashboard, &QComboBox::activated, this, [this, table, dashboard](int index) {
+        this->choices.set(table, QStringLiteral("dashboard"), dashboard->itemData(index).toBool());
+    });
+
     // Labels in one column, ending where the controls begin.
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
@@ -81,6 +91,7 @@ DesktopsPane::DesktopsPane(Choices& choices, QWidget* parent) : QWidget(parent),
     // A control is as wide as what it shows, not as the window.
     form->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
     form->addRow(word("desktops_count", "Desktops:"), count);
+    form->addRow(word("desktops_dashboard", "Dashboard:"), dashboard);
     form->addRow(word("desktops_swipe", "Swipe between desktops:"), swipe);
     form->addRow(QString(), edge);
     form->addRow(QString(),

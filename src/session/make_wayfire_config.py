@@ -1097,6 +1097,11 @@ def desktop_count(config):
     return count
 
 
+def dashboard_enabled(config):
+    """Whether the fixed Dashboard space on the left is enabled."""
+    return bool(config.get("desktops", {}).get("dashboard", True))
+
+
 def desktop_sections(config, theme, key_lines):
     """Desktops as one row of Wayfire workspaces, switched by vswitch
     (keys) and vswipe (touchpad). Returns (lines for [core], sections, plugins).
@@ -1105,7 +1110,8 @@ def desktop_sections(config, theme, key_lines):
     looks = theme.get("desktops", {})
     motion = theme.get("animation", {}).get("desktop_switch", {})
 
-    core = [f"vwidth = {desktop_count(config)}", "vheight = 1"]
+    total = desktop_count(config) + (1 if dashboard_enabled(config) else 0)
+    core = [f"vwidth = {total}", "vheight = 1"]
 
     gap = looks.get("gap", 0)
     gap_color = wayfire_color(looks.get("gap_color", "#000000"))

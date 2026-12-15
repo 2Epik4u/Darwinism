@@ -116,6 +116,14 @@ ShellRoot {
         userChoices: userChoices
     }
 
+    Dashboard {
+        id: dashboard
+        screen: shell.mainScreen
+        settings: shell.settings
+        desktopFill: shell.desktopFill
+        choices: userChoices
+    }
+
     ProgramSwitcher {
         id: programSwitcher
         screen: shell.mainScreen
@@ -255,6 +263,8 @@ ShellRoot {
     function run(action) {
         if (action === "app_grid") {
             appGrid.toggle()
+        } else if (action === "dashboard") {
+            dashboard.toggle()
         } else if (action === "volume_up") {
             outputVolume.changeBy(volumeStep)
         } else if (action === "volume_down") {

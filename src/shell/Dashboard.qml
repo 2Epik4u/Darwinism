@@ -1,0 +1,416 @@
+// The macOS Dashboard space on the far left (workspace 0):
+// - Sea Lion: classic dark perforated grid backdrop
+// - Mojave: blurred desktop wallpaper backdrop
+// Widgets are persisted to ~/.config/darwinism/dashboard.json.
+
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+
+PanelWindow {
+    id: dashboard
+
+    WlrLayershell.namespace: "desktop-dashboard"
+    WlrLayershell.layer: WlrLayer.Bottom
+    WlrLayershell.keyboardFocus: active ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+    required property var settings
+    required property var desktopFill
+    required property var choices
+
+    readonly property bool dashboardEnabled:
+        choices?.value("desktops", "dashboard") ?? (settings.config.desktops?.dashboard ?? true)
+    readonly property bool isSeaLion:
+        settings.theme_directory.toLowerCase().includes("sea-lion")
+    readonly property bool isDark:
+        settings.theme_directory.toLowerCase().includes("-dark")
+        || (settings.theme.theme?.dark ?? false)
+
+    readonly property bool active: dashboardEnabled && desktops.current === 0
+    property int lastDesktop: 1
+    property bool trayOpen: false
+    property bool initialJumpDone: false
+
+    Desktops {
+        id: desktops
+        onChanged: {
+            if (desktops.current > 0) {
+                dashboard.lastDesktop = desktops.current
+            }
+            if (!dashboard.initialJumpDone && dashboard.dashboardEnabled && desktops.count > 1) {
+                dashboard.initialJumpDone = true
+                if (!startupSentinel.loaded) {
+                    startupSentinel.reload()
+                }
+            }
+        }
+    }
+
+    // Start fresh logins on Desktop 1 (workspace 1) rather than Dashboard (workspace 0),
+    // without jumping away on shell restarts.
+    FileView {
+        id: startupSentinel
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/darwinism/dashboard-started"
+        property bool loaded: false
+        onLoaded: {
+            loaded = true
+        }
+        onLoadFailed: {
+            loaded = true
+            if (dashboard.dashboardEnabled && desktops.count > 1 && desktops.current === 0) {
+                desktops.show(1)
+            }
+            setText("1\n")
+        }
+    }
+
+    function toggle() {
+        if (!dashboardEnabled) {
+            return
+        }
+        if (desktops.current === 0) {
+            desktops.show(lastDesktop >= 1 && lastDesktop < desktops.count ? lastDesktop : 1)
+        } else {
+            lastDesktop = desktops.current
+            desktops.show(0)
+        }
+    }
+
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
+    margins.top: settings.theme.panel?.height ?? 24
+    exclusiveZone: 0
+    color: "transparent"
+    visible: active
+
+    // --- Widget state & persistence ---------------------------------------------
+
+    readonly property string statePath:
+        (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config"))
+        + "/darwinism/dashboard.json"
+
+    property var widgets: []
+    property int nextId: 1
+
+    function defaultWidgets() {
+        return [
+            { id: 1, type: "clock", x: 90, y: 70, config: { tzOffset: 0, city: "Local" } },
+            { id: 2, type: "weather", x: 310, y: 70, config: { city: "San Francisco", lat: 37.7749, lon: -122.4194 } },
+            { id: 3, type: "calendar", x: 580, y: 70, config: {} },
+            { id: 4, type: "calculator", x: 90, y: 290, config: {} },
+            { id: 5, type: "stickies", x: 310, y: 270, config: { text: "Welcome to Dashboard!", color: "#fef08a" } },
+            { id: 6, type: "monitor", x: 580, y: 290, config: {} }
+        ]
+    }
+
+    function saveWidgets() {
+        widgetsFile.setText(JSON.stringify({ nextId: nextId, widgets: widgets }, null, 2))
+    }
+
+    function addWidget(type) {
+        const id = nextId++
+        const offset = (widgets.length % 6) * 28
+        const defaults = {
+            clock: { tzOffset: 0, city: "Local" },
+            weather: { city: "San Francisco", lat: 37.7749, lon: -122.4194 },
+            calendar: {},
+            calculator: {},
+            stickies: { text: "", color: "#fef08a" },
+            monitor: {}
+        }
+        const entry = {
+            id: id,
+            type: type,
+            x: 140 + offset,
+            y: 120 + offset,
+            config: defaults[type] ?? {}
+        }
+        widgets = widgets.concat([entry])
+        saveWidgets()
+    }
+
+    function removeWidget(id) {
+        widgets = widgets.filter(w => w.id !== id)
+        saveWidgets()
+    }
+
+    function updateWidgetPos(id, x, y) {
+        const updated = widgets.map(w => w.id === id ? Object.assign({}, w, { x: x, y: y }) : w)
+        widgets = updated
+        saveWidgets()
+    }
+
+    function updateWidgetConfig(id, cfg) {
+        const updated = widgets.map(w => w.id === id ? Object.assign({}, w, { config: cfg }) : w)
+        widgets = updated
+        saveWidgets()
+    }
+
+    FileView {
+        id: widgetsFile
+        path: dashboard.statePath
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(text())
+                if (Array.isArray(parsed.widgets)) {
+                    dashboard.widgets = parsed.widgets
+                    dashboard.nextId = parsed.nextId ?? (parsed.widgets.length + 1)
+                    return
+                }
+            } catch (e) {}
+            dashboard.widgets = dashboard.defaultWidgets()
+            dashboard.nextId = 7
+        }
+        onLoadFailed: {
+            dashboard.widgets = dashboard.defaultWidgets()
+            dashboard.nextId = 7
+            dashboard.saveWidgets()
+        }
+    }
+
+    // --- Backdrop: Sea Lion grid vs Mojave wallpaper blur -----------------------
+
+    // Mojave blurred wallpaper backdrop
+    Loader {
+        anchors.fill: parent
+        active: dashboard.active && !dashboard.isSeaLion
+        sourceComponent: Item {
+            anchors.fill: parent
+            Fill {
+                anchors.fill: parent
+                fill: dashboard.desktopFill
+                themeDirectory: dashboard.settings.theme_directory
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    readonly property real baseOffset: dashboard.settings.theme.blur?.offset ?? 1.7
+                    readonly property real chosenOffset: dashboard.choices?.value("blur", "offset") ?? baseOffset
+                    readonly property real blurScale: baseOffset > 0 ? chosenOffset / baseOffset : 1.0
+                    blurEnabled: true
+                    blurMax: 64
+                    blur: Math.min(1, 0.55 * blurScale)
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: dashboard.isDark ? "#00000059" : "#0000002e"
+            }
+        }
+    }
+
+    // Sea Lion perforated grid backdrop
+    Rectangle {
+        visible: dashboard.active && dashboard.isSeaLion
+        anchors.fill: parent
+        color: "#1e1f22"
+
+        Canvas {
+            anchors.fill: parent
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                const step = 18
+                for (let y = 9; y < height; y += step) {
+                    for (let x = 9; x < width; x += step) {
+                        ctx.fillStyle = "#121316"
+                        ctx.beginPath()
+                        ctx.arc(x, y, 2.2, 0, Math.PI * 2)
+                        ctx.fill()
+                        ctx.fillStyle = "#2b2d32"
+                        ctx.beginPath()
+                        ctx.arc(x, y + 1, 1.2, 0, Math.PI * 2)
+                        ctx.fill()
+                    }
+                }
+            }
+        }
+    }
+
+    // Click empty background to close widget tray
+    MouseArea {
+        anchors.fill: parent
+        onClicked: dashboard.trayOpen = false
+    }
+
+    // --- Widgets layer ----------------------------------------------------------
+
+    Repeater {
+        model: dashboard.widgets
+
+        Item {
+            id: widgetHost
+            required property var modelData
+            x: modelData.x
+            y: modelData.y
+            width: loader.item ? loader.item.width : 180
+            height: loader.item ? loader.item.height : 180
+
+            // Drag handle across the widget surface
+            DragHandler {
+                id: dragger
+                target: widgetHost
+                onActiveChanged: {
+                    if (!active) {
+                        const nx = Math.max(8, Math.min(dashboard.width - widgetHost.width - 8, Math.round(widgetHost.x)))
+                        const ny = Math.max(8, Math.min(dashboard.height - widgetHost.height - 90, Math.round(widgetHost.y)))
+                        widgetHost.x = nx
+                        widgetHost.y = ny
+                        dashboard.updateWidgetPos(widgetHost.modelData.id, nx, ny)
+                    }
+                }
+            }
+
+            Loader {
+                id: loader
+                source: {
+                    switch (widgetHost.modelData.type) {
+                    case "clock": return "DashboardClock.qml"
+                    case "weather": return "DashboardWeather.qml"
+                    case "calendar": return "DashboardCalendar.qml"
+                    case "calculator": return "DashboardCalculator.qml"
+                    case "stickies": return "DashboardStickies.qml"
+                    case "monitor": return "DashboardMonitor.qml"
+                    default: return ""
+                    }
+                }
+                onLoaded: {
+                    if (item) {
+                        item.widgetConfig = widgetHost.modelData.config ?? ({})
+                        item.isSeaLion = Qt.binding(() => dashboard.isSeaLion)
+                        item.configChanged.connect(function(cfg) {
+                            dashboard.updateWidgetConfig(widgetHost.modelData.id, cfg)
+                        })
+                    }
+                }
+            }
+
+            // Classic close badge when widget tray is open
+            Rectangle {
+                visible: dashboard.trayOpen
+                x: -9
+                y: -9
+                width: 22
+                height: 22
+                radius: 11
+                color: "#1a1a1d"
+                border.color: "#ffffffcc"
+                border.width: 2
+                z: 10
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "×"
+                    color: "#ffffff"
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: dashboard.removeWidget(widgetHost.modelData.id)
+                }
+            }
+        }
+    }
+
+    // --- Bottom-left '+' button & widget tray -----------------------------------
+
+    Rectangle {
+        id: trayBar
+        visible: dashboard.trayOpen
+        anchors.bottom: addButton.top
+        anchors.bottomMargin: 12
+        anchors.left: parent.left
+        anchors.leftMargin: 24
+        width: trayRow.width + 28
+        height: 82
+        radius: 14
+        color: "#18181cd9"
+        border.color: "#ffffff26"
+        border.width: 1
+
+        Row {
+            id: trayRow
+            anchors.centerIn: parent
+            spacing: 14
+
+            Repeater {
+                model: [
+                    { type: "clock", label: "Clock", icon: "🕒" },
+                    { type: "weather", label: "Weather", icon: "⛅" },
+                    { type: "calendar", label: "Calendar", icon: "📅" },
+                    { type: "calculator", label: "Calculator", icon: "🧮" },
+                    { type: "stickies", label: "Stickies", icon: "📝" },
+                    { type: "monitor", label: "System", icon: "📊" }
+                ]
+
+                Rectangle {
+                    required property var modelData
+                    width: 68
+                    height: 62
+                    radius: 10
+                    color: trayItemMouse.containsMouse ? "#ffffff24" : "#ffffff0c"
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: modelData.icon
+                            font.pixelSize: 22
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: modelData.label
+                            color: "#f2f2f7"
+                            font.pixelSize: 11
+                        }
+                    }
+
+                    MouseArea {
+                        id: trayItemMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: dashboard.addWidget(modelData.type)
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        id: addButton
+        anchors.left: parent.left
+        anchors.leftMargin: 24
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 86
+        width: 34
+        height: 34
+        radius: 17
+        color: addMouse.containsMouse ? "#ffffff38" : "#18181ccc"
+        border.color: "#ffffff40"
+        border.width: 1
+
+        Text {
+            anchors.centerIn: parent
+            text: dashboard.trayOpen ? "−" : "+"
+            color: "#ffffff"
+            font.pixelSize: 20
+            font.bold: true
+        }
+
+        MouseArea {
+            id: addMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: dashboard.trayOpen = !dashboard.trayOpen
+        }
+    }
+}
