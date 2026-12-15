@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Io
+import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
@@ -61,8 +62,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 14
-        color: root.isSeaLion ? "#222428f0" : "#1c1c20d9"
-        border.color: "#ffffff28"
+        color: ThemeValues.color(root.isSeaLion ? "#222428f0" : "#1c1c20d9")
+        border.color: ThemeValues.color("#ffffff28")
         border.width: 1
 
         Column {
@@ -93,7 +94,7 @@ Item {
                         width: parent.width
                         Text {
                             text: modelData.label
-                            color: "#ffffffcc"
+                            color: ThemeValues.color("#ffffffcc")
                             font.pixelSize: 11
                             width: parent.width - 42
                         }
@@ -111,7 +112,7 @@ Item {
                         width: parent.width
                         height: 6
                         radius: 3
-                        color: "#ffffff1e"
+                        color: ThemeValues.color("#ffffff1e")
                         Rectangle {
                             width: parent.width * Math.max(0, Math.min(100, modelData.value)) / 100
                             height: parent.height

@@ -1,4 +1,5 @@
 import QtQuick
+import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
@@ -86,8 +87,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 14
-        color: root.isSeaLion ? "#2a2c30f2" : "#1c1c20d9"
-        border.color: "#ffffff28"
+        color: ThemeValues.color(root.isSeaLion ? "#2a2c30f2" : "#1c1c20d9")
+        border.color: ThemeValues.color("#ffffff28")
         border.width: 1
 
         Column {
@@ -101,7 +102,7 @@ Item {
                 height: 44
                 radius: 7
                 color: root.isSeaLion ? "#c7d3b4" : "#111114"
-                border.color: "#00000040"
+                border.color: ThemeValues.color("#00000040")
                 border.width: 1
 
                 Text {
@@ -116,42 +117,49 @@ Item {
                 }
             }
 
-            Grid {
-                columns: 4
-                columnSpacing: 6
-                rowSpacing: 6
+            Column {
+                spacing: 6
 
                 Repeater {
                     model: [
-                        "C", "±", "%", "÷",
-                        "7", "8", "9", "×",
-                        "4", "5", "6", "−",
-                        "1", "2", "3", "+",
-                        "0", ".", "="
+                        ["C", "±", "%", "÷"],
+                        ["7", "8", "9", "×"],
+                        ["4", "5", "6", "−"],
+                        ["1", "2", "3", "+"],
+                        ["0", ".", "="]
                     ]
 
-                    Rectangle {
-                        required property string modelData
-                        readonly property bool isOp: ["÷", "×", "−", "+", "="].includes(modelData)
-                        readonly property bool isWide: modelData === "0"
-                        width: isWide ? 78 : 36
-                        height: 30
-                        radius: 6
-                        color: btnMouse.pressed
-                            ? (isOp ? "#cc7a00" : "#ffffff55")
-                            : (isOp ? "#ff9f0a" : "#ffffff24")
+                    Row {
+                        required property var modelData
+                        spacing: 6
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: modelData
-                            color: "#ffffff"
-                            font.pixelSize: 14
-                            font.weight: Font.Medium
-                        }
-                        MouseArea {
-                            id: btnMouse
-                            anchors.fill: parent
-                            onClicked: root.press(modelData)
+                        Repeater {
+                            model: modelData
+
+                            Rectangle {
+                                required property string modelData
+                                readonly property bool isOp: ["÷", "×", "−", "+", "="].includes(modelData)
+                                readonly property bool isWide: modelData === "0"
+                                width: isWide ? 78 : 36
+                                height: 30
+                                radius: 6
+                                color: btnMouse.pressed
+                                    ? (isOp ? "#cc7a00" : ThemeValues.color("#ffffff55"))
+                                    : (isOp ? "#ff9f0a" : ThemeValues.color("#ffffff24"))
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData
+                                    color: "#ffffff"
+                                    font.pixelSize: 14
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    id: btnMouse
+                                    anchors.fill: parent
+                                    onClicked: root.press(modelData)
+                                }
+                            }
                         }
                     }
                 }

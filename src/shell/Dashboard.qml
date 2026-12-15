@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Shell.Native
+import "ThemeValues.js" as ThemeValues
 
 PanelWindow {
     id: dashboard
@@ -199,7 +200,7 @@ PanelWindow {
             }
             Rectangle {
                 anchors.fill: parent
-                color: dashboard.isDark ? "#00000059" : "#0000002e"
+                color: ThemeValues.color(dashboard.isDark ? "#00000059" : "#0000002e")
             }
         }
     }
@@ -299,7 +300,7 @@ PanelWindow {
                 height: 22
                 radius: 11
                 color: "#1a1a1d"
-                border.color: "#ffffffcc"
+                border.color: ThemeValues.color("#ffffffcc")
                 border.width: 2
                 z: 10
 
@@ -331,8 +332,8 @@ PanelWindow {
         width: trayRow.width + 28
         height: 82
         radius: 14
-        color: "#18181cd9"
-        border.color: "#ffffff26"
+        color: ThemeValues.color("#18181cd9")
+        border.color: ThemeValues.color("#ffffff26")
         border.width: 1
 
         Row {
@@ -355,7 +356,7 @@ PanelWindow {
                     width: 68
                     height: 62
                     radius: 10
-                    color: trayItemMouse.containsMouse ? "#ffffff24" : "#ffffff0c"
+                    color: trayItemMouse.containsMouse ? ThemeValues.color("#ffffff24") : ThemeValues.color("#ffffff0c")
 
                     Column {
                         anchors.centerIn: parent
@@ -394,8 +395,8 @@ PanelWindow {
         width: 34
         height: 34
         radius: 17
-        color: addMouse.containsMouse ? "#ffffff38" : "#18181ccc"
-        border.color: "#ffffff40"
+        color: addMouse.containsMouse ? ThemeValues.color("#ffffff38") : ThemeValues.color("#18181ccc")
+        border.color: ThemeValues.color("#ffffff40")
         border.width: 1
 
         Text {

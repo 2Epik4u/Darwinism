@@ -1,4 +1,5 @@
 import QtQuick
+import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
@@ -88,10 +89,10 @@ Item {
         anchors.fill: parent
         radius: 16
         gradient: Gradient {
-            GradientStop { position: 0.0; color: root.isSeaLion ? "#275b9cf2" : "#1c3b66d9" }
-            GradientStop { position: 1.0; color: root.isSeaLion ? "#163560f2" : "#0e1d36d9" }
+            GradientStop { position: 0.0; color: ThemeValues.color(root.isSeaLion ? "#275b9cf2" : "#1c3b66d9") }
+            GradientStop { position: 1.0; color: ThemeValues.color(root.isSeaLion ? "#163560f2" : "#0e1d36d9") }
         }
-        border.color: "#ffffff30"
+        border.color: ThemeValues.color("#ffffff30")
         border.width: 1
 
         // Front
@@ -113,7 +114,7 @@ Item {
                 }
                 Text {
                     text: root.descText
-                    color: "#ffffffcc"
+                    color: ThemeValues.color("#ffffffcc")
                     font.pixelSize: 12
                 }
             }
@@ -139,7 +140,7 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 10
                 text: root.rangeText
-                color: "#ffffffdd"
+                color: ThemeValues.color("#ffffffdd")
                 font.pixelSize: 12
             }
         }
@@ -201,7 +202,7 @@ Item {
             width: 16
             height: 16
             radius: 8
-            color: infoMouse.containsMouse ? "#ffffff40" : "#ffffff20"
+            color: ThemeValues.color(infoMouse.containsMouse ? "#ffffff40" : "#ffffff20")
             Text {
                 anchors.centerIn: parent
                 text: "i"

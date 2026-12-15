@@ -1,4 +1,5 @@
 import QtQuick
+import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
@@ -16,14 +17,14 @@ Item {
         anchors.fill: parent
         radius: 6
         color: root.flipped ? "#2c2c30" : root.noteColor
-        border.color: "#00000030"
+        border.color: ThemeValues.color("#00000030")
         border.width: 1
 
         // Top fold/grip bar
         Rectangle {
             width: parent.width
             height: 18
-            color: "#00000014"
+            color: ThemeValues.color("#00000014")
             visible: !root.flipped
         }
 
@@ -82,7 +83,7 @@ Item {
                         height: 26
                         radius: 13
                         color: modelData
-                        border.color: root.noteColor === modelData ? "#ffffff" : "#00000040"
+                        border.color: root.noteColor === modelData ? "#ffffff" : ThemeValues.color("#00000040")
                         border.width: root.noteColor === modelData ? 2 : 1
                         MouseArea {
                             anchors.fill: parent
@@ -104,7 +105,7 @@ Item {
             width: 16
             height: 16
             radius: 8
-            color: infoMouse.containsMouse ? "#00000038" : "#00000018"
+            color: ThemeValues.color(infoMouse.containsMouse ? "#00000038" : "#00000018")
             Text {
                 anchors.centerIn: parent
                 text: "i"

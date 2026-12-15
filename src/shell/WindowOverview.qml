@@ -696,7 +696,7 @@ PanelWindow {
                 Rectangle {
                     visible: overview.dashboardEnabled && desktopItem.index === 0
                     anchors.fill: parent
-                    color: overview.isSeaLion ? "#1e1f22" : "#18181ccc"
+                    color: overview.isSeaLion ? "#1e1f22" : ThemeValues.color("#18181ccc")
 
                     // Miniature widget silhouettes so Dashboard is recognizable in the strip
                     Row {
@@ -706,19 +706,19 @@ PanelWindow {
                             width: Math.max(6, desktopItem.width * 0.16)
                             height: width
                             radius: width / 2
-                            color: "#ffffff2e"
+                            color: ThemeValues.color("#ffffff2e")
                         }
                         Rectangle {
                             width: Math.max(8, desktopItem.width * 0.22)
                             height: Math.max(6, desktopItem.height * 0.22)
                             radius: 2
-                            color: "#275b9c99"
+                            color: ThemeValues.color("#275b9c99")
                         }
                         Rectangle {
                             width: Math.max(6, desktopItem.width * 0.16)
                             height: Math.max(6, desktopItem.height * 0.24)
                             radius: 2
-                            color: "#fef08a88"
+                            color: ThemeValues.color("#fef08a88")
                         }
                     }
                 }

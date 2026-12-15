@@ -1,4 +1,5 @@
 import QtQuick
+import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
@@ -27,8 +28,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 14
-        color: root.isSeaLion ? "#f5f5f7f2" : "#1c1c20d9"
-        border.color: "#ffffff28"
+        color: ThemeValues.color(root.isSeaLion ? "#f5f5f7f2" : "#1c1c20d9")
+        border.color: ThemeValues.color("#ffffff28")
         border.width: 1
         clip: true
 

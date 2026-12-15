@@ -1,4 +1,5 @@
 import QtQuick
+import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
@@ -45,8 +46,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 18
-        color: root.isSeaLion ? "#222428f0" : "#1c1c20cc"
-        border.color: "#ffffff28"
+        color: ThemeValues.color(root.isSeaLion ? "#222428f0" : "#1c1c20cc")
+        border.color: ThemeValues.color("#ffffff28")
         border.width: 1
 
         // Front: analog clock face + city label
@@ -153,7 +154,7 @@ Item {
 
             Text {
                 text: "City"
-                color: "#ffffffcc"
+                color: ThemeValues.color("#ffffffcc")
                 font.pixelSize: 11
                 font.bold: true
             }
@@ -195,7 +196,7 @@ Item {
             width: 16
             height: 16
             radius: 8
-            color: infoMouse.containsMouse ? "#ffffff40" : "#ffffff18"
+            color: ThemeValues.color(infoMouse.containsMouse ? "#ffffff40" : "#ffffff18")
             Text {
                 anchors.centerIn: parent
                 text: "i"
