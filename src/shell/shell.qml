@@ -146,6 +146,7 @@ ShellRoot {
         settings: shell.settings
         banners: banners
         classic: classic
+        choices: userChoices
     }
 
     Classic {

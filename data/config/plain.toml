@@ -348,6 +348,8 @@ none_label = "No notifications"
 time_now = "now"
 time_minutes = "%1 min ago"
 time_hours = "%1 h ago"
+# "rounded" (Mojave cards) or "square" (Yosemite edge-to-edge rows).
+sidebar_style = "rounded"
 
 [theme_schedule]
 # One desktop by day and another at night (Settings, Theme). At the time the

@@ -1,28 +1,90 @@
 // The "Today" tab inside Yosemite-Mojave Notification Center:
-// Do Not Disturb toggle, Calendar (date header + month grid), Calculator, and World Clock.
+// Yosemite-Mojave ON/OFF Do Not Disturb switch, editable/reorderable Today widgets
+// (Calendar, Calculator, World Clock, Weather), persisted to notification-today.json.
 
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import "ThemeValues.js" as ThemeValues
 
-Flickable {
+Item {
     id: today
 
     required property var list
     required property var banners
     required property bool isDark
 
-    contentWidth: width
-    contentHeight: contentCol.height + 24
-    clip: true
-
-    TrackpadScroll {}
-
     readonly property color fgPrimary: ThemeValues.color(isDark ? "#ffffffeb" : "#1d1d1f")
     readonly property color fgSecondary: ThemeValues.color(isDark ? "#ffffff99" : "#1d1d1f99")
     readonly property color dividerColor: ThemeValues.color(isDark ? "#ffffff1c" : "#00000018")
     readonly property color sectionBg: ThemeValues.color(isDark ? "#ffffff0d" : "#00000008")
-    readonly property color cardBorder: ThemeValues.color(isDark ? "#ffffff18" : "#00000012")
+    readonly property color cardBg: ThemeValues.color(isDark ? "#ffffff12" : "#ffffffc0")
+    readonly property color cardBorder: ThemeValues.color(isDark ? "#ffffff1c" : "#00000014")
     readonly property string fontFamily: list.theme.fonts.notification_list.family
+    readonly property bool roundedCards: list.roundedCards ?? true
+
+    property bool editing: false
+    property var activeWidgets: ["calendar", "calculator", "clock"]
+    readonly property var allWidgetMeta: [
+        { id: "calendar", title: "Calendar" },
+        { id: "calculator", title: "Calculator" },
+        { id: "clock", title: "World Clock" },
+        { id: "weather", title: "Weather" }
+    ]
+
+    readonly property string statePath:
+        (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config"))
+        + "/darwinism/notification-today.json"
+
+    FileView {
+        id: todayFile
+        path: today.statePath
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(text())
+                if (Array.isArray(parsed.widgets)) {
+                    today.activeWidgets = parsed.widgets
+                    return
+                }
+            } catch (e) {}
+            today.activeWidgets = ["calendar", "calculator", "clock"]
+        }
+        onLoadFailed: {
+            today.activeWidgets = ["calendar", "calculator", "clock"]
+        }
+    }
+
+    function saveWidgets() {
+        todayFile.setText(JSON.stringify({ widgets: activeWidgets }, null, 2))
+    }
+
+    function moveWidget(index, delta) {
+        const target = index + delta
+        if (target < 0 || target >= activeWidgets.length) return
+        const copy = activeWidgets.slice()
+        const tmp = copy[index]
+        copy[index] = copy[target]
+        copy[target] = tmp
+        activeWidgets = copy
+        saveWidgets()
+    }
+
+    function removeWidget(id) {
+        activeWidgets = activeWidgets.filter(w => w !== id)
+        saveWidgets()
+    }
+
+    function addWidget(id) {
+        if (!activeWidgets.includes(id)) {
+            activeWidgets = activeWidgets.concat([id])
+            saveWidgets()
+        }
+    }
+
+    function widgetTitle(id) {
+        const hit = allWidgetMeta.find(m => m.id === id)
+        return hit ? hit.title : id
+    }
 
     property date now: new Date()
     Timer {
@@ -30,10 +92,7 @@ Flickable {
         running: today.visible
         repeat: true
         triggeredOnStart: true
-        onTriggered: {
-            today.now = new Date()
-            clockFace.requestPaint()
-        }
+        onTriggered: today.now = new Date()
     }
 
     function ordinalSuffix(day) {
@@ -46,83 +105,334 @@ Flickable {
         }
     }
 
-    Column {
-        id: contentCol
-        width: today.width
-        spacing: 0
+    Flickable {
+        anchors.top: parent.top
+        anchors.bottom: footerBar.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        contentWidth: width
+        contentHeight: contentCol.height + 20
+        clip: true
 
-        // --- Do Not Disturb ---------------------------------------------------
-        Item {
+        TrackpadScroll {}
+
+        Column {
+            id: contentCol
             width: parent.width
-            height: 52
+            spacing: today.roundedCards ? 10 : 0
 
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: 18
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
+            // --- Do Not Disturb (Yosemite-Mojave ON/OFF switch) ---------------
+            Item {
+                width: parent.width
+                height: 54
 
-                Text {
-                    text: "🌙"
-                    font.pixelSize: 15
+                Row {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 10
+
                     Text {
-                        text: "Do Not Disturb"
-                        color: today.fgPrimary
-                        font.family: today.fontFamily
-                        font.pixelSize: 13
-                        font.weight: Font.Medium
+                        text: "🌙"
+                        font.pixelSize: 15
+                        anchors.verticalCenter: parent.verticalCenter
                     }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text {
+                            text: "Do Not Disturb"
+                            color: today.fgPrimary
+                            font.family: today.fontFamily
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                        }
+                        Text {
+                            text: today.banners.doNotDisturb ? "Notifications silenced" : "Alerts enabled"
+                            color: today.fgSecondary
+                            font.family: today.fontFamily
+                            font.pixelSize: 11
+                        }
+                    }
+                }
+
+                // Classic Yosemite-Mojave ON / OFF pill switch
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 60
+                    height: 22
+                    radius: 11
+                    color: today.banners.doNotDisturb
+                        ? "#007aff"
+                        : ThemeValues.color(today.isDark ? "#ffffff24" : "#0000001f")
+                    border.color: ThemeValues.color(today.isDark ? "#ffffff26" : "#00000022")
+                    border.width: 1
+
                     Text {
                         visible: today.banners.doNotDisturb
-                        text: "Notifications silenced"
+                        anchors.left: parent.left
+                        anchors.leftMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "ON"
+                        color: "#ffffff"
+                        font.family: today.fontFamily
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+
+                    Text {
+                        visible: !today.banners.doNotDisturb
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "OFF"
                         color: today.fgSecondary
                         font.family: today.fontFamily
-                        font.pixelSize: 11
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+
+                    Rectangle {
+                        x: today.banners.doNotDisturb ? parent.width - width - 2 : 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18
+                        height: 18
+                        radius: 9
+                        color: "#ffffff"
+                        border.color: ThemeValues.color("#00000028")
+                        border.width: 1
+                        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: today.banners.doNotDisturb = !today.banners.doNotDisturb
+                    }
+                }
+
+                Rectangle {
+                    visible: !today.roundedCards
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: today.dividerColor
+                }
+            }
+
+            // --- Active Today Widgets -----------------------------------------
+            Repeater {
+                model: today.activeWidgets
+
+                Item {
+                    id: widgetCard
+                    required property string modelData
+                    required property int index
+                    width: contentCol.width
+                    height: cardInner.height
+
+                    Rectangle {
+                        visible: today.roundedCards
+                        anchors.fill: cardInner
+                        radius: 10
+                        color: today.cardBg
+                        border.color: today.cardBorder
+                        border.width: 1
+                    }
+
+                    Column {
+                        id: cardInner
+                        x: today.roundedCards ? 12 : 0
+                        width: contentCol.width - (today.roundedCards ? 24 : 0)
+
+                        // Section header (with Edit controls when today.editing)
+                        Rectangle {
+                            width: parent.width
+                            height: 26
+                            color: today.roundedCards ? "transparent" : today.sectionBg
+
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: today.widgetTitle(widgetCard.modelData)
+                                color: today.fgSecondary
+                                font.family: today.fontFamily
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                            }
+
+                            Row {
+                                visible: today.editing
+                                anchors.right: parent.right
+                                anchors.rightMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+
+                                Rectangle {
+                                    width: 20; height: 20; radius: 4
+                                    color: ThemeValues.color(today.isDark ? "#ffffff20" : "#00000014")
+                                    opacity: widgetCard.index > 0 ? 1 : 0.35
+                                    Text { anchors.centerIn: parent; text: "↑"; color: today.fgPrimary; font.pixelSize: 11 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: today.moveWidget(widgetCard.index, -1)
+                                    }
+                                }
+                                Rectangle {
+                                    width: 20; height: 20; radius: 4
+                                    color: ThemeValues.color(today.isDark ? "#ffffff20" : "#00000014")
+                                    opacity: widgetCard.index < today.activeWidgets.length - 1 ? 1 : 0.35
+                                    Text { anchors.centerIn: parent; text: "↓"; color: today.fgPrimary; font.pixelSize: 11 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: today.moveWidget(widgetCard.index, 1)
+                                    }
+                                }
+                                Rectangle {
+                                    width: 20; height: 20; radius: 10
+                                    color: "#ff3b30"
+                                    Text { anchors.centerIn: parent; text: "−"; color: "#ffffff"; font.pixelSize: 13; font.bold: true }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: today.removeWidget(widgetCard.modelData)
+                                    }
+                                }
+                            }
+                        }
+
+                        // Widget body
+                        Loader {
+                            width: parent.width
+                            sourceComponent: {
+                                switch (widgetCard.modelData) {
+                                case "calendar": return calendarComp
+                                case "calculator": return calculatorComp
+                                case "clock": return clockComp
+                                case "weather": return weatherComp
+                                default: return null
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: !today.roundedCards
+                            width: parent.width
+                            height: 1
+                            color: today.dividerColor
+                        }
                     }
                 }
             }
 
-            // macOS pill toggle
-            Rectangle {
-                anchors.right: parent.right
-                anchors.rightMargin: 18
-                anchors.verticalCenter: parent.verticalCenter
-                width: 40
-                height: 22
-                radius: 11
-                color: today.banners.doNotDisturb
-                    ? "#0a84ff"
-                    : ThemeValues.color(today.isDark ? "#ffffff2e" : "#00000024")
+            // --- Edit Mode: Available widgets to add --------------------------
+            Column {
+                visible: today.editing
+                width: parent.width
+                spacing: 6
 
-                Rectangle {
-                    x: today.banners.doNotDisturb ? parent.width - width - 2 : 2
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 18
-                    height: 18
-                    radius: 9
-                    color: "#ffffff"
-                    Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                Text {
+                    x: 18
+                    text: "Available Widgets"
+                    color: today.fgSecondary
+                    font.family: today.fontFamily
+                    font.pixelSize: 11
+                    font.bold: true
                 }
 
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: today.banners.doNotDisturb = !today.banners.doNotDisturb
+                Repeater {
+                    model: today.allWidgetMeta.filter(m => !today.activeWidgets.includes(m.id))
+
+                    Item {
+                        required property var modelData
+                        width: contentCol.width
+                        height: 36
+
+                        Row {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 18
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 10
+
+                            Rectangle {
+                                width: 20; height: 20; radius: 10
+                                color: "#34c759"
+                                Text { anchors.centerIn: parent; text: "+"; color: "#ffffff"; font.pixelSize: 14; font.bold: true }
+                            }
+                            Text {
+                                text: modelData.title
+                                color: today.fgPrimary
+                                font.family: today.fontFamily
+                                font.pixelSize: 13
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: today.addWidget(modelData.id)
+                        }
+                    }
                 }
             }
         }
+    }
 
-        Rectangle { width: parent.width; height: 1; color: today.dividerColor }
+    // --- Bottom Edit / Done bar -----------------------------------------------
+    Item {
+        id: footerBar
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 44
 
-        // --- Calendar (Date Header + Compact Month Grid) ----------------------
-        Item {
-            id: calendarSection
+        Rectangle {
+            anchors.top: parent.top
             width: parent.width
-            height: calCol.height + 28
+            height: 1
+            color: today.dividerColor
+        }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 84
+            height: 24
+            radius: 5
+            color: editMouse.containsMouse
+                ? ThemeValues.color(today.isDark ? "#ffffff2e" : "#0000001e")
+                : ThemeValues.color(today.isDark ? "#ffffff1a" : "#00000012")
+            border.color: today.cardBorder
+            border.width: 1
+
+            Text {
+                anchors.centerIn: parent
+                text: today.editing ? "Done" : "Edit"
+                color: today.fgPrimary
+                font.family: today.fontFamily
+                font.pixelSize: 12
+                font.weight: Font.Medium
+            }
+
+            MouseArea {
+                id: editMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: today.editing = !today.editing
+            }
+        }
+    }
+
+    // --- Widget Components ----------------------------------------------------
+
+    Component {
+        id: calendarComp
+        Item {
+            id: calRoot
+            width: parent ? parent.width : 336
+            height: calCol.height + 20
 
             property int shownYear: today.now.getFullYear()
             property int shownMonth: today.now.getMonth()
@@ -143,149 +453,119 @@ Flickable {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.topMargin: 14
-                anchors.leftMargin: 20
-                anchors.rightMargin: 20
-                spacing: 12
+                anchors.topMargin: 8
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 10
 
-                // Large macOS Today date heading: "Tuesday,\nDecember 15th"
                 Text {
                     width: parent.width
                     text: Qt.formatDate(today.now, "dddd") + ",\n"
                           + Qt.formatDate(today.now, "MMMM d") + today.ordinalSuffix(today.now.getDate())
                     color: today.fgPrimary
                     font.family: today.fontFamily
-                    font.pixelSize: 26
+                    font.pixelSize: 24
                     font.weight: Font.Light
                     lineHeight: 1.15
                 }
 
-                // Month navigation + grid
-                Rectangle {
+                Column {
                     width: parent.width
-                    height: monthCol.height + 16
-                    radius: 8
-                    color: today.sectionBg
-                    border.color: today.cardBorder
-                    border.width: 1
+                    spacing: 4
 
-                    Column {
-                        id: monthCol
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.margins: 8
-                        spacing: 6
+                    Item {
+                        width: parent.width
+                        height: 20
 
-                        Item {
-                            width: parent.width
-                            height: 20
-
-                            Text {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 4
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Qt.formatDate(new Date(calendarSection.shownYear, calendarSection.shownMonth, 1), "MMMM yyyy")
-                                color: today.fgPrimary
-                                font.family: today.fontFamily
-                                font.pixelSize: 12
-                                font.bold: true
-                            }
-
-                            Row {
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 12
-
-                                Text {
-                                    text: "‹"
-                                    color: today.fgSecondary
-                                    font.pixelSize: 16
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        anchors.margins: -4
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (calendarSection.shownMonth === 0) {
-                                                calendarSection.shownMonth = 11
-                                                calendarSection.shownYear -= 1
-                                            } else {
-                                                calendarSection.shownMonth -= 1
-                                            }
-                                        }
-                                    }
-                                }
-                                Text {
-                                    text: "›"
-                                    color: today.fgSecondary
-                                    font.pixelSize: 16
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        anchors.margins: -4
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (calendarSection.shownMonth === 11) {
-                                                calendarSection.shownMonth = 0
-                                                calendarSection.shownYear += 1
-                                            } else {
-                                                calendarSection.shownMonth += 1
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        Text {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Qt.formatDate(new Date(calRoot.shownYear, calRoot.shownMonth, 1), "MMMM yyyy")
+                            color: today.fgPrimary
+                            font.family: today.fontFamily
+                            font.pixelSize: 12
+                            font.bold: true
                         }
 
                         Row {
-                            width: parent.width
-                            Repeater {
-                                model: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
-                                Text {
-                                    required property string modelData
-                                    width: monthCol.width / 7
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: modelData
-                                    color: today.fgSecondary
-                                    font.family: today.fontFamily
-                                    font.pixelSize: 10
-                                    font.bold: true
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 12
+
+                            Text {
+                                text: "‹"
+                                color: today.fgSecondary
+                                font.pixelSize: 16
+                                MouseArea {
+                                    anchors.fill: parent; anchors.margins: -4
+                                    onClicked: {
+                                        if (calRoot.shownMonth === 0) { calRoot.shownMonth = 11; calRoot.shownYear -= 1 }
+                                        else calRoot.shownMonth -= 1
+                                    }
+                                }
+                            }
+                            Text {
+                                text: "›"
+                                color: today.fgSecondary
+                                font.pixelSize: 16
+                                MouseArea {
+                                    anchors.fill: parent; anchors.margins: -4
+                                    onClicked: {
+                                        if (calRoot.shownMonth === 11) { calRoot.shownMonth = 0; calRoot.shownYear += 1 }
+                                        else calRoot.shownMonth += 1
+                                    }
                                 }
                             }
                         }
+                    }
 
-                        Grid {
-                            columns: 7
-                            width: parent.width
-                            rowSpacing: 2
+                    Row {
+                        width: parent.width
+                        Repeater {
+                            model: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+                            Text {
+                                required property string modelData
+                                width: parent.width / 7
+                                horizontalAlignment: Text.AlignHCenter
+                                text: modelData
+                                color: today.fgSecondary
+                                font.family: today.fontFamily
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                        }
+                    }
 
-                            Repeater {
-                                model: calendarSection.monthDays()
-                                Item {
-                                    required property int modelData
-                                    readonly property bool isToday:
-                                        modelData > 0
-                                        && modelData === today.now.getDate()
-                                        && calendarSection.shownMonth === today.now.getMonth()
-                                        && calendarSection.shownYear === today.now.getFullYear()
-                                    width: monthCol.width / 7
-                                    height: 22
+                    Grid {
+                        columns: 7
+                        width: parent.width
+                        rowSpacing: 2
 
-                                    Rectangle {
-                                        visible: isToday
-                                        anchors.centerIn: parent
-                                        width: 20
-                                        height: 20
-                                        radius: 10
-                                        color: "#ff3b30"
-                                    }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: modelData > 0 ? String(modelData) : ""
-                                        color: isToday ? "#ffffff" : today.fgPrimary
-                                        font.family: today.fontFamily
-                                        font.pixelSize: 11
-                                        font.bold: isToday
-                                    }
+                        Repeater {
+                            model: calRoot.monthDays()
+                            Item {
+                                required property int modelData
+                                readonly property bool isToday:
+                                    modelData > 0
+                                    && modelData === today.now.getDate()
+                                    && calRoot.shownMonth === today.now.getMonth()
+                                    && calRoot.shownYear === today.now.getFullYear()
+                                width: parent.width / 7
+                                height: 21
+
+                                Rectangle {
+                                    visible: isToday
+                                    anchors.centerIn: parent
+                                    width: 19; height: 19; radius: 10
+                                    color: "#ff3b30"
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData > 0 ? String(modelData) : ""
+                                    color: isToday ? "#ffffff" : today.fgPrimary
+                                    font.family: today.fontFamily
+                                    font.pixelSize: 11
+                                    font.bold: isToday
                                 }
                             }
                         }
@@ -293,28 +573,14 @@ Flickable {
                 }
             }
         }
+    }
 
-        // --- Calculator Section -----------------------------------------------
-        Rectangle {
-            width: parent.width
-            height: 24
-            color: today.sectionBg
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 18
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Calculator"
-                color: today.fgSecondary
-                font.family: today.fontFamily
-                font.pixelSize: 12
-                font.weight: Font.Medium
-            }
-        }
-
+    Component {
+        id: calculatorComp
         Item {
-            id: calcSection
-            width: parent.width
-            height: calcCol.height + 24
+            id: calcRoot
+            width: parent ? parent.width : 336
+            height: calcCol.height + 20
 
             property string display: "0"
             property double stored: 0
@@ -323,46 +589,19 @@ Flickable {
 
             function press(key) {
                 if (key >= "0" && key <= "9") {
-                    if (clearNext || display === "0") {
-                        display = key
-                        clearNext = false
-                    } else if (display.length < 12) {
-                        display += key
-                    }
+                    if (clearNext || display === "0") { display = key; clearNext = false }
+                    else if (display.length < 12) display += key
                     return
                 }
                 if (key === ".") {
-                    if (clearNext) {
-                        display = "0."
-                        clearNext = false
-                    } else if (!display.includes(".")) {
-                        display += "."
-                    }
+                    if (clearNext) { display = "0."; clearNext = false }
+                    else if (!display.includes(".")) display += "."
                     return
                 }
-                if (key === "C") {
-                    display = "0"
-                    stored = 0
-                    op = ""
-                    clearNext = false
-                    return
-                }
-                if (key === "+/-") {
-                    const v = parseFloat(display)
-                    if (!isNaN(v) && v !== 0) display = String(-v)
-                    return
-                }
-                if (key === "%") {
-                    const v = parseFloat(display)
-                    if (!isNaN(v)) display = String(v / 100)
-                    return
-                }
-                if (key === "=") {
-                    compute()
-                    op = ""
-                    clearNext = true
-                    return
-                }
+                if (key === "C") { display = "0"; stored = 0; op = ""; clearNext = false; return }
+                if (key === "+/-") { const v = parseFloat(display); if (!isNaN(v) && v !== 0) display = String(-v); return }
+                if (key === "%") { const v = parseFloat(display); if (!isNaN(v)) display = String(v / 100); return }
+                if (key === "=") { compute(); op = ""; clearNext = true; return }
                 if (op !== "" && !clearNext) compute()
                 else stored = parseFloat(display)
                 op = key
@@ -386,18 +625,18 @@ Flickable {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.topMargin: 10
-                anchors.leftMargin: 20
-                anchors.rightMargin: 20
-                spacing: 8
+                anchors.topMargin: 6
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 6
 
                 Text {
                     width: parent.width
                     horizontalAlignment: Text.AlignRight
-                    text: calcSection.display
+                    text: calcRoot.display
                     color: today.fgPrimary
                     font.family: today.fontFamily
-                    font.pixelSize: 28
+                    font.pixelSize: 26
                     font.weight: Font.Light
                     elide: Text.ElideLeft
                 }
@@ -405,8 +644,6 @@ Flickable {
                 Column {
                     width: parent.width
                     spacing: 1
-
-                    readonly property real keyW: (width - 3) / 4
 
                     Repeater {
                         model: [
@@ -429,7 +666,7 @@ Flickable {
                                     readonly property bool isOp: ["÷", "×", "−", "+", "="].includes(modelData)
                                     readonly property bool isWide: modelData === "0"
                                     width: isWide ? (calcCol.width - 3) / 2 + 1 : (calcCol.width - 3) / 4
-                                    height: 36
+                                    height: 34
                                     color: calcKeyMouse.pressed
                                         ? (isOp ? "#cc7a00" : ThemeValues.color(today.isDark ? "#ffffff40" : "#00000030"))
                                         : (isOp ? "#ff9f0a" : ThemeValues.color(today.isDark ? "#ffffff24" : "#00000018"))
@@ -444,7 +681,7 @@ Flickable {
                                     MouseArea {
                                         id: calcKeyMouse
                                         anchors.fill: parent
-                                        onClicked: calcSection.press(modelData)
+                                        onClicked: calcRoot.press(modelData)
                                     }
                                 }
                             }
@@ -453,28 +690,14 @@ Flickable {
                 }
             }
         }
+    }
 
-        // --- World Clock Section ----------------------------------------------
-        Rectangle {
-            width: parent.width
-            height: 24
-            color: today.sectionBg
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 18
-                anchors.verticalCenter: parent.verticalCenter
-                text: "World Clock"
-                color: today.fgSecondary
-                font.family: today.fontFamily
-                font.pixelSize: 12
-                font.weight: Font.Medium
-            }
-        }
-
+    Component {
+        id: clockComp
         Item {
-            id: clockSection
-            width: parent.width
-            height: 112
+            id: clockRoot
+            width: parent ? parent.width : 336
+            height: 108
 
             property int cityIndex: 0
             readonly property var cities: [
@@ -493,16 +716,21 @@ Flickable {
                 return new Date(utcMs + c.offset * 3600000)
             }
 
+            Connections {
+                target: today
+                function onNowChanged() { clockFace.requestPaint() }
+            }
+
             Column {
                 anchors.left: parent.left
-                anchors.leftMargin: 24
+                anchors.leftMargin: 20
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
+                spacing: 4
 
                 Canvas {
                     id: clockFace
-                    width: 66
-                    height: 66
+                    width: 64
+                    height: 64
                     anchors.horizontalCenter: parent.horizontalCenter
 
                     onPaint: {
@@ -511,7 +739,7 @@ Flickable {
                         const cx = w / 2, cy = h / 2
                         ctx.clearRect(0, 0, w, h)
 
-                        const d = clockSection.cityTime()
+                        const d = clockRoot.cityTime()
                         const hr = d.getHours()
                         const isNight = hr < 6 || hr >= 18
 
@@ -567,7 +795,7 @@ Flickable {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: clockSection.cities[clockSection.cityIndex].name
+                    text: clockRoot.cities[clockRoot.cityIndex].name
                     color: today.fgSecondary
                     font.family: today.fontFamily
                     font.pixelSize: 12
@@ -576,9 +804,9 @@ Flickable {
 
             Text {
                 anchors.right: parent.right
-                anchors.rightMargin: 24
+                anchors.rightMargin: 20
                 anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatTime(clockSection.cityTime(), "h:mm AP")
+                text: Qt.formatTime(clockRoot.cityTime(), "h:mm AP")
                 color: today.fgPrimary
                 font.family: today.fontFamily
                 font.pixelSize: 22
@@ -589,9 +817,67 @@ Flickable {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    clockSection.cityIndex = (clockSection.cityIndex + 1) % clockSection.cities.length
+                    clockRoot.cityIndex = (clockRoot.cityIndex + 1) % clockRoot.cities.length
                     clockFace.requestPaint()
                 }
+            }
+        }
+    }
+
+    Component {
+        id: weatherComp
+        Item {
+            id: weatherRoot
+            width: parent ? parent.width : 336
+            height: 76
+
+            property string tempText: "--°"
+            property string descText: "Loading..."
+            property string iconText: "⛅"
+
+            function fetchWeather() {
+                const xhr = new XMLHttpRequest()
+                xhr.onreadystatechange = function() {
+                    if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
+                        try {
+                            const cur = JSON.parse(xhr.responseText).current
+                            if (cur) {
+                                tempText = Math.round(cur.temperature_2m) + "°"
+                                const c = cur.weather_code
+                                iconText = c === 0 ? "☀️" : (c <= 3 ? "⛅" : (c <= 67 ? "🌧️" : "❄️"))
+                                descText = c === 0 ? "Clear" : (c <= 3 ? "Partly Cloudy" : (c <= 67 ? "Rain" : "Snow"))
+                            }
+                        } catch (e) {}
+                    }
+                }
+                xhr.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=40.18&longitude=44.51&current=temperature_2m,weather_code&timezone=auto")
+                xhr.send()
+            }
+
+            Component.onCompleted: fetchWeather()
+
+            Row {
+                anchors.left: parent.left
+                anchors.leftMargin: 18
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 12
+                Text { text: weatherRoot.iconText; font.pixelSize: 28; anchors.verticalCenter: parent.verticalCenter }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text { text: "Yerevan"; color: today.fgPrimary; font.family: today.fontFamily; font.pixelSize: 13; font.bold: true }
+                    Text { text: weatherRoot.descText; color: today.fgSecondary; font.family: today.fontFamily; font.pixelSize: 11 }
+                }
+            }
+
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: 18
+                anchors.verticalCenter: parent.verticalCenter
+                text: weatherRoot.tempText
+                color: today.fgPrimary
+                font.family: today.fontFamily
+                font.pixelSize: 26
+                font.weight: Font.Light
             }
         }
     }

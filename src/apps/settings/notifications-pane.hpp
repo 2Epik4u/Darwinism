@@ -21,5 +21,6 @@ class NotificationsPane : public QWidget
     Choices& choices;
     QCheckBox* mountain_lion = nullptr;
     QComboBox* launch = nullptr;
+    QComboBox* sidebar_style = nullptr;
     QFileSystemWatcher* watcher = nullptr;
 };

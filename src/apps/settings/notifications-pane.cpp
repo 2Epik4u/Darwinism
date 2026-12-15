@@ -150,9 +150,20 @@ NotificationsPane::NotificationsPane(Choices& choices, QWidget* parent) : QWidge
         classic_desktop::set(this->choices, QStringLiteral("launch_button"), launch->itemData(index).toString());
     });
 
+    sidebar_style = new QComboBox;
+    sidebar_style->addItem(word("notifications_sidebar_rounded", "Rounded (Mojave)"), QStringLiteral("rounded"));
+    sidebar_style->addItem(word("notifications_sidebar_square", "Square (Yosemite)"), QStringLiteral("square"));
+    connect(sidebar_style, &QComboBox::activated, this, [this](int index) {
+        this->choices.set(QStringLiteral("notifications"), QStringLiteral("sidebar_style"), sidebar_style->itemData(index).toString());
+    });
+
     auto* form = new QFormLayout;
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
     form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
+    auto* style_row = new QHBoxLayout;
+    style_row->addWidget(sidebar_style);
+    style_row->addStretch();
+    form->addRow(word("notifications_sidebar_style", "Sidebar items:"), style_row);
     form->addRow(QString(), mountain_lion);
     auto* launch_row = new QHBoxLayout;
     launch_row->addWidget(launch);
@@ -194,6 +205,10 @@ void NotificationsPane::showCurrent()
 {
     const QSignalBlocker mountain_lion_blocker(mountain_lion);
     const QSignalBlocker launch_blocker(launch);
+    const QSignalBlocker style_blocker(sidebar_style);
+
+    const QString style = choices.value(QStringLiteral("notifications"), QStringLiteral("sidebar_style")).toString();
+    sidebar_style->setCurrentIndex(style == QLatin1String("square") ? 1 : 0);
 
     const QVariant on = classic_desktop::setting(choices, QStringLiteral("mountain_lion_notifications"), classic_desktop::on_sea_lion());
     mountain_lion->setChecked(on.toBool() || normal(on.toString()) == QLatin1String("true"));

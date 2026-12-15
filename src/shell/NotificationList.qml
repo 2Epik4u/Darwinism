@@ -25,6 +25,7 @@ PanelWindow {
 
     required property var settings
     required property var banners
+    property var choices: null
 
     property var classic: null
     readonly property string topSlotSource: classic !== null && classic.notificationCenter
@@ -42,6 +43,9 @@ PanelWindow {
     readonly property var motion: (theme.animation ?? ({})).notification_list ?? ({ kind: "none" })
     readonly property bool isMojaveStyle: !pushes && !(classic !== null && classic.notificationCenter)
     readonly property bool isDark: themeDirectory.toLowerCase().includes("-dark") || (theme.theme?.dark ?? false)
+    readonly property real panelWidth: isMojaveStyle ? Math.max(looks.width ?? 320, 360) : (looks.width ?? 300)
+    readonly property bool roundedCards:
+        (choices?.value("notifications", "sidebar_style") ?? words.sidebar_style ?? "rounded") !== "square"
     property string activeTab: "today"
 
     property bool open: false
@@ -85,7 +89,7 @@ PanelWindow {
         target: list
     }
     mask: Region {
-        item: shownPart
+        item: list.open && list.isMojaveStyle ? outsideCatcher : shownPart
     }
 
     // Ignores reserved room (or it would end above the dock); shell.qml keeps
@@ -93,14 +97,15 @@ PanelWindow {
     anchors {
         top: true
         bottom: true
+        left: list.isMojaveStyle
         right: true
     }
     margins.top: theme.panel?.height ?? 0
-    implicitWidth: isMojaveStyle ? Math.max(looks.width ?? 320, 360) : (looks.width ?? 300)
+    implicitWidth: list.isMojaveStyle ? (screen?.width ?? 1920) : list.panelWidth
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "desktop-notifications"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: list.open && list.isMojaveStyle ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
     // [{ name, icon, notifications }], one per program.
@@ -139,21 +144,38 @@ PanelWindow {
         elide: Text.ElideRight
     }
 
+    // Click outside the Mojave sidebar (or press Escape) to dismiss it.
+    Item {
+        id: outsideCatcher
+        anchors.fill: parent
+        focus: list.open && list.isMojaveStyle
+        Keys.onEscapePressed: list.open = false
+
+        MouseArea {
+            visible: list.open && list.isMojaveStyle
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.right: shownPart.left
+            onPressed: list.open = false
+        }
+    }
+
     // The part of the list in view, from its inner edge to the screen's.
     // Sliding, the whole list moves with it; pushed aside, the desktop's
     // edge uncovers a list that stays put.
     Item {
         id: shownPart
         // Whole points, as the desktop moves, so no seam opens between them.
-        x: Math.round((1 - list.shown) * list.width)
-        width: list.width - x
+        x: parent.width - list.panelWidth + Math.round((1 - list.shown) * list.panelWidth)
+        width: list.panelWidth - Math.round((1 - list.shown) * list.panelWidth)
         height: parent.height
         clip: list.pushes
 
         Item {
             id: slab
-            x: list.pushes ? -shownPart.x : 0
-            width: list.width
+            x: list.pushes ? -(list.panelWidth - shownPart.width) : 0
+            width: list.panelWidth
             height: parent.height
 
             Fill {
@@ -261,6 +283,7 @@ PanelWindow {
                 Column {
                     id: column
                     width: parent.width
+                    spacing: list.isMojaveStyle && list.roundedCards ? 10 : 0
 
                     Loader {
                         id: topSlot
@@ -330,15 +353,35 @@ PanelWindow {
                     Repeater {
                         model: list.sections
 
-                        Column {
-                            id: section
+                        Item {
+                            id: sectionWrap
                             required property var modelData
+                            readonly property bool cardMode: list.isMojaveStyle && list.roundedCards
                             width: column.width
+                            height: section.height + (cardMode ? 2 : 0)
+
+                            Rectangle {
+                                visible: sectionWrap.cardMode
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                radius: 10
+                                color: ThemeValues.color(list.isDark ? "#ffffff14" : "#ffffffc8")
+                                border.color: ThemeValues.color(list.isDark ? "#ffffff20" : "#00000014")
+                                border.width: 1
+                            }
+
+                            Column {
+                                id: section
+                                property var modelData: sectionWrap.modelData
+                                x: sectionWrap.cardMode ? 12 : 0
+                                width: column.width - (sectionWrap.cardMode ? 24 : 0)
 
                             Item {
                                 width: parent.width
                                 height: list.looks.section_height ?? 24
                                 Fill {
+                                    visible: !sectionWrap.cardMode
                                     anchors.fill: parent
                                     fill: list.looks.section_background ?? ({ color: "#00000040" })
                                     themeDirectory: list.themeDirectory
@@ -463,6 +506,7 @@ PanelWindow {
                                         }
                                     }
                                 }
+                            }
                             }
                         }
                     }
