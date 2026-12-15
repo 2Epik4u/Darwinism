@@ -473,7 +473,7 @@ more_rows = []
 # What the two buttons start: a program with its arguments. A button
 # with nothing to do is left out (`keep_idle_buttons = true` keeps it,
 # greyed).
-# update_command = ["…"]
+update_command = ["darwinism-settings", "update"]
 # more_command = ["…"]
 footer = ["Darwinism"]
 

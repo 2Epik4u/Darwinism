@@ -72,7 +72,10 @@ executable(
         moc_sources,
     ],
     dependencies: [qt_widgets, dependency('qt6', modules: ['Concurrent']), gio],
-    cpp_args: ['-DSETTINGS_DATADIR="' + (get_option('prefix') / darwinism_datadir / 'settings') + '"'],
+    cpp_args: [
+        '-DSETTINGS_DATADIR="' + (get_option('prefix') / darwinism_datadir / 'settings') + '"',
+        '-DDARWINISM_VERSION="' + meson.project_version() + '"',
+    ],
     install: true,
     install_dir: darwinism_bindir,
 )

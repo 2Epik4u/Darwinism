@@ -1,28 +1,65 @@
 #include "update-pane.hpp"
 
+#include <QDesktopServices>
+#include <QFrame>
 #include <QHBoxLayout>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QListWidget>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QProcess>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QUrl>
 #include <QVBoxLayout>
+#include <QVersionNumber>
 
 #include "choices.hpp"
 #include "pane-parts.hpp"
 
+#ifndef DARWINISM_VERSION
+#define DARWINISM_VERSION "0.6.2"
+#endif
+
+static const char* kReleasesUrl = "https://github.com/Davit-2100/Darwinism/releases";
+static const char* kLatestApiUrl = "https://api.github.com/repos/Davit-2100/Darwinism/releases/latest";
+
 UpdatePane::UpdatePane(Choices&, QWidget* parent) : QWidget(parent)
 {
-    status_label = new QLabel(QStringLiteral("Checking for updates…"));
+    net = new QNetworkAccessManager(this);
+    release_url = QString::fromLatin1(kReleasesUrl);
+
+    auto* darwinism_box = new QFrame;
+    darwinism_box->setFrameShape(QFrame::StyledPanel);
+    darwinism_label = new QLabel(QStringLiteral("Checking Darwinism %1 for updates…").arg(QStringLiteral(DARWINISM_VERSION)));
+    darwinism_label->setWordWrap(true);
+    release_button = new QPushButton(QStringLiteral("View Releases…"));
+    release_button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(release_button, &QPushButton::clicked, this, [this]() {
+        QDesktopServices::openUrl(QUrl(release_url));
+    });
+
+    auto* d_row = new QHBoxLayout(darwinism_box);
+    d_row->setContentsMargins(12, 10, 12, 10);
+    d_row->addWidget(darwinism_label, 1);
+    d_row->addWidget(release_button);
+
+    status_label = new QLabel(QStringLiteral("Checking system packages…"));
     updates_list = new QListWidget;
-    updates_list->setFixedHeight(220);
+    updates_list->setFixedHeight(190);
 
     check_button = new QPushButton(QStringLiteral("Check Now"));
     update_button = new QPushButton(QStringLiteral("Update System…"));
     update_button->setEnabled(false);
     auto* app_store_btn = new QPushButton(QStringLiteral("Open App Store…"));
 
-    connect(check_button, &QPushButton::clicked, this, &UpdatePane::checkUpdates);
+    connect(check_button, &QPushButton::clicked, this, [this]() {
+        checkDarwinismRelease();
+        checkUpdates();
+    });
     connect(update_button, &QPushButton::clicked, this, []() {
         const QString term = QStandardPaths::findExecutable(QStringLiteral("darwinism-terminal")).isEmpty()
             ? QStringLiteral("foot")
@@ -44,6 +81,7 @@ UpdatePane::UpdatePane(Choices&, QWidget* parent) : QWidget(parent)
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(12);
+    layout->addWidget(darwinism_box);
     layout->addWidget(status_label);
     layout->addWidget(updates_list);
     layout->addLayout(btns);
@@ -53,8 +91,57 @@ UpdatePane::UpdatePane(Choices&, QWidget* parent) : QWidget(parent)
 void UpdatePane::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
+    checkDarwinismRelease();
     if (updates_list->count() == 0 && !checker)
         checkUpdates();
+}
+
+void UpdatePane::checkDarwinismRelease()
+{
+    darwinism_label->setText(QStringLiteral("Checking Darwinism %1 for updates…").arg(QStringLiteral(DARWINISM_VERSION)));
+    QNetworkRequest req{QUrl(QString::fromLatin1(kLatestApiUrl))};
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Darwinism/%1").arg(QStringLiteral(DARWINISM_VERSION)));
+    req.setRawHeader("Accept", "application/vnd.github+json");
+    req.setTransferTimeout(10000);
+
+    QNetworkReply* reply = net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError)
+        {
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (status == 404)
+                darwinism_label->setText(QStringLiteral("Darwinism %1 — no releases published yet.").arg(QStringLiteral(DARWINISM_VERSION)));
+            else
+                darwinism_label->setText(QStringLiteral("Darwinism %1 — could not check GitHub releases.").arg(QStringLiteral(DARWINISM_VERSION)));
+            release_url = QString::fromLatin1(kReleasesUrl);
+            release_button->setText(QStringLiteral("View Releases…"));
+            return;
+        }
+
+        const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
+        QString tag = obj.value(QStringLiteral("tag_name")).toString().trimmed();
+        const QString html = obj.value(QStringLiteral("html_url")).toString().trimmed();
+        release_url = html.isEmpty() ? QString::fromLatin1(kReleasesUrl) : html;
+
+        QString cleanTag = tag;
+        if (cleanTag.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
+            cleanTag = cleanTag.mid(1);
+
+        const QVersionNumber latest = QVersionNumber::fromString(cleanTag);
+        const QVersionNumber current = QVersionNumber::fromString(QStringLiteral(DARWINISM_VERSION));
+        if (!latest.isNull() && QVersionNumber::compare(latest, current) > 0)
+        {
+            darwinism_label->setText(QStringLiteral("Darwinism %1 is available (installed: %2).")
+                                         .arg(tag, QStringLiteral(DARWINISM_VERSION)));
+            release_button->setText(QStringLiteral("Download Update…"));
+        }
+        else
+        {
+            darwinism_label->setText(QStringLiteral("Darwinism %1 is up to date.").arg(QStringLiteral(DARWINISM_VERSION)));
+            release_button->setText(QStringLiteral("View Releases…"));
+        }
+    });
 }
 
 void UpdatePane::checkUpdates()
@@ -64,7 +151,7 @@ void UpdatePane::checkUpdates()
     updates_list->clear();
     update_button->setEnabled(false);
     check_button->setEnabled(false);
-    status_label->setText(QStringLiteral("Checking for updates…"));
+    status_label->setText(QStringLiteral("Checking system packages…"));
 
     const QString cu = QStandardPaths::findExecutable(QStringLiteral("checkupdates"));
     const QString prog = cu.isEmpty() ? QStringLiteral("pacman") : cu;
@@ -77,9 +164,9 @@ void UpdatePane::checkUpdates()
                                       .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
         updates_list->addItems(lines);
         if (lines.isEmpty())
-            status_label->setText(QStringLiteral("Your system is up to date."));
+            status_label->setText(QStringLiteral("System packages are up to date."));
         else
-            status_label->setText(QStringLiteral("%1 update(s) available:").arg(lines.size()));
+            status_label->setText(QStringLiteral("%1 system package update(s) available:").arg(lines.size()));
         update_button->setEnabled(!lines.isEmpty());
         check_button->setEnabled(true);
         checker->deleteLater();

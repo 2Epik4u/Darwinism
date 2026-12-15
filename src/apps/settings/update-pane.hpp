@@ -1,4 +1,5 @@
-// The Software Update pane: checks system package updates (checkupdates / pacman) and opens App Store.
+// The Software Update pane: checks Darwinism releases on GitHub
+// (https://github.com/Davit-2100/Darwinism/releases) and system package updates.
 
 #pragma once
 
@@ -7,6 +8,7 @@
 class Choices;
 class QLabel;
 class QListWidget;
+class QNetworkAccessManager;
 class QProcess;
 class QPushButton;
 
@@ -22,6 +24,12 @@ class UpdatePane : public QWidget
 
   private:
     void checkUpdates();
+    void checkDarwinismRelease();
+
+    QLabel* darwinism_label = nullptr;
+    QPushButton* release_button = nullptr;
+    QString release_url;
+    QNetworkAccessManager* net = nullptr;
 
     QLabel* status_label = nullptr;
     QListWidget* updates_list = nullptr;
