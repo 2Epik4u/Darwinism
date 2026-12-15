@@ -158,6 +158,23 @@ WindowsPane::WindowsPane(Choices& choices, QWidget* parent) : QWidget(parent), c
         QProcess::startDetached(reconfigure_command, {});
     });
 
+    auto* green_button = new QComboBox;
+    green_button->addItem(word("windows_green_fullscreen", "enters Full Screen"), QStringLiteral("fullscreen"));
+    green_button->addItem(word("windows_green_zoom", "enlarges the window (Zoom)"), QStringLiteral("zoom"));
+    const QString chosen_green = choices.value(table, QStringLiteral("green_button")).toString();
+    green_button->setCurrentIndex(chosen_green == QLatin1String("zoom") ? 1 : 0);
+    connect(green_button, &QComboBox::activated, this, [this, table, green_button](int index) {
+        this->choices.set(table, QStringLiteral("green_button"), green_button->itemData(index).toString());
+    });
+
+    auto* fullscreen_spaces =
+        new QCheckBox(word("windows_fullscreen_spaces", "Open full-screen windows on a separate desktop"));
+    const QVariant spaces_val = choices.value(table, QStringLiteral("fullscreen_spaces"));
+    fullscreen_spaces->setChecked(!spaces_val.isValid() || spaces_val.toBool());
+    connect(fullscreen_spaces, &QCheckBox::toggled, this, [this, table](bool on) {
+        this->choices.set(table, QStringLiteral("fullscreen_spaces"), on);
+    });
+
     // Labels in one column, ending where the controls begin.
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
@@ -179,9 +196,11 @@ WindowsPane::WindowsPane(Choices& choices, QWidget* parent) : QWidget(parent), c
     form->addRow(QString(),
         with_note(borderless, word("windows_borderless_note",
                                   "Games open full screen on the screen they chose, so borderless ones fill it too.")));
+    form->addRow(QString(), fullscreen_spaces);
     form->addRow(word("windows_snap_distance", "Snap when this close:"), snap_row);
     form->addRow(word("windows_resize_reach", "Edge to resize by:"), reach_row);
     form->addRow(word("windows_drag_key", "Move and resize a window by holding:"), drag_key);
     form->addRow(word("windows_double_click", "A double click on a title bar:"), double_click);
+    form->addRow(word("windows_green_button", "Clicking the green button:"), green_button);
     form->addRow(word("windows_buttons", "Window buttons:"), button_side);
 }

@@ -106,6 +106,7 @@ signals:
     void closeClicked();
     void minimizeClicked();
     void zoomClicked();
+    void fullscreenClicked();
     void contextMenuAt(const QPoint &global);
 
 protected:

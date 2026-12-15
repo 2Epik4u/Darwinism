@@ -8,6 +8,12 @@ button_side = "right"
 button_order = ["minimize", "maximize", "close"]
 # Double click on a title bar: "maximize" (and back), "minimize" or "none".
 title_double_click = "maximize"
+# The third (maximize) button: "fullscreen" puts the window full screen, as on
+# macOS 10.7 and later; "zoom" enlarges it, as on Mavericks.
+green_button = "fullscreen"
+# A full screen window gets a desktop of its own after the others, and leaves
+# it when it is no longer full screen.
+fullscreen_spaces = true
 
 # A window dragged to a side takes that half, to a corner that quarter, to
 # the top the whole screen. The distances are in pixels from the edge.

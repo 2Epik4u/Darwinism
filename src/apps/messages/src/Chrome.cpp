@@ -4,13 +4,31 @@
 #include <QIcon>
 #include <QHash>
 #include <QApplication>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QStandardPaths>
 #include <QWindow>
 #include <cmath>
+
+static QString darwinismWindowSetting(const QString &key, const QString &fallback)
+{
+    const QString cfg = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
+        + QStringLiteral("/darwinism/plain.json");
+    QFile f(cfg);
+    if (f.open(QIODevice::ReadOnly)) {
+        const QJsonValue v = QJsonDocument::fromJson(f.readAll()).object()
+            .value(QStringLiteral("window")).toObject().value(key);
+        if (v.isString())
+            return v.toString();
+    }
+    return fallback;
+}
 
 void Glyphs::paint(QPainter &p, Id id, const QRectF &box, const QColor &color)
 {
@@ -702,15 +720,25 @@ void TitleBar::mouseReleaseEvent(QMouseEvent *e)
             emit closeClicked();
         else if (was == 1)
             emit minimizeClicked();
-        else
-            emit zoomClicked();
+        else {
+            if ((e->modifiers() & Qt::AltModifier) ||
+                darwinismWindowSetting(QStringLiteral("green_button"), QStringLiteral("fullscreen")) == QLatin1String("zoom"))
+                emit zoomClicked();
+            else
+                emit fullscreenClicked();
+        }
     }
 }
 
 void TitleBar::mouseDoubleClickEvent(QMouseEvent *e)
 {
-    if (lightAt(e->position().toPoint()) < 0 && e->position().y() < m_titleH + 33)
-        emit zoomClicked();
+    if (e->button() == Qt::LeftButton && lightAt(e->position().toPoint()) < 0 && e->position().y() < m_titleH + 33) {
+        const QString act = darwinismWindowSetting(QStringLiteral("title_double_click"), QStringLiteral("maximize"));
+        if (act == QLatin1String("maximize"))
+            emit zoomClicked();
+        else if (act == QLatin1String("minimize"))
+            emit minimizeClicked();
+    }
 }
 
 void TitleBar::leaveEvent(QEvent *)

@@ -133,6 +133,10 @@ def decoration_section(config, theme_dir):
         fail(f'window.title_double_click is "{double_click}"; '
              'it must be "maximize", "minimize" or "none"')
 
+    green = window.get("green_button", "fullscreen")
+    if green not in ("fullscreen", "zoom"):
+        fail(f'window.green_button is "{green}"; it must be "fullscreen" or "zoom"')
+
     # -1: the theme's own resize strip.
     resize_reach = int(window.get("resize_reach", -1))
 
@@ -149,6 +153,7 @@ def decoration_section(config, theme_dir):
         f"button_side = {side}",
         f"button_order = {' '.join(order)}",
         f"title_double_click = {double_click}",
+        f"green_button = {green}",
         f"resize_grip = {resize_reach}",
         f"joined_views = {joined_views}",
     ]
@@ -1273,6 +1278,8 @@ def main():
 
     plugins = list(BASE_PLUGINS)
     sections = [decoration_section(config, theme_dir)]
+    if config.get("window", {}).get("fullscreen_spaces", True):
+        plugins.append("fullscreen-spaces")
     blur, blur_plugins = blur_section(config, theme)
     if blur:
         sections.append(blur)

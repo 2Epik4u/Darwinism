@@ -13,6 +13,8 @@ PanelWindow {
     // Lets the compositor tell this surface apart (to keep it still while
     // desktops slide, say).
     WlrLayershell.namespace: "desktop-panel"
+    WlrLayershell.layer: (panel.fullscreenReveal && panel.activeFullscreenWindow !== null)
+        ? WlrLayer.Overlay : WlrLayer.Top
 
     required property var settings
     property var confirmDialog: null
@@ -74,6 +76,47 @@ PanelWindow {
 
     readonly property bool translucentMenuBar:
         choices?.value("panel", "translucent_menu_bar") ?? layout.translucent_menu_bar ?? false
+
+    readonly property var activeFullscreenWindow: ToplevelManager.toplevels.values.find(window =>
+        window.fullscreen && window.activated && window.screens.some(s => s.name === panel.screen?.name)) ?? null
+    property bool fullscreenReveal: false
+    onActiveFullscreenWindowChanged: {
+        if (activeFullscreenWindow === null) {
+            fullscreenReveal = false
+            hideFullscreenPanel.stop()
+        }
+    }
+    onMenuShowingChanged: {
+        if (menuShowing) {
+            hideFullscreenPanel.stop()
+        } else if (fullscreenReveal && !panelHover.hovered) {
+            hideFullscreenPanel.restart()
+        }
+    }
+
+    Item {
+        anchors.fill: parent
+        HoverHandler {
+            id: panelHover
+            onHoveredChanged: {
+                if (hovered) {
+                    hideFullscreenPanel.stop()
+                } else if (panel.fullscreenReveal && !panel.menuShowing && panel.openTitle === null) {
+                    hideFullscreenPanel.restart()
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: hideFullscreenPanel
+        interval: 300
+        onTriggered: {
+            if (!panelHover.hovered && !panel.menuShowing && panel.openTitle === null) {
+                panel.fullscreenReveal = false
+            }
+        }
+    }
 
     Fill {
         id: background
@@ -147,6 +190,7 @@ PanelWindow {
     }
 
     PanelItems {
+        id: rightItems
         anchors {
             right: parent.right
             rightMargin: panel.looks.edge_padding
@@ -155,6 +199,44 @@ PanelWindow {
         }
         names: panel.itemsAt("right")
         panel: panel
+    }
+
+    Rectangle {
+        id: exitFullscreenButton
+        visible: panel.fullscreenReveal && panel.activeFullscreenWindow !== null
+        anchors {
+            right: rightItems.left
+            rightMargin: 8
+            verticalCenter: background.verticalCenter
+        }
+        width: 14
+        height: 14
+        radius: 7
+        color: exitFullscreenArea.containsMouse ? "#32d74b" : "#28c840"
+        border.width: 1
+        border.color: "#1ea832"
+
+        Text {
+            anchors.centerIn: parent
+            text: "✕"
+            visible: exitFullscreenArea.containsMouse
+            color: "#004d00"
+            font.pixelSize: 9
+            font.bold: true
+        }
+
+        MouseArea {
+            id: exitFullscreenArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                if (panel.activeFullscreenWindow !== null) {
+                    panel.activeFullscreenWindow.fullscreen = false
+                }
+                panel.fullscreenReveal = false
+            }
+        }
     }
 
     Loader {
@@ -323,5 +405,33 @@ PanelWindow {
         onDismissed: panel.closeMenu()
         onSlid: (id, value) => panel.openTitle?.slid(id, value)
         onNeighbourWanted: direction => panel.openNeighbour(direction)
+    }
+
+    PanelWindow {
+        id: fullscreenEdgeSensor
+        screen: panel.screen
+        visible: panel.activeFullscreenWindow !== null && !panel.fullscreenReveal && !panel.atBottom && !panel.concealed
+        anchors {
+            top: true
+            left: true
+            right: true
+        }
+        implicitHeight: 2
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "desktop-panel-edge"
+        color: "transparent"
+
+        Item {
+            anchors.fill: parent
+            HoverHandler {
+                onHoveredChanged: {
+                    if (hovered && panel.activeFullscreenWindow !== null) {
+                        hideFullscreenPanel.stop()
+                        panel.fullscreenReveal = true
+                    }
+                }
+            }
+        }
     }
 }

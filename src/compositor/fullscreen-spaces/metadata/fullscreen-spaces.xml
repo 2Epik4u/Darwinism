@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="fullscreen-spaces">
+		<_short>Fullscreen Spaces</_short>
+		<_long>A window that goes full screen moves to a desktop of its own after the last one, and comes back to the desktop it left when it stops being full screen or closes.</_long>
+		<category>Desktop</category>
+	</plugin>
+</wayfire>

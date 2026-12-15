@@ -5,19 +5,37 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QHelpEvent>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QPainterPath>
 #include <QToolTip>
 #include <QWindow>
 
 static QColor g118() { return QColor(118, 118, 118); }
+
+static QString darwinismWindowSetting(const QString &key, const QString &fallback)
+{
+    const QString cfg = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
+        + QStringLiteral("/darwinism/plain.json");
+    QFile f(cfg);
+    if (f.open(QIODevice::ReadOnly)) {
+        const QJsonValue v = QJsonDocument::fromJson(f.readAll()).object()
+            .value(QStringLiteral("window")).toObject().value(key);
+        if (v.isString())
+            return v.toString();
+    }
+    return fallback;
+}
 
 static bool windowActive(const QWidget *w)
 {
@@ -594,15 +612,26 @@ void TitleToolbar::mouseReleaseEvent(QMouseEvent *e)
     switch (pressed) {
     case 0: emit closeClicked(); break;
     case 1: emit minimizeClicked(); break;
-    case 2: Theme::mojave() ? emit fullscreenClicked() : emit zoomClicked(); break;
+    case 2:
+        if ((e->modifiers() & Qt::AltModifier) ||
+            darwinismWindowSetting(QStringLiteral("green_button"), QStringLiteral("fullscreen")) == QLatin1String("zoom"))
+            emit zoomClicked();
+        else
+            emit fullscreenClicked();
+        break;
     case 3: emit fullscreenClicked(); break;
     }
 }
 
 void TitleToolbar::mouseDoubleClickEvent(QMouseEvent *e)
 {
-    if (e->button() == Qt::LeftButton && lightAt(e->pos()) < 0)
-        emit zoomClicked();
+    if (e->button() == Qt::LeftButton && lightAt(e->pos()) < 0) {
+        const QString act = darwinismWindowSetting(QStringLiteral("title_double_click"), QStringLiteral("maximize"));
+        if (act == QLatin1String("maximize"))
+            emit zoomClicked();
+        else if (act == QLatin1String("minimize"))
+            emit minimizeClicked();
+    }
 }
 
 void TitleToolbar::leaveEvent(QEvent *)

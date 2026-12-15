@@ -15,6 +15,7 @@
 #include <wayfire/output.hpp>
 #include <wayfire/opengl.hpp>
 #include <wayfire/core.hpp>
+#include <wayfire/seat.hpp>
 #include <wayfire/view-transform.hpp>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/toplevel-view.hpp>
@@ -621,6 +622,15 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
               case wf::decor::DECORATION_ACTION_TOGGLE_MAXIMIZE:
                 return toogle_maximize_all_edges(view, wf::TILED_EDGES_ALL);
+
+              case wf::decor::DECORATION_ACTION_TOGGLE_FULLSCREEN:
+                if ((wf::get_core().seat->get_keyboard_modifiers() & WLR_MODIFIER_ALT) &&
+                    !view->toplevel()->pending().fullscreen)
+                {
+                    return toogle_maximize_all_edges(view, wf::TILED_EDGES_ALL);
+                }
+                return wf::get_core().default_wm->fullscreen_request(view, view->get_output(),
+                    !view->toplevel()->pending().fullscreen);
 
               case wf::decor::DECORATION_ACTION_TOGGLE_MAXIMIZE_VERTICAL:
                 return toogle_maximize_edges(view, WLR_EDGE_TOP | WLR_EDGE_BOTTOM);

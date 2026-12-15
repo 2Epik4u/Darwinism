@@ -43,13 +43,22 @@ PanelWindow {
     readonly property bool showGroupIcons: userChoices.value("window_overview", "show_group_icons") ?? true
     readonly property bool dashboardEnabled: userChoices.value("desktops", "dashboard") ?? (settings.config.desktops?.dashboard ?? true)
     readonly property bool isSeaLion: themeDirectory.toLowerCase().includes("sea-lion")
-    readonly property int userDesktopCount: Math.max(1, overview.desktopCount - (overview.dashboardEnabled ? 1 : 0))
+    readonly property int configuredDesktops: Math.max(1, userChoices.value("desktops", "count") ?? settings.config.desktops?.count ?? 1)
+    readonly property int configuredSpaces: configuredDesktops + (dashboardEnabled ? 1 : 0)
     function spaceLabel(index) {
         if (overview.dashboardEnabled && index === 0) {
             return "Dashboard"
         }
+        if (index >= overview.configuredSpaces) {
+            const wins = windowsOn(index)
+            if (wins.length > 0) {
+                const entry = ApplicationEntry.of(DesktopEntries, wins[0].appId)
+                return ApplicationName.of(entry, overview.userChoices) || wins[0].title || "Full Screen"
+            }
+            return "Full Screen"
+        }
         const n = overview.dashboardEnabled ? index : index + 1
-        return overview.userDesktopCount === 1
+        return overview.configuredDesktops === 1
             ? (overview.words.desktop_name ?? "Desktop")
             : (overview.words.desktop_numbered_name ?? "Desktop %1").replace("%1", n)
     }
@@ -321,7 +330,7 @@ PanelWindow {
     Desktops {
         id: desktops
         // Its windows have been moved away, so the last one is now empty.
-        onGapClosed: overview.setDesktopCount(Math.max(1, overview.userDesktopCount - 1))
+        onGapClosed: overview.setDesktopCount(Math.max(1, overview.configuredDesktops - 1))
     }
 
     readonly property int mostDesktops: userChoices.value("desktops", "most") ?? 16
@@ -346,14 +355,14 @@ PanelWindow {
     }
 
     function addDesktop() {
-        if (overview.userDesktopCount < mostDesktops) {
-            setDesktopCount(overview.userDesktopCount + 1)
+        if (overview.configuredDesktops < mostDesktops) {
+            setDesktopCount(overview.configuredDesktops + 1)
         }
     }
 
     function removeDesktop(index) {
         const minSpaces = overview.dashboardEnabled ? 2 : 1
-        if (overview.desktopCount > minSpaces && !(overview.dashboardEnabled && index === 0)) {
+        if (overview.configuredSpaces > minSpaces && index < overview.configuredSpaces && !(overview.dashboardEnabled && index === 0)) {
             desktops.closeGap(index)
         }
     }
@@ -383,7 +392,9 @@ PanelWindow {
         if (looks.strip === undefined || y < top || y > top + stripPictureHeight) {
             return -1
         }
-        for (let index = overview.dashboardEnabled ? 1 : 0; index < overview.desktopCount; index++) {
+        const start = overview.dashboardEnabled ? 1 : 0
+        const end = Math.min(overview.desktopCount, overview.configuredSpaces)
+        for (let index = start; index < end; index++) {
             const left = stripPictureX(index)
             if (x >= left && x <= left + stripPictureWidth) {
                 return index
@@ -658,7 +669,7 @@ PanelWindow {
             }
 
             MouseArea {
-                visible: overview.userDesktopCount < overview.mostDesktops
+                visible: overview.configuredDesktops < overview.mostDesktops
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
@@ -790,8 +801,9 @@ PanelWindow {
                     onTriggered: desktopItem.rested = true
                 }
                 readonly property bool canCloseSpace:
-                    !(overview.dashboardEnabled && desktopItem.index === 0)
-                    && overview.desktopCount > (overview.dashboardEnabled ? 2 : 1)
+                    desktopItem.index < overview.configuredSpaces
+                    && !(overview.dashboardEnabled && desktopItem.index === 0)
+                    && overview.configuredSpaces > (overview.dashboardEnabled ? 2 : 1)
                 // Without the theme's picture, a plain round button.
                 CloseCircle {
                     visible: overview.stripLooks.close_button === undefined && desktopItem.canCloseSpace && desktopItem.rested
@@ -825,7 +837,7 @@ PanelWindow {
         Item {
             id: addTile
             readonly property var tile: overview.stripLooks.add_tile ?? ({})
-            readonly property bool wanted: nearCorner.containsMouse && overview.userDesktopCount < overview.mostDesktops
+            readonly property bool wanted: nearCorner.containsMouse && overview.configuredDesktops < overview.mostDesktops
             // 0 hidden, 1 fully out.
             property real out: wanted ? 1 : 0
             Behavior on out {

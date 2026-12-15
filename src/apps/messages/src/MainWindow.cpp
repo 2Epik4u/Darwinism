@@ -100,6 +100,9 @@ MainWindow::MainWindow(const Options &opts, QWidget *parent)
     connect(m_title, &TitleBar::zoomClicked, this, [this] {
         isMaximized() ? showNormal() : showMaximized();
     });
+    connect(m_title, &TitleBar::fullscreenClicked, this, [this] {
+        isFullScreen() ? showNormal() : showFullScreen();
+    });
     connect(m_title->compose, &ToolButton::clicked, this, &MainWindow::newMessage);
     connect(m_title->details, &ToolButton::clicked, this, [this] {
         m_details->setVisible(m_title->details->isChecked());
