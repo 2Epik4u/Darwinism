@@ -245,6 +245,10 @@ programs = ["mpv.desktop", "org.videolan.VLC.desktop", "vlc.desktop", "io.github
 kinds = ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4", "audio/x-vorbis+ogg", "audio/opus"]
 programs = ["org.kde.elisa.desktop", "org.videolan.VLC.desktop", "vlc.desktop", "mpv.desktop"]
 
+[[default_programs]]
+kinds = ["application/vnd.debian.binary-package", "application/x-deb", "application/x-alpm-package", "application/x-zstd-compressed-tar"]
+programs = ["darwinism-installer.desktop"]
+
 [shortcuts]
 # Keys for shell actions, in Wayfire's key syntax.
 app_grid = "<super> KEY_A"
