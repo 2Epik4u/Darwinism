@@ -15,6 +15,7 @@ PanelWindow {
     property bool showsFiles: false
     // The shell's UserChoices, which keep the order of the desktop's files.
     property var choices: null
+    property bool concealed: false
 
     WlrLayershell.layer: WlrLayer.Background
     exclusionMode: ExclusionMode.Ignore
@@ -47,6 +48,7 @@ PanelWindow {
     Loader {
         id: iconsLoader
         anchors.fill: parent
+        visible: !background.concealed
         active: background.showsFiles && background.choices !== null
         sourceComponent: DesktopIcons {
             settings: background.settings

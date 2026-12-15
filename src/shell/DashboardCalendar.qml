@@ -3,8 +3,8 @@ import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
-    width: 224
-    height: 204
+    width: 320
+    height: 162
 
     property var widgetConfig: ({})
     property bool isSeaLion: false
@@ -25,127 +25,175 @@ Item {
         return cells
     }
 
+    // Classic macOS Dashboard white-bordered split flip-card Calendar
     Rectangle {
         anchors.fill: parent
-        radius: 14
-        color: ThemeValues.color(root.isSeaLion ? "#f5f5f7f2" : "#1c1c20d9")
-        border.color: ThemeValues.color("#ffffff28")
+        radius: 10
+        color: "#e6e8ec"
+        border.color: ThemeValues.color("#00000044")
         border.width: 1
-        clip: true
 
-        // Red header bar
-        Rectangle {
-            id: header
-            width: parent.width
-            height: 36
-            color: "#d93829"
+        Row {
+            anchors.fill: parent
+            anchors.margins: 4
+            spacing: 3
 
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                text: "‹"
-                color: "#ffffff"
-                font.pixelSize: 18
-                MouseArea {
+            // Left half: big day-of-week + date flip card
+            Rectangle {
+                width: 138
+                height: parent.height
+                radius: 7
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#2c2e32" }
+                    GradientStop { position: 0.49; color: "#141517" }
+                    GradientStop { position: 0.51; color: "#1c1d20" }
+                    GradientStop { position: 1.0; color: "#0b0b0c" }
+                }
+                border.color: ThemeValues.color("#00000060")
+                border.width: 1
+
+                Text {
+                    anchors.top: parent.top
+                    anchors.topMargin: 12
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: Qt.formatDate(root.today, "dddd")
+                    color: "#a8e61d"
+                    font.pixelSize: 16
+                    font.bold: true
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    text: String(root.today.getDate())
+                    color: "#ffffff"
+                    font.pixelSize: 82
+                    font.bold: true
+                    lineHeight: 0.9
+                }
+            }
+
+            // Right half: month calendar grid
+            Rectangle {
+                width: parent.width - 141
+                height: parent.height
+                radius: 7
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#26282c" }
+                    GradientStop { position: 1.0; color: "#0e0f11" }
+                }
+                border.color: ThemeValues.color("#00000060")
+                border.width: 1
+
+                Column {
                     anchors.fill: parent
-                    anchors.margins: -6
-                    onClicked: {
-                        if (root.shownMonth === 0) {
-                            root.shownMonth = 11
-                            root.shownYear -= 1
-                        } else {
-                            root.shownMonth -= 1
-                        }
-                    }
-                }
-            }
+                    anchors.margins: 8
+                    spacing: 4
 
-            Text {
-                anchors.centerIn: parent
-                text: Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy")
-                color: "#ffffff"
-                font.pixelSize: 13
-                font.bold: true
-            }
-
-            Text {
-                anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                text: "›"
-                color: "#ffffff"
-                font.pixelSize: 18
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    onClicked: {
-                        if (root.shownMonth === 11) {
-                            root.shownMonth = 0
-                            root.shownYear += 1
-                        } else {
-                            root.shownMonth += 1
-                        }
-                    }
-                }
-            }
-        }
-
-        Column {
-            anchors.top: header.bottom
-            anchors.topMargin: 8
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 10
-            spacing: 4
-
-            Row {
-                width: parent.width
-                Repeater {
-                    model: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
-                    Text {
-                        required property string modelData
-                        width: (root.width - 20) / 7
-                        horizontalAlignment: Text.AlignHCenter
-                        text: modelData
-                        color: root.isSeaLion ? "#6e6e73" : "#98989d"
-                        font.pixelSize: 10
-                        font.bold: true
-                    }
-                }
-            }
-
-            Grid {
-                columns: 7
-                width: parent.width
-                rowSpacing: 2
-
-                Repeater {
-                    model: root.monthDays()
                     Item {
-                        required property int modelData
-                        readonly property bool isToday:
-                            modelData > 0
-                            && modelData === root.today.getDate()
-                            && root.shownMonth === root.today.getMonth()
-                            && root.shownYear === root.today.getFullYear()
-                        width: (root.width - 20) / 7
-                        height: 22
+                        width: parent.width
+                        height: 18
 
-                        Rectangle {
-                            visible: isToday
-                            anchors.centerIn: parent
-                            width: 20
-                            height: 20
-                            radius: 10
-                            color: "#d93829"
+                        Text {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "◀"
+                            color: "#d1d5db"
+                            font.pixelSize: 10
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -5
+                                onClicked: {
+                                    if (root.shownMonth === 0) {
+                                        root.shownMonth = 11
+                                        root.shownYear -= 1
+                                    } else {
+                                        root.shownMonth -= 1
+                                    }
+                                }
+                            }
                         }
+
                         Text {
                             anchors.centerIn: parent
-                            text: modelData > 0 ? String(modelData) : ""
-                            color: isToday ? "#ffffff" : (root.isSeaLion ? "#1d1d1f" : "#f2f2f7")
-                            font.pixelSize: 11
-                            font.bold: isToday
+                            text: Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy")
+                            color: "#a8e61d"
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+
+                        Text {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "▶"
+                            color: "#d1d5db"
+                            font.pixelSize: 10
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -5
+                                onClicked: {
+                                    if (root.shownMonth === 11) {
+                                        root.shownMonth = 0
+                                        root.shownYear += 1
+                                    } else {
+                                        root.shownMonth += 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Row {
+                        width: parent.width
+                        Repeater {
+                            model: ["S", "M", "T", "W", "T", "F", "S"]
+                            Text {
+                                required property string modelData
+                                width: parent.width / 7
+                                horizontalAlignment: Text.AlignHCenter
+                                text: modelData
+                                color: "#9ca3af"
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
+                        }
+                    }
+
+                    Grid {
+                        columns: 7
+                        width: parent.width
+                        rowSpacing: 1
+
+                        Repeater {
+                            model: root.monthDays()
+                            Item {
+                                required property int modelData
+                                readonly property bool isToday:
+                                    modelData > 0
+                                    && modelData === root.today.getDate()
+                                    && root.shownMonth === root.today.getMonth()
+                                    && root.shownYear === root.today.getFullYear()
+                                width: parent.width / 7
+                                height: 17
+
+                                Rectangle {
+                                    visible: isToday
+                                    anchors.centerIn: parent
+                                    width: 16
+                                    height: 15
+                                    radius: 3
+                                    color: "#a8e61d"
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData > 0 ? String(modelData) : ""
+                                    color: isToday ? "#111111" : "#f3f4f6"
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                }
+                            }
                         }
                     }
                 }

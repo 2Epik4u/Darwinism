@@ -3,8 +3,8 @@ import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
-    width: 176
-    height: 196
+    width: 168
+    height: 176
 
     property var widgetConfig: ({ tzOffset: 0, city: "Local" })
     property bool isSeaLion: false
@@ -15,7 +15,7 @@ Item {
 
     readonly property var cities: [
         { city: "Local", tzOffset: 0, local: true },
-        { city: "San Francisco", tzOffset: -8, local: false },
+        { city: "Cupertino", tzOffset: -8, local: false },
         { city: "New York", tzOffset: -5, local: false },
         { city: "London", tzOffset: 0, local: false },
         { city: "Paris", tzOffset: 1, local: false },
@@ -43,25 +43,38 @@ Item {
         }
     }
 
+    // Classic glossy black square World Clock bezel
     Rectangle {
         anchors.fill: parent
-        radius: 18
-        color: ThemeValues.color(root.isSeaLion ? "#222428f0" : "#1c1c20cc")
-        border.color: ThemeValues.color("#ffffff28")
+        radius: 12
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#323438" }
+            GradientStop { position: 0.45; color: "#191a1d" }
+            GradientStop { position: 1.0; color: "#0b0b0d" }
+        }
+        border.color: ThemeValues.color("#ffffff35")
         border.width: 1
 
-        // Front: analog clock face + city label
         Item {
             anchors.fill: parent
             visible: !root.flipped
 
+            Text {
+                anchors.top: parent.top
+                anchors.topMargin: 5
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.cityDate().getHours() >= 12 ? "PM" : "AM"
+                color: "#d1d5db"
+                font.pixelSize: 9
+                font.bold: true
+            }
+
             Canvas {
                 id: face
-                width: 140
-                height: 140
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
-                anchors.topMargin: 14
+                width: 124
+                height: 124
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -2
 
                 onPaint: {
                     const ctx = getContext("2d")
@@ -76,59 +89,54 @@ Item {
                     // Dial face
                     ctx.beginPath()
                     ctx.arc(cx, cy, r, 0, Math.PI * 2)
-                    ctx.fillStyle = isNight ? "#1b1c20" : "#f5f5f7"
+                    ctx.fillStyle = isNight ? "#1a1b1f" : "#f5f5f7"
                     ctx.fill()
-                    ctx.lineWidth = 3
+                    ctx.lineWidth = 2.5
                     ctx.strokeStyle = "#8e8e93"
                     ctx.stroke()
 
-                    // Hour ticks
-                    for (let i = 0; i < 12; i++) {
+                    // Numbers 1..12
+                    ctx.font = "bold 11px sans-serif"
+                    ctx.textAlign = "center"
+                    ctx.textBaseline = "middle"
+                    ctx.fillStyle = isNight ? "#f2f2f7" : "#1d1d1f"
+                    for (let i = 1; i <= 12; i++) {
                         const a = (i * Math.PI) / 6
-                        const inner = i % 3 === 0 ? r - 12 : r - 7
-                        ctx.beginPath()
-                        ctx.moveTo(cx + Math.sin(a) * inner, cy - Math.cos(a) * inner)
-                        ctx.lineTo(cx + Math.sin(a) * (r - 3), cy - Math.cos(a) * (r - 3))
-                        ctx.lineWidth = i % 3 === 0 ? 2.2 : 1.2
-                        ctx.strokeStyle = isNight ? "#e5e5ea" : "#1d1d1f"
-                        ctx.stroke()
+                        const nr = r - 14
+                        ctx.fillText(String(i), cx + Math.sin(a) * nr, cy - Math.cos(a) * nr)
                     }
 
                     const sec = d.getSeconds()
                     const min = d.getMinutes() + sec / 60
                     const hour = (hr % 12) + min / 60
 
-                    // Hour hand
                     const ha = (hour * Math.PI) / 6
                     ctx.beginPath()
                     ctx.moveTo(cx, cy)
-                    ctx.lineTo(cx + Math.sin(ha) * (r * 0.52), cy - Math.cos(ha) * (r * 0.52))
+                    ctx.lineTo(cx + Math.sin(ha) * (r * 0.48), cy - Math.cos(ha) * (r * 0.48))
                     ctx.lineWidth = 3.5
                     ctx.lineCap = "round"
                     ctx.strokeStyle = isNight ? "#ffffff" : "#1d1d1f"
                     ctx.stroke()
 
-                    // Minute hand
                     const ma = (min * Math.PI) / 30
                     ctx.beginPath()
                     ctx.moveTo(cx, cy)
-                    ctx.lineTo(cx + Math.sin(ma) * (r * 0.76), cy - Math.cos(ma) * (r * 0.76))
-                    ctx.lineWidth = 2.4
+                    ctx.lineTo(cx + Math.sin(ma) * (r * 0.72), cy - Math.cos(ma) * (r * 0.72))
+                    ctx.lineWidth = 2.5
                     ctx.strokeStyle = isNight ? "#ffffff" : "#1d1d1f"
                     ctx.stroke()
 
-                    // Second hand
                     const sa = (sec * Math.PI) / 30
                     ctx.beginPath()
                     ctx.moveTo(cx, cy)
-                    ctx.lineTo(cx + Math.sin(sa) * (r * 0.82), cy - Math.cos(sa) * (r * 0.82))
+                    ctx.lineTo(cx + Math.sin(sa) * (r * 0.78), cy - Math.cos(sa) * (r * 0.78))
                     ctx.lineWidth = 1.2
                     ctx.strokeStyle = "#ff3b30"
                     ctx.stroke()
 
-                    // Center cap
                     ctx.beginPath()
-                    ctx.arc(cx, cy, 3.5, 0, Math.PI * 2)
+                    ctx.arc(cx, cy, 3.2, 0, Math.PI * 2)
                     ctx.fillStyle = "#ff3b30"
                     ctx.fill()
                 }
@@ -136,26 +144,27 @@ Item {
 
             Text {
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 12
+                anchors.bottomMargin: 7
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: (widgetConfig.city ?? "Local") + "  " + Qt.formatTime(root.cityDate(), "hh:mm")
-                color: "#f2f2f7"
-                font.pixelSize: 12
-                font.weight: Font.Medium
+                text: (widgetConfig.city ?? "Local").toUpperCase()
+                color: "#f3f4f6"
+                font.pixelSize: 10
+                font.bold: true
+                font.letterSpacing: 0.6
             }
         }
 
-        // Back: city/timezone selector
+        // Back: city selector
         Column {
             visible: root.flipped
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 4
+            anchors.margins: 10
+            spacing: 3
 
             Text {
                 text: "City"
                 color: ThemeValues.color("#ffffffcc")
-                font.pixelSize: 11
+                font.pixelSize: 10
                 font.bold: true
             }
 
@@ -164,7 +173,7 @@ Item {
                 Rectangle {
                     required property var modelData
                     width: parent.width
-                    height: 20
+                    height: 19
                     radius: 4
                     color: (widgetConfig.city ?? "Local") === modelData.city ? "#0a84ff" : "transparent"
 
@@ -188,20 +197,19 @@ Item {
             }
         }
 
-        // Info flip button
         Rectangle {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 6
-            width: 16
-            height: 16
-            radius: 8
+            anchors.margins: 5
+            width: 14
+            height: 14
+            radius: 7
             color: ThemeValues.color(infoMouse.containsMouse ? "#ffffff40" : "#ffffff18")
             Text {
                 anchors.centerIn: parent
                 text: "i"
                 color: "#ffffff"
-                font.pixelSize: 10
+                font.pixelSize: 9
                 font.italic: true
                 font.bold: true
             }

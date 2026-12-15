@@ -45,6 +45,7 @@ ShellRoot {
             fill: shell.desktopFill
             onPictureFailed: shell.unreadablePicture = shell.chosenPicture
             showsFiles: modelData === shell.mainScreen
+            concealed: dashboard.active
             // (Not named `userChoices` there, which would shadow this id.)
             choices: userChoices
         }

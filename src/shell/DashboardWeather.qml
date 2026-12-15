@@ -3,32 +3,39 @@ import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
-    width: 244
-    height: 168
+    width: 286
+    height: 156
 
-    property var widgetConfig: ({ city: "San Francisco", lat: 37.7749, lon: -122.4194 })
+    property var widgetConfig: ({ city: "Cupertino", lat: 37.323, lon: -122.032 })
     property bool isSeaLion: false
     signal configChanged(var cfg)
 
     property bool flipped: false
     property string tempText: "--°"
-    property string descText: "Loading..."
     property string rangeText: ""
     property string iconText: "⛅"
+    property var forecastDays: []
 
-    function weatherDesc(code) {
-        if (code === 0) return { label: "Clear", icon: "☀️" }
-        if (code <= 3) return { label: "Partly Cloudy", icon: "⛅" }
-        if (code <= 48) return { label: "Fog", icon: "🌫️" }
-        if (code <= 67) return { label: "Rain", icon: "🌧️" }
-        if (code <= 77) return { label: "Snow", icon: "❄️" }
-        if (code <= 82) return { label: "Showers", icon: "🌦️" }
-        return { label: "Storm", icon: "⛈️" }
+    function weatherIcon(code) {
+        if (code === 0) return "☀️"
+        if (code <= 3) return "⛅"
+        if (code <= 48) return "🌫️"
+        if (code <= 67) return "🌧️"
+        if (code <= 77) return "❄️"
+        if (code <= 82) return "🌦️"
+        return "⛈️"
+    }
+
+    function dayShort(iso) {
+        const parts = iso.split("-")
+        if (parts.length !== 3) return ""
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+        return Qt.formatDate(d, "ddd").toUpperCase()
     }
 
     function fetchWeather() {
-        const lat = widgetConfig.lat ?? 37.7749
-        const lon = widgetConfig.lon ?? -122.4194
+        const lat = widgetConfig.lat ?? 37.323
+        const lon = widgetConfig.lon ?? -122.032
         const xhr = new XMLHttpRequest()
         xhr.onreadystatechange = function() {
             if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
@@ -38,22 +45,26 @@ Item {
                     const daily = data.daily
                     if (cur) {
                         tempText = Math.round(cur.temperature_2m) + "°"
-                        const info = weatherDesc(cur.weather_code)
-                        descText = info.label
-                        iconText = info.icon
+                        iconText = weatherIcon(cur.weather_code)
                     }
                     if (daily && daily.temperature_2m_max && daily.temperature_2m_min) {
-                        rangeText = "H:" + Math.round(daily.temperature_2m_max[0]) + "°  L:" + Math.round(daily.temperature_2m_min[0]) + "°"
+                        rangeText = "H: " + Math.round(daily.temperature_2m_max[0]) + "°   L: " + Math.round(daily.temperature_2m_min[0]) + "°"
+                        const list = []
+                        const n = Math.min(6, daily.time.length)
+                        for (let i = 0; i < n; i++) {
+                            list.push({
+                                day: dayShort(daily.time[i]),
+                                icon: weatherIcon(daily.weather_code[i]),
+                                hi: Math.round(daily.temperature_2m_max[i]) + "°"
+                            })
+                        }
+                        forecastDays = list
                     }
-                } catch (e) {
-                    descText = "Unavailable"
-                }
-            } else if (xhr.readyState === XMLHttpRequest.DONE) {
-                descText = "Offline"
+                } catch (e) {}
             }
         }
         xhr.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
-                 + "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto")
+                 + "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto")
         xhr.send()
     }
 
@@ -85,63 +96,100 @@ Item {
         onTriggered: root.fetchWeather()
     }
 
+    // Classic horizontal blue Dashboard Weather card with 6-day forecast strip
     Rectangle {
         anchors.fill: parent
-        radius: 16
+        radius: 12
         gradient: Gradient {
-            GradientStop { position: 0.0; color: ThemeValues.color(root.isSeaLion ? "#275b9cf2" : "#1c3b66d9") }
-            GradientStop { position: 1.0; color: ThemeValues.color(root.isSeaLion ? "#163560f2" : "#0e1d36d9") }
+            GradientStop { position: 0.0; color: "#527ba8" }
+            GradientStop { position: 0.45; color: "#2c507c" }
+            GradientStop { position: 1.0; color: "#1c3658" }
         }
-        border.color: ThemeValues.color("#ffffff30")
+        border.color: ThemeValues.color("#ffffff44")
         border.width: 1
 
-        // Front
         Item {
             anchors.fill: parent
-            anchors.margins: 14
+            anchors.margins: 10
             visible: !root.flipped
 
             Column {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 spacing: 2
-
                 Text {
-                    text: widgetConfig.city ?? "San Francisco"
+                    text: root.rangeText
+                    color: ThemeValues.color("#ffffffcc")
+                    font.pixelSize: 10
+                }
+                Text {
+                    text: widgetConfig.city ?? "Cupertino"
                     color: "#ffffff"
-                    font.pixelSize: 15
+                    font.pixelSize: 14
                     font.bold: true
                 }
-                Text {
-                    text: root.descText
-                    color: ThemeValues.color("#ffffffcc")
-                    font.pixelSize: 12
-                }
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: -4
+                text: root.iconText
+                font.pixelSize: 40
             }
 
             Text {
                 anchors.right: parent.right
                 anchors.top: parent.top
-                text: root.iconText
-                font.pixelSize: 36
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.bottom: parent.bottom
+                anchors.topMargin: -4
                 text: root.tempText
                 color: "#ffffff"
-                font.pixelSize: 42
+                font.pixelSize: 38
                 font.weight: Font.Light
             }
 
-            Text {
+            // 6-day forecast row
+            Rectangle {
+                anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 10
-                text: root.rangeText
-                color: ThemeValues.color("#ffffffdd")
-                font.pixelSize: 12
+                height: 68
+                radius: 7
+                color: ThemeValues.color("#00000028")
+
+                Row {
+                    anchors.fill: parent
+                    anchors.margins: 4
+
+                    Repeater {
+                        model: root.forecastDays
+                        Column {
+                            required property var modelData
+                            width: parent.width / Math.max(1, root.forecastDays.length)
+                            spacing: 2
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.day
+                                color: ThemeValues.color("#ffffffcc")
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.icon
+                                font.pixelSize: 18
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.hi
+                                color: "#ffffff"
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -150,7 +198,7 @@ Item {
             visible: root.flipped
             anchors.centerIn: parent
             width: parent.width - 28
-            spacing: 10
+            spacing: 8
 
             Text {
                 text: "City Name:"
@@ -161,13 +209,13 @@ Item {
 
             Rectangle {
                 width: parent.width
-                height: 28
-                radius: 6
+                height: 26
+                radius: 5
                 color: "#ffffff"
                 TextInput {
                     id: cityInput
                     anchors.fill: parent
-                    anchors.margins: 6
+                    anchors.margins: 5
                     text: widgetConfig.city ?? ""
                     color: "#1c1c1e"
                     font.pixelSize: 12
@@ -176,9 +224,9 @@ Item {
             }
 
             Rectangle {
-                width: 80
+                width: 76
                 height: 24
-                radius: 6
+                radius: 5
                 color: "#0a84ff"
                 Text {
                     anchors.centerIn: parent
@@ -194,20 +242,19 @@ Item {
             }
         }
 
-        // Info flip button
         Rectangle {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 6
-            width: 16
-            height: 16
-            radius: 8
+            anchors.margins: 5
+            width: 14
+            height: 14
+            radius: 7
             color: ThemeValues.color(infoMouse.containsMouse ? "#ffffff40" : "#ffffff20")
             Text {
                 anchors.centerIn: parent
                 text: "i"
                 color: "#ffffff"
-                font.pixelSize: 10
+                font.pixelSize: 9
                 font.italic: true
                 font.bold: true
             }

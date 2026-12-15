@@ -31,8 +31,10 @@ PanelWindow {
         || (settings.theme.theme?.dark ?? false)
 
     readonly property bool active: dashboardEnabled && desktops.current === 0
+    readonly property int panelHeight: settings.theme.panel?.height ?? 24
     property int lastDesktop: 1
     property bool trayOpen: false
+    property bool removeMode: false
     property bool initialJumpDone: false
 
     Desktops {
@@ -86,7 +88,7 @@ PanelWindow {
         left: true
         right: true
     }
-    margins.top: settings.theme.panel?.height ?? 24
+    exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     color: "transparent"
     visible: active
@@ -233,10 +235,13 @@ PanelWindow {
         }
     }
 
-    // Click empty background to close widget tray
+    // Click empty background to close widget tray / remove mode
     MouseArea {
         anchors.fill: parent
-        onClicked: dashboard.trayOpen = false
+        onClicked: {
+            dashboard.trayOpen = false
+            dashboard.removeMode = false
+        }
     }
 
     // --- Widgets layer ----------------------------------------------------------
@@ -259,7 +264,7 @@ PanelWindow {
                 onActiveChanged: {
                     if (!active) {
                         const nx = Math.max(8, Math.min(dashboard.width - widgetHost.width - 8, Math.round(widgetHost.x)))
-                        const ny = Math.max(8, Math.min(dashboard.height - widgetHost.height - 90, Math.round(widgetHost.y)))
+                        const ny = Math.max(dashboard.panelHeight + 8, Math.min(dashboard.height - widgetHost.height - 90, Math.round(widgetHost.y)))
                         widgetHost.x = nx
                         widgetHost.y = ny
                         dashboard.updateWidgetPos(widgetHost.modelData.id, nx, ny)
@@ -291,9 +296,9 @@ PanelWindow {
                 }
             }
 
-            // Classic close badge when widget tray is open
+            // Classic close badge when widget tray or remove mode is active
             Rectangle {
-                visible: dashboard.trayOpen
+                visible: dashboard.trayOpen || dashboard.removeMode
                 x: -9
                 y: -9
                 width: 22
@@ -386,33 +391,93 @@ PanelWindow {
         }
     }
 
-    Rectangle {
+    Row {
         id: addButton
         anchors.left: parent.left
         anchors.leftMargin: 24
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 86
-        width: 34
-        height: 34
-        radius: 17
-        color: addMouse.containsMouse ? ThemeValues.color("#ffffff38") : ThemeValues.color("#18181ccc")
-        border.color: ThemeValues.color("#ffffff40")
-        border.width: 1
+        spacing: 10
+
+        Rectangle {
+            width: 32
+            height: 32
+            radius: 16
+            color: addMouse.containsMouse ? ThemeValues.color("#ffffff38") : ThemeValues.color("#18181c99")
+            border.color: ThemeValues.color("#ffffffb0")
+            border.width: 1.5
+
+            Text {
+                anchors.centerIn: parent
+                text: "+"
+                color: "#ffffff"
+                font.pixelSize: 20
+                font.weight: Font.Light
+            }
+
+            MouseArea {
+                id: addMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: dashboard.trayOpen = !dashboard.trayOpen
+            }
+        }
+
+        Rectangle {
+            width: 32
+            height: 32
+            radius: 16
+            color: removeMouse.containsMouse || dashboard.removeMode
+                ? ThemeValues.color("#ffffff38")
+                : ThemeValues.color("#18181c99")
+            border.color: ThemeValues.color("#ffffffb0")
+            border.width: 1.5
+
+            Text {
+                anchors.centerIn: parent
+                text: "−"
+                color: "#ffffff"
+                font.pixelSize: 20
+                font.weight: Font.Light
+            }
+
+            MouseArea {
+                id: removeMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: dashboard.removeMode = !dashboard.removeMode
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.right: parent.right
+        anchors.rightMargin: 24
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 86
+        width: 32
+        height: 32
+        radius: 16
+        color: exitMouse.containsMouse ? ThemeValues.color("#ffffff38") : ThemeValues.color("#18181c99")
+        border.color: ThemeValues.color("#ffffffb0")
+        border.width: 1.5
 
         Text {
             anchors.centerIn: parent
-            text: dashboard.trayOpen ? "−" : "+"
+            text: "›"
             color: "#ffffff"
-            font.pixelSize: 20
-            font.bold: true
+            font.pixelSize: 22
+            font.weight: Font.Light
         }
 
         MouseArea {
-            id: addMouse
+            id: exitMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: dashboard.trayOpen = !dashboard.trayOpen
+            onClicked: dashboard.toggle()
         }
     }
 }
