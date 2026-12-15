@@ -548,6 +548,8 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         box = Image.open(theme_directory / controls["checkbox"]["off"]["normal"]).size
         settings["%General"]["check_size"] = str(box[0])
 
+    settings.setdefault("%General", {})["iconless_pushbutton"] = "true"
+
     kvantum_directory = output_directory / "share" / "themes" / APP_THEME_NAME / "Kvantum"
     kvantum_directory.mkdir(parents=True, exist_ok=True)
     picture.write(kvantum_directory / f"{APP_THEME_NAME}.svg")
@@ -1054,6 +1056,8 @@ def write_kde_settings(theme, output_directory):
             name = f"{APP_THEME_NAME} (in place of {breeze_name})"
             (schemes_directory / f"{scheme}.colors").write_text(
                 "\n".join(["[General]", f"ColorScheme={scheme}", f"Name={name}", ""] + color_lines))
+
+    lines += ["[KDE]", "ShowIconsOnPushButtons=false", ""]
 
     settings_directory = output_directory / "xdg"
     settings_directory.mkdir(parents=True, exist_ok=True)

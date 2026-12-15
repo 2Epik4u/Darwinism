@@ -345,6 +345,7 @@ int Style::styleHint(StyleHint h, const QStyleOption *opt, const QWidget *w, QSt
     case SH_MessageBox_CenterButtons:
     case SH_Menu_SpaceActivatesItem:
     case SH_TabBar_ElideMode:
+    case SH_DialogButtonBox_ButtonsHaveIcons:
         return 0;
     case SH_FormLayoutLabelAlignment:
         return Qt::AlignRight | Qt::AlignVCenter;
@@ -1062,6 +1063,10 @@ void Style::drawControl(ControlElement ce, const QStyleOption *opt, QPainter *p,
         QColor text = !(opt->state & State_Enabled) ? c.ctrlDisabledText
                       : (sunken || isDefault) && c.dark ? Qt::white
                                                         : c.ctrlText;
+        if (!o.text.isEmpty()) {
+            o.icon = QIcon();
+            o.iconSize = QSize();
+        }
         o.palette.setColor(QPalette::ButtonText, text);
         o.rect = o.rect.adjusted(0, 0, 0, -1);
         QProxyStyle::drawControl(ce, &o, p, w);
