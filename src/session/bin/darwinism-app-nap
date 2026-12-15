@@ -19,6 +19,7 @@ BUILTIN_EXEMPT = {
     "darwinism-settings",
     "darwinism-app-store",
     "darwinism-terminal",
+    "com.github.wwmm.easyeffects",
 }
 
 
@@ -63,9 +64,10 @@ def running_app_units() -> list[str]:
 
 
 def unit_app_name(unit: str) -> str:
-    # app-darwinism-<name>@<uuid>.service -> <name>
+    # app-darwinism-<name>@<uuid>.service -> <name> (unescaping systemd \x2d etc.)
     m = re.match(r"^app-darwinism-(.+?)@[0-9a-f]+\.service$", unit)
-    return m.group(1) if m else unit
+    raw = m.group(1) if m else unit
+    return re.sub(r"\\x([0-9a-fA-F]{2})", lambda g: chr(int(g.group(1), 16)), raw)
 
 
 def unit_pids(unit: str) -> set[str]:
