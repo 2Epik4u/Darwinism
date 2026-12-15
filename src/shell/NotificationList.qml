@@ -404,6 +404,7 @@ PanelWindow {
                                 }
                                 Item {
                                     id: closeButton
+                                    visible: !sectionWrap.cardMode || section.modelData.notifications.length > 1
                                     readonly property var picture: list.looks.close_image
                                     width: 24
                                     height: parent.height
@@ -437,12 +438,14 @@ PanelWindow {
                                 Item {
                                     id: entry
                                     required property var modelData
+                                    required property int index
                                     width: section.width
                                     height: body.y + (body.text !== "" ? body.height : 0)
                                             + (list.looks.entry_bottom_padding ?? 6)
 
                                     Rectangle {
                                         visible: list.looks.divider_color !== undefined
+                                                 && (!sectionWrap.cardMode || entry.index < section.modelData.notifications.length - 1)
                                         anchors.bottom: parent.bottom
                                         width: parent.width
                                         height: 1
