@@ -6,8 +6,9 @@
 // The session's settings are found through DESKTOP_SHELL_SETTINGS.
 
 #include <QApplication>
-#include <QTimer>
 #include <QFont>
+#include <QIcon>
+#include <QTimer>
 
 #include "choices.hpp"
 #include "network-pane.hpp"
@@ -20,6 +21,15 @@ int main(int argc, char** argv)
     QApplication::setDesktopFileName(QStringLiteral("darwinism-settings"));
 
     Choices choices;
+    QString icon_theme = choices.value(QStringLiteral("icons"), QStringLiteral("programs")).toString().trimmed();
+    if (icon_theme.isEmpty())
+    {
+        icon_theme = choices.themeTable(QStringLiteral("icons")).value(QStringLiteral("theme")).toString().trimmed();
+    }
+    if (!icon_theme.isEmpty())
+    {
+        QIcon::setThemeName(icon_theme);
+    }
     // The theme's interface face, as in the shell; else the toolkit's.
     const QVariantMap face = choices.themeTable(QStringLiteral("fonts")).value(QStringLiteral("interface")).toMap();
     if (face.contains(QStringLiteral("family")))

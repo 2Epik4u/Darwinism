@@ -338,20 +338,23 @@ configure_everything() {
 }
 
 # SIGHUP ends the shell (pid from run-shell); keep-running restarts it.
+# If keep-running is not active (e.g. qs was started manually), respawn it.
 restart_shell() {
     local pid_file="$state_dir/shell.pid"
-    if [[ -f "$pid_file" ]]; then
-        local pid
-        pid=$(cat "$pid_file")
-        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
-            kill -HUP "$pid"
-            return 0
+    if pgrep -u "$USER" -f "keep-running.*run-shell" >/dev/null 2>&1; then
+        if [[ -f "$pid_file" ]]; then
+            local pid
+            pid=$(cat "$pid_file")
+            if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+                kill -HUP "$pid"
+                return 0
+            fi
         fi
+        pkill -HUP -u "$USER" -x qs 2>/dev/null && return 0
     fi
-    if pkill -HUP -u "$USER" -x qs 2>/dev/null; then
-        return 0
-    fi
-    echo "configure-desktop: the shell is not running; log out and in to see the new desktop." >&2
+
+    pkill -u "$USER" -x qs 2>/dev/null || true
+    setsid "$session_dir/keep-running" "$session_dir/run-shell" >> "$login_log" 2>&1 < /dev/null &
     return 0
 }
 
