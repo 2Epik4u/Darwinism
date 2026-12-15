@@ -393,14 +393,7 @@ class instance_t : public wf::per_output_plugin_instance_t
 
     wf::signal::connection_t<wf::workspace_changed_signal> on_workspace_changed = [=] (wf::workspace_changed_signal*)
     {
-        if ((pending_collapse_col >= 0) &&
-            (output->wset()->get_current_workspace().x != pending_collapse_col))
-        {
-            finish_collapse();
-        } else
-        {
-            notify_changed();
-        }
+        notify_changed();
     };
 
   public:

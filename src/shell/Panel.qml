@@ -76,7 +76,11 @@ PanelWindow {
         id: edgeOnly
         item: screenEdge
     }
-    mask: concealed ? nothing : (!inView && sunk >= 1 ? edgeOnly : null)
+    Region {
+        id: panelOnly
+        item: panelArea
+    }
+    mask: concealed ? nothing : (sunk > 0 ? edgeOnly : panelOnly)
 
     readonly property bool translucentMenuBar:
         choices?.value("panel", "translucent_menu_bar") ?? layout.translucent_menu_bar ?? false
@@ -185,7 +189,9 @@ PanelWindow {
     }
 
     Item {
+        id: panelArea
         anchors.fill: parent
+        z: 1
         HoverHandler {
             id: panelHover
         }
@@ -275,7 +281,7 @@ PanelWindow {
     }
 
     Loader {
-        active: panel.looks.shadow !== undefined && !panel.concealed && panel.sunk < 1
+        active: panel.looks.shadow !== undefined
         sourceComponent: PanelShadow {
             screen: panel.screen
             forPanel: panel

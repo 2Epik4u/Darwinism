@@ -37,7 +37,7 @@ PanelWindow {
     color: "transparent"
     mask: Region {}
 
-    visible: keepShown.canShow
+    visible: keepShown.canShow && !forPanel.concealed && forPanel.sunk < 1
     KeepShown {
         id: keepShown
         target: strip
