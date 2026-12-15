@@ -1440,7 +1440,7 @@ PanelWindow {
             // frame (magnified, or resized by hand) and scaled from that:
             // read anew at each size, they kept the shell busy decoding
             // pictures through the whole of a resize.
-            drawnIconSize: dock.magnificationRamp > 0 || dock.draggedIconSize > 0 ? dock.largestIconSize : 0
+            drawnIconSize: dock.magnifies || dock.draggedIconSize > 0 ? dock.largestIconSize : 0
             name: place.isTrash ? (dock.config.trash_label ?? "") : (custom?.name ?? "")
             command: place.isTrash ? (dock.config.trash_command ?? []) : (custom?.command ?? [])
             shellAction: custom?.shell ?? ""
