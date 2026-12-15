@@ -328,12 +328,12 @@ tell_services() {
 
 configure_everything() {
     write_shell_settings
+    link_theme_files
     write_compositor_settings
     write_application_themes
     write_interface_settings
     write_default_programs
     write_program_entries
-    link_theme_files
     write_environment
 }
 
