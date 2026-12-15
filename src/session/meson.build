@@ -43,6 +43,7 @@ install_data(
 )
 install_data('bin/darwinism-dock-geometry', 'bin/darwinism-switch', 'bin/darwinism-reconfigure', 'bin/darwinism-file-action',
     'bin/darwinism-check-theme', 'bin/darwinism-extensions-changed', 'bin/darwinism-start-program', 'bin/darwinism-restart-shell',
+    'bin/darwinism-app-nap',
     install_dir: session_dir / 'bin', install_mode: 'rwxr-xr-x')
 install_data('notice/shell.qml', install_dir: session_dir / 'notice')
 install_data('portals/wayfire-portals.conf', install_dir: session_dir / 'portals')

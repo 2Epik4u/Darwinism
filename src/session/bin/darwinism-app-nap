@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Darwinism App Nap: gently throttles idle background app systemd units via
+cgroups v2 (CPUWeight/CPUQuota/IOWeight) while keeping notifications, sockets,
+and audio playback alive.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+BUILTIN_EXEMPT = {
+    "darwinism-finder",
+    "darwinism-shell",
+    "darwinism-settings",
+    "darwinism-app-store",
+    "darwinism-terminal",
+}
+
+
+def norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def state_path() -> Path:
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    d = Path(runtime) / "darwinism"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "app-nap.json"
+
+
+def load_state() -> dict:
+    p = state_path()
+    try:
+        return json.loads(p.read_text())
+    except Exception:
+        return {"idle_since": {}, "napped": []}
+
+
+def save_state(state: dict) -> None:
+    p = state_path()
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state))
+    tmp.replace(p)
+
+
+def running_app_units() -> list[str]:
+    res = subprocess.run(
+        ["systemctl", "--user", "list-units", "app-darwinism-*.service",
+         "--state=running", "--plain", "--no-legend", "--no-pager"],
+        capture_output=True, text=True, check=False,
+    )
+    units = []
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if parts and parts[0].endswith(".service"):
+            units.append(parts[0])
+    return units
+
+
+def unit_app_name(unit: str) -> str:
+    # app-darwinism-<name>@<uuid>.service -> <name>
+    m = re.match(r"^app-darwinism-(.+?)@[0-9a-f]+\.service$", unit)
+    return m.group(1) if m else unit
+
+
+def unit_pids(unit: str) -> set[str]:
+    res = subprocess.run(
+        ["systemctl", "--user", "show", unit, "-p", "ControlGroup", "--value"],
+        capture_output=True, text=True, check=False,
+    )
+    cg = res.stdout.strip().lstrip("/")
+    if not cg:
+        return set()
+    procs = Path("/sys/fs/cgroup") / cg / "cgroup.procs"
+    try:
+        return {p.strip() for p in procs.read_text().splitlines() if p.strip()}
+    except Exception:
+        return set()
+
+
+def audio_playing_pids_and_names() -> tuple[set[str], set[str]]:
+    if not shutil.which("pactl"):
+        return set(), set()
+    res = subprocess.run(
+        ["pactl", "list", "sink-inputs"],
+        capture_output=True, text=True, check=False,
+    )
+    pids: set[str] = set()
+    names: set[str] = set()
+    cur_corked = False
+    cur_pid = ""
+    cur_name = ""
+    for raw in res.stdout.splitlines():
+        line = raw.strip()
+        if line.startswith("Sink Input #"):
+            if cur_pid and not cur_corked:
+                pids.add(cur_pid)
+            if cur_name and not cur_corked:
+                names.add(norm(cur_name))
+            cur_corked = False
+            cur_pid = ""
+            cur_name = ""
+        elif line.startswith("Corked:"):
+            cur_corked = line.split(":", 1)[1].strip().lower() == "yes"
+        elif line.startswith("application.process.id ="):
+            cur_pid = line.split("=", 1)[1].strip().strip('"')
+        elif line.startswith("application.process.binary =") or line.startswith("application.name ="):
+            cur_name = line.split("=", 1)[1].strip().strip('"')
+    if cur_pid and not cur_corked:
+        pids.add(cur_pid)
+    if cur_name and not cur_corked:
+        names.add(norm(cur_name))
+    return pids, names
+
+
+def set_nap(unit: str, nap: bool) -> None:
+    if nap:
+        props = ["CPUWeight=10", "CPUQuota=15%", "IOWeight=10"]
+    else:
+        props = ["CPUWeight=100", "CPUQuota=", "IOWeight=100"]
+    subprocess.run(
+        ["systemctl", "--user", "set-property", unit, *props],
+        capture_output=True, check=False,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--active", default="", help="comma-separated visible/active appIds")
+    parser.add_argument("--exclude", default="", help="comma-separated excluded appIds")
+    parser.add_argument("--grace", type=float, default=20.0, help="seconds idle before napping")
+    parser.add_argument("--wake-all", action="store_true", help="restore all napped units immediately")
+    args = parser.parse_args()
+
+    state = load_state()
+    napped = set(state.get("napped", []))
+    idle_since: dict[str, float] = state.get("idle_since", {})
+    units = running_app_units()
+    unit_set = set(units)
+
+    if args.wake_all:
+        for u in list(napped):
+            if u in unit_set:
+                set_nap(u, False)
+        save_state({"idle_since": {}, "napped": []})
+        return
+
+    active_norms = {norm(x) for x in args.active.split(",") if x.strip()}
+    exclude_norms = {norm(x) for x in args.exclude.split(",") if x.strip()}
+    exclude_norms |= {norm(x) for x in BUILTIN_EXEMPT}
+    audio_pids, audio_names = audio_playing_pids_and_names()
+    now = time.time()
+
+    new_idle: dict[str, float] = {}
+    new_napped: set[str] = set()
+
+    for unit in units:
+        app_norm = norm(unit_app_name(unit))
+        if app_norm in exclude_norms:
+            if unit in napped:
+                set_nap(unit, False)
+            continue
+
+        is_active = any(a and (a in app_norm or app_norm in a) for a in active_norms)
+        has_audio = (app_norm in audio_names) or bool(unit_pids(unit) & audio_pids)
+
+        if is_active or has_audio:
+            if unit in napped:
+                set_nap(unit, False)
+            continue
+
+        since = idle_since.get(unit, now)
+        new_idle[unit] = since
+        if now - since >= args.grace:
+            if unit not in napped:
+                set_nap(unit, True)
+            new_napped.add(unit)
+
+    save_state({"idle_since": new_idle, "napped": sorted(new_napped)})
+
+
+if __name__ == "__main__":
+    main()

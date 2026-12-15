@@ -912,6 +912,13 @@ lid_closed = "sleep"
 # off; it comes back when the lid opens.
 lid_turns_off_screen = false
 
+[energy]
+# Throttle idle background apps via cgroups v2 while keeping audio and push
+# notifications responsive.
+app_nap = true
+app_nap_grace_seconds = 20
+app_nap_exclude = []
+
 [session]
 # Reload the shell when its files change on disk (for development).
 reload_shell_on_change = false

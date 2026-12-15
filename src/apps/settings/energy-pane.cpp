@@ -103,6 +103,13 @@ EnergyPane::EnergyPane(Choices& choices, QWidget* parent) : QWidget(parent), cho
     connect(sleep, &QSlider::valueChanged, this, &EnergyPane::showLockNote);
     connect(locks, &QCheckBox::toggled, this, &EnergyPane::showLockNote);
 
+    auto* app_nap = new QCheckBox(word("energy_app_nap", "Enable App Nap"));
+    const QVariant napVal = choices.value(QStringLiteral("energy"), QStringLiteral("app_nap"));
+    app_nap->setChecked(napVal.isValid() ? napVal.toBool() : true);
+    connect(app_nap, &QCheckBox::toggled, this, [&choices](bool on) {
+        choices.set(QStringLiteral("energy"), QStringLiteral("app_nap"), on);
+    });
+
     auto* form = new QFormLayout(this);
     form->setLabelAlignment(Qt::AlignRight | Qt::AlignTop);
     form->setFormAlignment(Qt::AlignHCenter | Qt::AlignTop);
@@ -110,6 +117,8 @@ EnergyPane::EnergyPane(Choices& choices, QWidget* parent) : QWidget(parent), cho
     form->addRow(word("energy_screen_off", "Switch the screen off after:"), screen_off_row);
     form->addRow(word("energy_sleep", "Put the computer to sleep after:"), sleep_row);
     form->addRow(QString(), lock_group);
+    form->addRow(QString(), with_note(app_nap, word("energy_app_nap_note",
+        "Reduce CPU and disk priority of idle hidden apps while keeping notifications and audio active.")));
     showLockNote();
 
     // What the shell does with it (src/shell/Idle.qml); "sleep" is the

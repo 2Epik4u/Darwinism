@@ -326,6 +326,11 @@ ShellRoot {
         active.close()
     }
 
+    // App Nap: gently throttles idle background apps without blocking notifications/audio.
+    AppNap {
+        settings: shell.settings
+    }
+
     // The compositor's key bindings run `qs ipc call shell run ACTION`.
     IpcHandler {
         target: "shell"
