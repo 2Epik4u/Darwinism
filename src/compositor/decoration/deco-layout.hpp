@@ -115,6 +115,7 @@ class decoration_layout_t
      * disabled, as on the original.
      */
     void set_fixed_size(bool is_fixed);
+    void set_fullscreen(bool is_fullscreen);
 
   private:
     const int titlebar_size;
@@ -136,6 +137,7 @@ class decoration_layout_t
     int frame_width  = 0;
     int frame_height = 0;
     bool fixed_size  = false;
+    bool fullscreen_mode = false;
 
     void create_resize_areas(int width, int height);
 

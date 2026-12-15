@@ -2,15 +2,76 @@
 
 #include <QJsonArray>
 
+#include <algorithm>
 #include <cmath>
+
+namespace
+{
+int mapMoveColumn(int oldCol, int from, int to)
+{
+    if (oldCol == from)
+    {
+        return to;
+    }
+    if ((from < to) && (oldCol > from) && (oldCol <= to))
+    {
+        return oldCol - 1;
+    }
+    if ((from > to) && (oldCol >= to) && (oldCol < from))
+    {
+        return oldCol + 1;
+    }
+    return oldCol;
+}
+} // namespace
 
 Desktops::Desktops(QObject* parent) : QObject(parent)
 {
     connect(&compositor, &CompositorSocket::connected, this, &Desktops::startWatching);
+    connect(&compositor, &CompositorSocket::disconnected, this, [this] {
+        fullscreenSpaceList.clear();
+        hasFullscreenOnCurrent = false;
+        if (fullscreenTitlebarHovered)
+        {
+            fullscreenTitlebarHovered = false;
+            emit titlebarHoveredChanged();
+        }
+        emit changed();
+    });
     connect(&compositor, &CompositorSocket::eventReceived, this, [this](const QJsonObject& event) {
-        if (event.value("event").toString() == "wset-workspace-changed")
+        const QString name = event.value("event").toString();
+        if (name == "wset-workspace-changed")
         {
             takeScreen(event.value("output-data").toObject());
+        } else if (name == "fullscreen-spaces-changed")
+        {
+            const int id = event.value("output-id").toInt(-1);
+            if ((screenId != -1) && (id != screenId))
+            {
+                return;
+            }
+            if (id != -1)
+            {
+                screenId = id;
+            }
+            desktopCount = event.value("count").toInt(desktopCount);
+            currentDesktop = event.value("current").toInt(currentDesktop);
+            QVariantList spaces;
+            for (const QJsonValue& val : event.value("fullscreen").toArray())
+            {
+                spaces.append(val.toInt());
+            }
+            fullscreenSpaceList = std::move(spaces);
+            hasFullscreenOnCurrent = event.value("current-has-fullscreen").toBool(false);
+            emit changed();
+        } else if (name == "fullscreen-titlebar-hover")
+        {
+            const bool hovered = event.value("hovered").toBool(false);
+            if (hovered != fullscreenTitlebarHovered)
+            {
+                fullscreenTitlebarHovered = hovered;
+                emit titlebarHoveredChanged();
+            }
         }
     });
 
@@ -32,10 +93,27 @@ qreal Desktops::screenWidth() const
     return width;
 }
 
+QVariantList Desktops::fullscreenSpaces() const
+{
+    return fullscreenSpaceList;
+}
+
+bool Desktops::currentHasFullscreen() const
+{
+    return hasFullscreenOnCurrent;
+}
+
+bool Desktops::titlebarHovered() const
+{
+    return fullscreenTitlebarHovered;
+}
+
 void Desktops::startWatching()
 {
     const QJsonObject wanted{{"events", QJsonArray{"wset-workspace-changed"}}};
     compositor.request("window-rules/events/watch", wanted, [](const QJsonObject&) {});
+    compositor.request("fullscreen-spaces/watch", {}, [](const QJsonObject&) {});
+    compositor.request("themed-decoration/watch", {}, [](const QJsonObject&) {});
     refresh();
 }
 
@@ -88,44 +166,114 @@ void Desktops::closeWindow(int id)
     compositor.request("window-rules/close-view", QJsonObject{{"id", id}}, [](const QJsonObject&) {});
 }
 
-void Desktops::closeGap(int index)
+void Desktops::moveSpace(int from, int to)
+{
+    if ((screenId == -1) || (from == to) || (from < 0) || (to < 0) ||
+        (from >= desktopCount) || (to >= desktopCount))
+    {
+        return;
+    }
+
+    const QJsonObject wish{{"output-id", screenId}, {"from", from}, {"to", to}};
+    compositor.request("fullscreen-spaces/move-space", wish, [this, from, to](const QJsonObject& answer) {
+        if (!answer.contains("error") || (width <= 0))
+        {
+            return;
+        }
+
+        // Fallback when fullscreen-spaces plugin is not loaded.
+        const int shown = currentDesktop;
+        compositor.request("window-rules/list-views", {}, [this, from, to, shown](const QJsonObject& viewsAnswer) {
+            for (const QJsonValue& value : viewsAnswer.value("list").toArray())
+            {
+                const QJsonObject window = value.toObject();
+                if ((window.value("role").toString() != "toplevel") || (window.value("output-id").toInt() != screenId))
+                {
+                    continue;
+                }
+
+                QJsonObject place = window.value("geometry").toObject();
+                const double middle = place.value("x").toDouble() + place.value("width").toDouble() / 2.0;
+                const int oldDesktop = std::clamp(shown + int(std::floor(middle / width)), 0, std::max(0, desktopCount - 1));
+                const int newDesktop = mapMoveColumn(oldDesktop, from, to);
+                if (newDesktop != oldDesktop)
+                {
+                    place["x"] = place.value("x").toDouble() + (newDesktop - oldDesktop) * width;
+                    const QJsonObject cfg{{"id", window.value("id").toInt()}, {"geometry", place}};
+                    compositor.request("window-rules/configure-view", cfg, [](const QJsonObject&) {});
+                }
+            }
+
+            const int shownAfter = mapMoveColumn(shown, from, to);
+            if (shownAfter != shown)
+            {
+                const QJsonObject where{{"x", shownAfter}, {"y", 0}, {"output-id", screenId}};
+                compositor.request("vswitch/set-workspace", where, [](const QJsonObject&) {});
+            }
+        });
+    });
+}
+
+void Desktops::setFullscreenBar(const QString& output, bool shown, qreal panelHeight,
+    int durationMs, const QString& curve)
+{
+    const QJsonObject wish{
+        {"output", output},
+        {"shown", shown},
+        {"panel_height", panelHeight},
+        {"duration_ms", durationMs},
+        {"curve", curve},
+    };
+    compositor.request("themed-decoration/set-fullscreen-bar", wish, [](const QJsonObject&) {});
+}
+
+void Desktops::closeGap(int index, int firstDesktop)
 {
     if ((screenId == -1) || (width <= 0) || (index < 0) || (index >= desktopCount) || (desktopCount < 2))
     {
         return;
     }
 
-    // The windows of the first desktop have nowhere to go to the left:
-    // there the second desktop's windows join them instead.
-    const int first_to_move = std::max(index, 1);
-    const int shown = currentDesktop;
-
-    compositor.request("window-rules/list-views", {}, [this, first_to_move, shown](const QJsonObject& answer) {
-        for (const QJsonValue& value : answer.value("list").toArray())
+    const QJsonObject removeReq{{"output-id", screenId}, {"index", index}, {"first-desktop", firstDesktop}};
+    compositor.request("fullscreen-spaces/remove-space", removeReq, [this, index, firstDesktop](const QJsonObject& answer) {
+        if (!answer.contains("error"))
         {
-            const QJsonObject window = value.toObject();
-            if ((window.value("role").toString() != "toplevel") || (window.value("output-id").toInt() != screenId))
-            {
-                continue;
-            }
-
-            // A window belongs to the desktop its middle is on.
-            QJsonObject place = window.value("geometry").toObject();
-            const double middle = place.value("x").toDouble() + place.value("width").toDouble() / 2;
-            const int desktop = shown + int(std::floor(middle / width));
-            if (desktop < first_to_move)
-            {
-                continue;
-            }
-
-            place["x"] = place.value("x").toDouble() - width;
-            const QJsonObject wish{{"id", window.value("id").toInt()}, {"geometry", place}};
-            compositor.request("window-rules/configure-view", wish, [](const QJsonObject&) {});
+            emit gapClosed();
+            return;
         }
 
-        // Answers come in request order, so this one follows all the moves.
-        const int shown_after = shown >= first_to_move ? shown - 1 : shown;
-        const QJsonObject where{{"x", shown_after}, {"y", 0}, {"output-id", screenId}};
-        compositor.request("vswitch/set-workspace", where, [this](const QJsonObject&) { emit gapClosed(); });
+        // The windows of the first user desktop have nowhere to go to the left:
+        // there the next desktop's windows join them instead.
+        const int first_to_move = std::max(index, firstDesktop + 1);
+        const int shown = currentDesktop;
+
+        compositor.request("window-rules/list-views", {}, [this, first_to_move, shown](const QJsonObject& viewsAnswer) {
+            for (const QJsonValue& value : viewsAnswer.value("list").toArray())
+            {
+                const QJsonObject window = value.toObject();
+                if ((window.value("role").toString() != "toplevel") || (window.value("output-id").toInt() != screenId))
+                {
+                    continue;
+                }
+
+                // A window belongs to the desktop its middle is on.
+                QJsonObject place = window.value("geometry").toObject();
+                const double middle = place.value("x").toDouble() + place.value("width").toDouble() / 2;
+                const int desktop = shown + int(std::floor(middle / width));
+                if (desktop < first_to_move)
+                {
+                    continue;
+                }
+
+                place["x"] = place.value("x").toDouble() - width;
+                const QJsonObject wish{{"id", window.value("id").toInt()}, {"geometry", place}};
+                compositor.request("window-rules/configure-view", wish, [](const QJsonObject&) {});
+            }
+
+            // Answers come in request order, so this one follows all the moves.
+            const int shown_after = shown >= first_to_move ? shown - 1 : shown;
+            const QJsonObject where{{"x", shown_after}, {"y", 0}, {"output-id", screenId}};
+            compositor.request("vswitch/set-workspace", where, [this](const QJsonObject&) { emit gapClosed(); });
+        });
     });
 }

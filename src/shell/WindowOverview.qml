@@ -45,11 +45,25 @@ PanelWindow {
     readonly property bool isSeaLion: themeDirectory.toLowerCase().includes("sea-lion")
     readonly property int configuredDesktops: Math.max(1, userChoices.value("desktops", "count") ?? settings.config.desktops?.count ?? 1)
     readonly property int configuredSpaces: configuredDesktops + (dashboardEnabled ? 1 : 0)
+    readonly property int firstMovableSpace: dashboardEnabled ? 1 : 0
+    property var fullscreenSpaceIndices: []
+    function isFullscreenSpace(index) {
+        return overview.fullscreenSpaceIndices.includes(index)
+    }
+    readonly property int normalDesktopCount: {
+        let count = 0
+        for (let i = firstMovableSpace; i < desktopCount; i++) {
+            if (!fullscreenSpaceIndices.includes(i)) {
+                count += 1
+            }
+        }
+        return Math.max(1, count)
+    }
     function spaceLabel(index) {
         if (overview.dashboardEnabled && index === 0) {
             return "Dashboard"
         }
-        if (index >= overview.configuredSpaces) {
+        if (overview.isFullscreenSpace(index)) {
             const wins = windowsOn(index)
             if (wins.length > 0) {
                 const entry = ApplicationEntry.of(DesktopEntries, wins[0].appId)
@@ -57,10 +71,15 @@ PanelWindow {
             }
             return "Full Screen"
         }
-        const n = overview.dashboardEnabled ? index : index + 1
-        return overview.configuredDesktops === 1
+        let n = 0
+        for (let i = overview.firstMovableSpace; i <= index; i++) {
+            if (!overview.isFullscreenSpace(i)) {
+                n += 1
+            }
+        }
+        return overview.normalDesktopCount === 1
             ? (overview.words.desktop_name ?? "Desktop")
-            : (overview.words.desktop_numbered_name ?? "Desktop %1").replace("%1", n)
+            : (overview.words.desktop_numbered_name ?? "Desktop %1").replace("%1", Math.max(1, n))
     }
 
     // --- Opening and closing ----------------------------------------------------
@@ -154,6 +173,8 @@ PanelWindow {
         if (!open) {
             pendingScrub = false
             pendingScrubEnded = false
+            draggedSpace = -1
+            draggedSpaceSlot = -1
         }
         if (!scrubbing) {
             settleTo(open ? 1 : 0, false)
@@ -280,6 +301,7 @@ PanelWindow {
             }
             overview.currentDesktop = shown?.current ?? desktops.current
             overview.desktopCount = shown?.count ?? desktops.count
+            overview.fullscreenSpaceIndices = desktops.fullscreenSpaces.map(v => Number(v))
             overview.screenWidth = shown?.screenWidth ?? desktops.screenWidth
             overview.allWindows = taken
             overview.hoveredId = -1
@@ -309,6 +331,7 @@ PanelWindow {
     Connections {
         target: desktops
         function onChanged() {
+            overview.fullscreenSpaceIndices = desktops.fullscreenSpaces.map(v => Number(v))
             if (overview.open && desktops.current !== overview.currentDesktop) {
                 overview.followDesktop(desktops.current)
             }
@@ -361,10 +384,34 @@ PanelWindow {
     }
 
     function removeDesktop(index) {
-        const minSpaces = overview.dashboardEnabled ? 2 : 1
-        if (overview.configuredSpaces > minSpaces && index < overview.configuredSpaces && !(overview.dashboardEnabled && index === 0)) {
-            desktops.closeGap(index)
+        if (!overview.isFullscreenSpace(index) && index >= overview.firstMovableSpace && overview.normalDesktopCount > 1) {
+            desktops.closeGap(index, overview.firstMovableSpace)
         }
+    }
+
+    function moveSpace(from, to) {
+        if (from === to || from < overview.firstMovableSpace || to < overview.firstMovableSpace ||
+            from >= overview.desktopCount || to >= overview.desktopCount) {
+            return
+        }
+        function mapIndex(i) {
+            if (i === from) return to
+            if (from < to && i > from && i <= to) return i - 1
+            if (from > to && i >= to && i < from) return i + 1
+            return i
+        }
+        const oldCurrent = overview.currentDesktop
+        const newCurrent = mapIndex(oldCurrent)
+        overview.allWindows = overview.allWindows.map(w => {
+            const oldD = overview.desktopOf(w)
+            const newD = mapIndex(oldD)
+            const shift = ((newD - newCurrent) - (oldD - oldCurrent)) * overview.screenWidth
+            return Object.assign({}, w, { desktop: newD, x: w.x + shift })
+        })
+        overview.fullscreenSpaceIndices = overview.fullscreenSpaceIndices.map(i => mapIndex(i))
+        overview.currentDesktop = newCurrent
+        desktops.moveSpace(from, to)
+        afterCountChange.restart()
     }
 
     function goToDesktop(index) {
@@ -381,6 +428,9 @@ PanelWindow {
     property point dragOffset: Qt.point(0, 0)
     property int dragTarget: -1
     property bool dragInStrip: false
+    property int draggedSpace: -1
+    property real draggedSpaceX: 0
+    property int draggedSpaceSlot: -1
 
     function stripPictureX(index) {
         return (stageWidth - stripPictureWidth) / 2 + (index - (overview.desktopCount - 1) / 2) * stripPitch
@@ -392,9 +442,10 @@ PanelWindow {
         if (looks.strip === undefined || y < top || y > top + stripPictureHeight) {
             return -1
         }
-        const start = overview.dashboardEnabled ? 1 : 0
-        const end = Math.min(overview.desktopCount, overview.configuredSpaces)
-        for (let index = start; index < end; index++) {
+        for (let index = overview.firstMovableSpace; index < overview.desktopCount; index++) {
+            if (overview.isFullscreenSpace(index)) {
+                continue
+            }
             const left = stripPictureX(index)
             if (x >= left && x <= left + stripPictureWidth) {
                 return index
@@ -563,7 +614,7 @@ PanelWindow {
     readonly property bool stripCollapses: stripLooks.collapse_on_idle ?? false
     readonly property real stripCollapsedHeight: stripLooks.collapsed_height ?? 34
     readonly property real stripExpandedHeight: (stripLooks.top ?? 22) + stripPictureHeight + (stripLooks.bottom_padding ?? 38)
-    readonly property bool stripWanted: !stripCollapses || (open && (stripHover.hovered || dragInStrip))
+    readonly property bool stripWanted: !stripCollapses || (open && (stripHover.hovered || dragInStrip || draggedSpace !== -1))
     property real stripExpand: stripWanted ? 1 : 0
     Behavior on stripExpand {
         enabled: overview.stripCollapses
@@ -694,12 +745,40 @@ PanelWindow {
                 id: desktopItem
                 required property int index
 
+                readonly property int displaySlot: {
+                    if (overview.draggedSpace === -1 || desktopItem.index < overview.firstMovableSpace) {
+                        return desktopItem.index
+                    }
+                    if (desktopItem.index === overview.draggedSpace) {
+                        return overview.draggedSpaceSlot
+                    }
+                    if (overview.draggedSpace < overview.draggedSpaceSlot &&
+                        desktopItem.index > overview.draggedSpace && desktopItem.index <= overview.draggedSpaceSlot) {
+                        return desktopItem.index - 1
+                    }
+                    if (overview.draggedSpace > overview.draggedSpaceSlot &&
+                        desktopItem.index >= overview.draggedSpaceSlot && desktopItem.index < overview.draggedSpace) {
+                        return desktopItem.index + 1
+                    }
+                    return desktopItem.index
+                }
+
                 visible: !overview.stripCollapses || overview.stripExpand > 0
                 opacity: overview.stripCollapses ? overview.stripExpand : 1
+                z: overview.draggedSpace === desktopItem.index ? 10 : 0
                 width: overview.stripPictureWidth
                 height: overview.stripPictureHeight
-                x: overview.stripPictureX(index)
+                x: overview.draggedSpace === desktopItem.index
+                    ? overview.draggedSpaceX
+                    : overview.stripPictureX(desktopItem.displaySlot)
                 y: overview.stripLooks.top ?? 22
+                Behavior on x {
+                    enabled: overview.draggedSpace !== -1 && overview.draggedSpace !== desktopItem.index
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 SmallDesktop {
                     anchors.fill: parent
@@ -775,7 +854,56 @@ PanelWindow {
                     id: desktopArea
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: overview.goToDesktop(desktopItem.index)
+                    property real pressedStripX: 0
+                    property real itemStartX: 0
+                    property bool wasDragged: false
+
+                    readonly property bool canReorder:
+                        desktopItem.index >= overview.firstMovableSpace
+                        && (overview.desktopCount - overview.firstMovableSpace) > 1
+
+                    onPressed: mouse => {
+                        pressedStripX = mapToItem(strip, mouse.x, mouse.y).x
+                        itemStartX = desktopItem.x
+                        wasDragged = false
+                    }
+                    onPositionChanged: mouse => {
+                        if (!pressed || !canReorder) {
+                            return
+                        }
+                        const nowStripX = mapToItem(strip, mouse.x, mouse.y).x
+                        const dx = nowStripX - pressedStripX
+                        if (!wasDragged && Math.abs(dx) < 8) {
+                            return
+                        }
+                        wasDragged = true
+                        const minX = overview.stripPictureX(overview.firstMovableSpace)
+                        const maxX = overview.stripPictureX(overview.desktopCount - 1)
+                        const newX = Math.max(minX, Math.min(maxX, itemStartX + dx))
+                        overview.draggedSpace = desktopItem.index
+                        overview.draggedSpaceX = newX
+                        const rawSlot = Math.round((newX - overview.stripPictureX(0)) / overview.stripPitch)
+                        overview.draggedSpaceSlot = Math.max(overview.firstMovableSpace,
+                            Math.min(overview.desktopCount - 1, rawSlot))
+                    }
+                    onReleased: {
+                        if (wasDragged) {
+                            const to = overview.draggedSpaceSlot
+                            overview.draggedSpace = -1
+                            overview.draggedSpaceSlot = -1
+                            if (to >= overview.firstMovableSpace && to !== desktopItem.index) {
+                                overview.moveSpace(desktopItem.index, to)
+                            }
+                        } else {
+                            overview.goToDesktop(desktopItem.index)
+                        }
+                        wasDragged = false
+                    }
+                    onCanceled: {
+                        overview.draggedSpace = -1
+                        overview.draggedSpaceSlot = -1
+                        wasDragged = false
+                    }
                 }
 
                 // The remove button, on the picture's corner after the pointer rests a
@@ -801,18 +929,18 @@ PanelWindow {
                     onTriggered: desktopItem.rested = true
                 }
                 readonly property bool canCloseSpace:
-                    desktopItem.index < overview.configuredSpaces
-                    && !(overview.dashboardEnabled && desktopItem.index === 0)
-                    && overview.configuredSpaces > (overview.dashboardEnabled ? 2 : 1)
+                    !overview.isFullscreenSpace(desktopItem.index)
+                    && desktopItem.index >= overview.firstMovableSpace
+                    && overview.normalDesktopCount > 1
                 // Without the theme's picture, a plain round button.
                 CloseCircle {
-                    visible: overview.stripLooks.close_button === undefined && desktopItem.canCloseSpace && desktopItem.rested
+                    visible: overview.stripLooks.close_button === undefined && desktopItem.canCloseSpace && desktopItem.rested && overview.draggedSpace === -1
                     x: -width / 2
                     y: -height / 2
                     onClicked: overview.removeDesktop(desktopItem.index)
                 }
                 Image {
-                    visible: overview.stripLooks.close_button !== undefined && desktopItem.canCloseSpace && desktopItem.rested
+                    visible: overview.stripLooks.close_button !== undefined && desktopItem.canCloseSpace && desktopItem.rested && overview.draggedSpace === -1
                     source: overview.stripLooks.close_button !== undefined
                         ? "file://" + overview.themeDirectory + "/"
                             + (closeArea.pressed ? (desktopItem.closeButton.pressed ?? desktopItem.closeButton.image)

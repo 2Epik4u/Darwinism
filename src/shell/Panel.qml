@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Shell.Native
 import "ThemeValues.js" as ThemeValues
 
 PanelWindow {
@@ -13,8 +14,7 @@ PanelWindow {
     // Lets the compositor tell this surface apart (to keep it still while
     // desktops slide, say).
     WlrLayershell.namespace: "desktop-panel"
-    WlrLayershell.layer: (panel.fullscreenReveal && panel.activeFullscreenWindow !== null)
-        ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: panel.inOverlay ? WlrLayer.Overlay : WlrLayer.Top
 
     required property var settings
     property var confirmDialog: null
@@ -72,25 +72,115 @@ PanelWindow {
     Region {
         id: nothing
     }
-    mask: concealed ? nothing : null
+    Region {
+        id: edgeOnly
+        item: screenEdge
+    }
+    mask: concealed ? nothing : (!inView && sunk >= 1 ? edgeOnly : null)
 
     readonly property bool translucentMenuBar:
         choices?.value("panel", "translucent_menu_bar") ?? layout.translucent_menu_bar ?? false
 
-    readonly property var activeFullscreenWindow: ToplevelManager.toplevels.values.find(window =>
-        window.fullscreen && window.activated && window.screens.some(s => s.name === panel.screen?.name)) ?? null
-    property bool fullscreenReveal: false
-    onActiveFullscreenWindowChanged: {
-        if (activeFullscreenWindow === null) {
-            fullscreenReveal = false
-            hideFullscreenPanel.stop()
+    Desktops {
+        id: desktops
+        onChanged: panel.updateFullscreenLatch()
+    }
+
+    readonly property bool anyActiveFullscreen: ToplevelManager.toplevels.values.some(window =>
+        window.fullscreen && window.activated && (window.screens.length === 0 || window.screens.some(s => s.name === panel.screen?.name)))
+    property var latchedFullscreenWindow: null
+    function updateFullscreenLatch() {
+        const found = ToplevelManager.toplevels.values.find(window =>
+            window.fullscreen && window.activated && (window.screens.length === 0 || window.screens.some(s => s.name === panel.screen?.name))) ?? null
+        if (found !== null) {
+            latchedFullscreenWindow = found
+        } else if (latchedFullscreenWindow !== null) {
+            const keep = (panel.menuShowing || panel.openTitle !== null)
+                && ToplevelManager.toplevels.values.includes(latchedFullscreenWindow)
+                && latchedFullscreenWindow.fullscreen
+            if (!keep) {
+                latchedFullscreenWindow = null
+            }
         }
     }
-    onMenuShowingChanged: {
-        if (menuShowing) {
-            hideFullscreenPanel.stop()
-        } else if (fullscreenReveal && !panelHover.hovered) {
-            hideFullscreenPanel.restart()
+    onAnyActiveFullscreenChanged: updateFullscreenLatch()
+
+    readonly property bool hidesInFullscreen: desktops.currentHasFullscreen || anyActiveFullscreen || latchedFullscreenWindow !== null
+    readonly property bool inOverlay: hidesInFullscreen
+
+    readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
+    readonly property bool keptInView: !hidesInFullscreen
+        || (!concealed && (panelHover.hovered || atScreenEdge.hovered || desktops.titlebarHovered || menuShowing || openTitle !== null))
+    property bool inView: !hidesInFullscreen
+    onHidesInFullscreenChanged: {
+        comingOrGoing.stop()
+        if (hidesInFullscreen) {
+            closeMenu()
+            inView = false
+        } else {
+            inView = true
+        }
+        syncFullscreenTitlebar()
+    }
+    onKeptInViewChanged: {
+        if (!hidesInFullscreen) {
+            comingOrGoing.stop()
+            inView = true
+            return
+        }
+        comingOrGoing.interval = keptInView ? (hideMotion.show_delay_ms ?? 140) : (hideMotion.hide_delay_ms ?? 280)
+        comingOrGoing.restart()
+    }
+    Timer {
+        id: comingOrGoing
+        onTriggered: panel.inView = panel.keptInView
+    }
+    onInViewChanged: syncFullscreenTitlebar()
+    onConcealedChanged: {
+        if (concealed && hidesInFullscreen) {
+            comingOrGoing.stop()
+            inView = false
+        }
+        syncFullscreenTitlebar()
+    }
+    onHeightChanged: syncFullscreenTitlebar()
+    onAtBottomChanged: syncFullscreenTitlebar()
+    onMenuShowingChanged: updateFullscreenLatch()
+
+    function syncFullscreenTitlebar() {
+        desktops.setFullscreenBar(
+            panel.screen?.name ?? "",
+            panel.hidesInFullscreen && panel.inView && !panel.concealed,
+            panel.atBottom ? 0 : panel.height,
+            panel.hideMotion.duration_ms ?? 220,
+            panel.hideMotion.curve ?? "ease-in-out"
+        )
+    }
+
+    property real sunk: inView ? 0 : 1
+    Behavior on sunk {
+        NumberAnimation {
+            duration: panel.hideMotion.duration_ms ?? 220
+            easing.type: ThemeValues.easing(panel.hideMotion.curve ?? "ease-in-out")
+        }
+    }
+    Binding {
+        target: panel.contentItem
+        property: "y"
+        value: panel.atBottom ? panel.sunk * panel.height : -panel.sunk * panel.height
+    }
+
+    Item {
+        id: screenEdge
+        readonly property real rows: 2
+        width: parent.width
+        height: rows
+        y: panel.atBottom
+            ? parent.height - panel.sunk * panel.height - rows
+            : panel.sunk * panel.height
+
+        HoverHandler {
+            id: atScreenEdge
         }
     }
 
@@ -98,23 +188,6 @@ PanelWindow {
         anchors.fill: parent
         HoverHandler {
             id: panelHover
-            onHoveredChanged: {
-                if (hovered) {
-                    hideFullscreenPanel.stop()
-                } else if (panel.fullscreenReveal && !panel.menuShowing && panel.openTitle === null) {
-                    hideFullscreenPanel.restart()
-                }
-            }
-        }
-    }
-
-    Timer {
-        id: hideFullscreenPanel
-        interval: 300
-        onTriggered: {
-            if (!panelHover.hovered && !panel.menuShowing && panel.openTitle === null) {
-                panel.fullscreenReveal = false
-            }
         }
     }
 
@@ -201,46 +274,8 @@ PanelWindow {
         panel: panel
     }
 
-    Rectangle {
-        id: exitFullscreenButton
-        visible: panel.fullscreenReveal && panel.activeFullscreenWindow !== null
-        anchors {
-            right: rightItems.left
-            rightMargin: 8
-            verticalCenter: background.verticalCenter
-        }
-        width: 14
-        height: 14
-        radius: 7
-        color: exitFullscreenArea.containsMouse ? "#32d74b" : "#28c840"
-        border.width: 1
-        border.color: "#1ea832"
-
-        Text {
-            anchors.centerIn: parent
-            text: "✕"
-            visible: exitFullscreenArea.containsMouse
-            color: "#004d00"
-            font.pixelSize: 9
-            font.bold: true
-        }
-
-        MouseArea {
-            id: exitFullscreenArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (panel.activeFullscreenWindow !== null) {
-                    panel.activeFullscreenWindow.fullscreen = false
-                }
-                panel.fullscreenReveal = false
-            }
-        }
-    }
-
     Loader {
-        active: panel.looks.shadow !== undefined && !panel.concealed
+        active: panel.looks.shadow !== undefined && !panel.concealed && panel.sunk < 1
         sourceComponent: PanelShadow {
             screen: panel.screen
             forPanel: panel
@@ -268,6 +303,7 @@ PanelWindow {
         target: ToplevelManager
         function onActiveToplevelChanged() {
             panel.closeMenu()
+            panel.updateFullscreenLatch()
         }
     }
 
@@ -405,33 +441,5 @@ PanelWindow {
         onDismissed: panel.closeMenu()
         onSlid: (id, value) => panel.openTitle?.slid(id, value)
         onNeighbourWanted: direction => panel.openNeighbour(direction)
-    }
-
-    PanelWindow {
-        id: fullscreenEdgeSensor
-        screen: panel.screen
-        visible: panel.activeFullscreenWindow !== null && !panel.fullscreenReveal && !panel.atBottom && !panel.concealed
-        anchors {
-            top: true
-            left: true
-            right: true
-        }
-        implicitHeight: 2
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "desktop-panel-edge"
-        color: "transparent"
-
-        Item {
-            anchors.fill: parent
-            HoverHandler {
-                onHoveredChanged: {
-                    if (hovered && panel.activeFullscreenWindow !== null) {
-                        hideFullscreenPanel.stop()
-                        panel.fullscreenReveal = true
-                    }
-                }
-            }
-        }
     }
 }
