@@ -30,7 +30,7 @@ Item {
         if (active)
             add(active.appId)
         for (const w of ToplevelManager.toplevels.values) {
-            if (!w.minimized)
+            if (w.activated && !w.minimized)
                 add(w.appId)
         }
         return ids.join(",")
