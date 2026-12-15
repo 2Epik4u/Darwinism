@@ -122,7 +122,7 @@ def audio_playing_pids_and_names() -> tuple[set[str], set[str]]:
 
 def set_nap(unit: str, nap: bool) -> None:
     if nap:
-        props = ["CPUWeight=10", "CPUQuota=15%", "IOWeight=10"]
+        props = ["CPUWeight=10", "CPUQuota=5%", "IOWeight=10"]
     else:
         props = ["CPUWeight=100", "CPUQuota=", "IOWeight=100"]
     subprocess.run(

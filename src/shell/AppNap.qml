@@ -36,9 +36,14 @@ Item {
         return ids.join(",")
     }
 
+    property bool pendingSync: false
+
     function sync(wakeOnly) {
-        if (runner.running)
+        if (runner.running) {
+            pendingSync = true
             return
+        }
+        pendingSync = false
         if (wakeOnly || !enabled) {
             runner.command = ["darwinism-app-nap", "--wake-all"]
         } else {
@@ -55,6 +60,10 @@ Item {
 
     Process {
         id: runner
+        onExited: {
+            if (appNap.pendingSync)
+                appNap.sync(!appNap.enabled)
+        }
     }
 
     Timer {
