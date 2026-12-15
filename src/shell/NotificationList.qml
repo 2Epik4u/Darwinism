@@ -40,6 +40,9 @@ PanelWindow {
     readonly property string themeDirectory: settings.theme_directory
 
     readonly property var motion: (theme.animation ?? ({})).notification_list ?? ({ kind: "none" })
+    readonly property bool isMojaveStyle: !pushes && !(classic !== null && classic.notificationCenter)
+    readonly property bool isDark: themeDirectory.toLowerCase().includes("-dark") || (theme.theme?.dark ?? false)
+    property string activeTab: "today"
 
     property bool open: false
     function toggle() {
@@ -93,7 +96,7 @@ PanelWindow {
         right: true
     }
     margins.top: theme.panel?.height ?? 0
-    implicitWidth: looks.width ?? 300
+    implicitWidth: isMojaveStyle ? Math.max(looks.width ?? 320, 360) : (looks.width ?? 300)
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "desktop-notifications"
     WlrLayershell.layer: WlrLayer.Top
@@ -159,8 +162,84 @@ PanelWindow {
                 themeDirectory: list.themeDirectory
             }
 
+            // Yosemite-Mojave segmented tabs ("Today" | "Notifications")
+            Item {
+                id: tabHeader
+                visible: list.isMojaveStyle
+                width: parent.width
+                height: visible ? 48 : 0
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width - 36
+                    height: 26
+                    radius: 6
+                    color: ThemeValues.color(list.isDark ? "#ffffff1a" : "#00000018")
+                    border.color: ThemeValues.color(list.isDark ? "#ffffff20" : "#00000014")
+                    border.width: 1
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: 2
+
+                        Repeater {
+                            model: [
+                                { id: "today", label: "Today" },
+                                { id: "notifications", label: "Notifications" }
+                            ]
+
+                            Rectangle {
+                                required property var modelData
+                                readonly property bool selected: list.activeTab === modelData.id
+                                width: (parent.width) / 2
+                                height: parent.height
+                                radius: 5
+                                color: selected
+                                    ? ThemeValues.color(list.isDark ? "#ffffff3c" : "#ffffffeb")
+                                    : "transparent"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData.label
+                                    color: selected
+                                        ? (list.isDark ? "#ffffff" : "#1d1d1f")
+                                        : ThemeValues.color(list.isDark ? "#ffffffc8" : "#1d1d1fb0")
+                                    font.family: list.theme.fonts.notification_list.family
+                                    font.pixelSize: 12
+                                    font.weight: selected ? Font.Medium : Font.Normal
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: list.activeTab = modelData.id
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: ThemeValues.color(list.isDark ? "#ffffff1c" : "#00000018")
+                }
+            }
+
+            NotificationToday {
+                visible: list.isMojaveStyle && list.activeTab === "today"
+                anchors.top: tabHeader.bottom
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                list: list
+                banners: list.banners
+                isDark: list.isDark
+            }
+
             ListText {
-                visible: list.sections.length === 0
+                visible: (!list.isMojaveStyle || list.activeTab === "notifications") && list.sections.length === 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: (list.looks.empty_text_top ?? 280) + topSlot.height
                 text: list.words.none_label ?? "No notifications"
@@ -168,10 +247,14 @@ PanelWindow {
             }
 
             Flickable {
-                anchors.fill: parent
+                anchors.top: tabHeader.bottom
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
                 contentHeight: column.height
                 clip: true
-                visible: list.sections.length > 0 || list.topSlotSource !== ""
+                visible: (!list.isMojaveStyle || list.activeTab === "notifications")
+                         && (list.sections.length > 0 || list.topSlotSource !== "")
 
                 TrackpadScroll {}
 

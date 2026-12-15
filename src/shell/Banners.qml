@@ -120,9 +120,10 @@ Scope {
     }
 
     property bool paused: false
+    property bool doNotDisturb: false
 
     function show(notification) {
-        if (paused && !(notification.fromShell ?? false)) {
+        if ((paused || doNotDisturb) && !(notification.fromShell ?? false)) {
             keep(notification)
             return
         }
