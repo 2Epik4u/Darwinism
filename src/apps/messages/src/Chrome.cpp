@@ -632,6 +632,18 @@ void TitleBar::paintEvent(QPaintEvent *)
     if (!m_system) {
         for (int i = 0; i < 3; ++i)
             Glyphs::trafficLight(p, lightRect(i), Glyphs::Light(i), active, m_hoverLights, m_pressedLight == i);
+        static QIcon fsIcons[2];
+        QIcon &fsIcon = fsIcons[Style::dark() ? 1 : 0];
+        if (fsIcon.isNull()) {
+            const QString prefix = Style::dark() ? QStringLiteral(":/caption/dark/fullscreen") : QStringLiteral(":/caption/fullscreen");
+            fsIcon.addFile(prefix + QStringLiteral(".png"), QSize(15, 16));
+            fsIcon.addFile(prefix + QStringLiteral("@2x.png"), QSize(30, 32));
+        }
+        p.save();
+        if (m_pressedLight == 3)
+            p.setOpacity(0.6);
+        fsIcon.paint(&p, QRect(width() - 22, 3, 15, 16));
+        p.restore();
         p.setFont(Style::font(13));
         p.setPen(Style::dark() ? QColor(0, 0, 0, 110) : QColor(255, 255, 255, 190));
         const QRectF tr(80, 0, width() - 160, m_titleH);
@@ -675,6 +687,8 @@ int TitleBar::lightAt(const QPoint &pos) const
     for (int i = 0; i < 3; ++i)
         if (lightRect(i).adjusted(-2, -2, 2, 2).contains(pos))
             return i;
+    if (QRect(width() - 25, 0, 22, m_titleH).contains(pos))
+        return 3;
     return -1;
 }
 
@@ -720,13 +734,10 @@ void TitleBar::mouseReleaseEvent(QMouseEvent *e)
             emit closeClicked();
         else if (was == 1)
             emit minimizeClicked();
-        else {
-            if ((e->modifiers() & Qt::AltModifier) ||
-                darwinismWindowSetting(QStringLiteral("green_button"), QStringLiteral("fullscreen")) == QLatin1String("zoom"))
-                emit zoomClicked();
-            else
-                emit fullscreenClicked();
-        }
+        else if (was == 2)
+            emit zoomClicked();
+        else
+            emit fullscreenClicked();
     }
 }
 

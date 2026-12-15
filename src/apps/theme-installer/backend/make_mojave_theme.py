@@ -679,13 +679,23 @@ def extract_traffic_lights(catalogs, palette, images_dir):
         else:
             pair_normal = make_circle_pair(size, fill_hex, rim_hex)
 
+        # Mojave's green button uses the diagonal fullscreen arrows on hover/press
+        # rather than the '+' zoom glyph from WindowControlButtons dim1=2.
         pair_hover = (
-            primary.best_pair(patterns, state=1, presentation=0, dim1=dim1, max_size=24)
-            or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#0000009e")
+            make_circle_pair(size, fill_hex, rim_hex, "maximize", "#0000009e")
+            if btn_name == "maximize"
+            else (
+                primary.best_pair(patterns, state=1, presentation=0, dim1=dim1, max_size=24)
+                or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#0000009e")
+            )
         )
         pair_pressed = (
-            primary.best_pair(patterns, state=2, presentation=0, dim1=dim1, max_size=24)
-            or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#000000d8")
+            make_circle_pair(size, fill_hex, rim_hex, "maximize", "#000000d8")
+            if btn_name == "maximize"
+            else (
+                primary.best_pair(patterns, state=2, presentation=0, dim1=dim1, max_size=24)
+                or make_circle_pair(size, fill_hex, rim_hex, btn_name, "#000000d8")
+            )
         )
         pair_inactive = (
             primary.best_pair(patterns, state=0, presentation=1, dim1=dim1, max_size=24)

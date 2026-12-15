@@ -127,6 +127,21 @@ wf::geometry_t decoration_layout_t::create_buttons(int width, int)
     this->layout_areas.push_back(std::make_unique<decoration_area_t>(
         DECORATION_AREA_BUTTON_BOUNDING_RECT, button_bounding_geometry));
 
+    if ((theme.button_flags & BUTTON_FULLSCREEN) && theme.has_fullscreen_button())
+    {
+        const int fs_x = on_left
+            ? (width - looks.button_edge_inset - looks.button_width)
+            : looks.button_edge_inset;
+        wf::geometry_t fs_geometry = {
+            (double)fs_x, (double)button_y,
+            (double)looks.button_width, (double)looks.button_height,
+        };
+        this->layout_areas.push_back(std::make_unique<decoration_area_t>(
+            fs_geometry, damage_callback, theme));
+        this->layout_areas.back()->as_button().set_button_type(BUTTON_FULLSCREEN);
+        this->layout_areas.back()->as_button().set_enabled(!fixed_size);
+    }
+
     return {
         (double)strip_x, 0.0,
         (double)strip_width, (double)titlebar_size
@@ -185,8 +200,18 @@ void decoration_layout_t::resize(int width, int height)
 
         /* The rest of the title bar shows the title, and allows move. */
         const bool buttons_on_left = (button_strip.x == 0);
-        const double free_start = buttons_on_left ? button_strip.width : 0.0;
-        const double free_width = (double)width - button_strip.width;
+        const bool has_fs_opposite = (theme.button_flags & BUTTON_FULLSCREEN) && theme.has_fullscreen_button();
+        const double opposite_strip = has_fs_opposite
+            ? (theme.values().button_width + theme.values().button_edge_inset)
+            : 0.0;
+        if (has_fs_opposite)
+        {
+            const double opp_x = buttons_on_left ? ((double)width - opposite_strip) : 0.0;
+            this->layout_areas.push_back(std::make_unique<decoration_area_t>(
+                DECORATION_AREA_MOVE, wf::geometry_t{opp_x, 0.0, opposite_strip, (double)this->titlebar_size}));
+        }
+        const double free_start = buttons_on_left ? button_strip.width : opposite_strip;
+        const double free_width = std::max(0.0, (double)width - button_strip.width - opposite_strip);
         const double titlebar_size = (double)this->titlebar_size + 1; // 1 pixel is added to avoid a gap.
 
         const double padding = theme.values().title_padding;
@@ -283,7 +308,10 @@ void decoration_layout_t::set_all_buttons_hovered(bool hovered)
     {
         if (area->get_type() == DECORATION_AREA_BUTTON)
         {
-            area->as_button().set_hover(hovered);
+            if (!hovered || (area->as_button().get_button_type() != BUTTON_FULLSCREEN))
+            {
+                area->as_button().set_hover(hovered);
+            }
         }
     }
 }
@@ -310,8 +338,9 @@ decoration_layout_t::action_response_t decoration_layout_t::handle_motion(
     {
         const bool on_button_bounding_rect = current_area && (current_area->get_type() == DECORATION_AREA_BUTTON_BOUNDING_RECT);
         const bool on_button = current_area && (current_area->get_type() == DECORATION_AREA_BUTTON);
+        const bool on_fullscreen = on_button && (current_area->as_button().get_button_type() == BUTTON_FULLSCREEN);
         unset_hover(current_input);
-        if (theme.get_buttons_hover_together() && (on_button || on_button_bounding_rect))
+        if (theme.get_buttons_hover_together() && !on_fullscreen && (on_button || on_button_bounding_rect))
         {
             set_all_buttons_hovered(true);
         } else if (on_button)
@@ -405,7 +434,8 @@ decoration_layout_t::action_response_t decoration_layout_t::handle_press_event(
                   case BUTTON_TOGGLE_MAXIMIZE:
                     if (button == BTN_LEFT)
                     {
-                        if (fullscreen_mode || (std::string(green_button) == "fullscreen"))
+                        if (!theme.has_fullscreen_button() &&
+                            (fullscreen_mode || (std::string(green_button) == "fullscreen")))
                         {
                             return {DECORATION_ACTION_TOGGLE_FULLSCREEN, 0};
                         }
@@ -417,6 +447,14 @@ decoration_layout_t::action_response_t decoration_layout_t::handle_press_event(
                     } else if (button == BTN_RIGHT)
                     {
                         return {DECORATION_ACTION_TOGGLE_MAXIMIZE_HORIZONTAL, 0};
+                    }
+
+                    break;
+
+                  case BUTTON_FULLSCREEN:
+                    if (button == BTN_LEFT)
+                    {
+                        return {DECORATION_ACTION_TOGGLE_FULLSCREEN, 0};
                     }
 
                     break;

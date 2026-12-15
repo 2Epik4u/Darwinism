@@ -54,6 +54,9 @@ const themed::button_theme_t& button_theme(const themed::window_theme_t& theme,
       case BUTTON_MINIMIZE:
         return theme.minimize;
 
+      case BUTTON_FULLSCREEN:
+        return theme.fullscreen ? *theme.fullscreen : theme.maximize;
+
       default:
         return theme.maximize;
     }
@@ -206,6 +209,11 @@ bool decoration_theme_t::has_rim(bool active) const
 int decoration_theme_t::get_rim_corner_height() const
 {
     return (int)std::ceil(theme->corner_radius);
+}
+
+bool decoration_theme_t::has_fullscreen_button() const
+{
+    return theme->fullscreen.has_value();
 }
 
 bool decoration_theme_t::get_buttons_hover_together() const

@@ -475,7 +475,7 @@ window_theme_t load_window_theme(const std::string& theme_directory)
     /* [window.buttons] */
     const toml::table& buttons = require_table(window, "buttons", "window");
     reject_unknown_keys(buttons, "window.buttons",
-        {"size", "spacing", "edge_inset", "hover_together", "close", "minimize", "maximize"});
+        {"size", "spacing", "edge_inset", "hover_together", "close", "minimize", "maximize", "fullscreen"});
     const toml::array *button_size = buttons["size"].as_array();
     if ((button_size == nullptr) || (button_size->size() != 2))
     {
@@ -500,6 +500,10 @@ window_theme_t load_window_theme(const std::string& theme_directory)
     theme.close    = read_button(buttons, "close", theme_directory);
     theme.minimize = read_button(buttons, "minimize", theme_directory);
     theme.maximize = read_button(buttons, "maximize", theme_directory);
+    if (buttons.contains("fullscreen"))
+    {
+        theme.fullscreen = read_button(buttons, "fullscreen", theme_directory);
+    }
 
     /* [window.frame] */
     const toml::table& frame = require_table(window, "frame", "window");

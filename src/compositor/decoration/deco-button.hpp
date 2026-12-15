@@ -24,6 +24,7 @@ enum button_type_t
     BUTTON_CLOSE           = 1 << 0,
     BUTTON_TOGGLE_MAXIMIZE = 1 << 1,
     BUTTON_MINIMIZE        = 1 << 2,
+    BUTTON_FULLSCREEN      = 1 << 3,
 };
 
 class button_t

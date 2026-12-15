@@ -38,6 +38,9 @@ class decoration_theme_t
     int get_resize_grip_in_title_bar() const;
     /** @return How far from a corner a press takes hold of both edges */
     int get_resize_corner() const;
+    /** @return Whether the theme provides a separate fullscreen button (e.g. Sea-Lion). */
+    bool has_fullscreen_button() const;
+
     /** @return Whether the pointer on one button shows all as hovered */
     bool get_buttons_hover_together() const;
 

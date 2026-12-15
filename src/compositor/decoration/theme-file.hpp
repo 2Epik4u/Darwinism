@@ -7,6 +7,7 @@
 
 #include <array>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -153,6 +154,7 @@ struct window_theme_t
     button_theme_t close;
     button_theme_t minimize;
     button_theme_t maximize;
+    std::optional<button_theme_t> fullscreen;
 
     /* Frame around the window's content */
     int border_width = 0;

@@ -305,6 +305,34 @@ def load_json(path):
         return json.load(file)
 
 
+def write_fullscreen_button_pictures(images_dir, picture_size):
+    """Writes OS X 10.7-10.9 style right-side fullscreen button pictures."""
+    from PIL import ImageDraw
+
+    w, h = picture_size
+    states = {
+        "normal": (78, 78, 78, 235),
+        "hover": (35, 35, 35, 255),
+        "pressed": (15, 15, 15, 255),
+        "inactive": (140, 140, 140, 160),
+        "disabled": (155, 155, 155, 120),
+    }
+    for state, rgba in states.items():
+        canvas = Image.new("RGBA", (w * 4, h * 4), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(canvas)
+        cw, ch = canvas.size
+        cx, cy = cw * 0.5, ch * 0.5
+        s = min(cw, ch) * 0.25
+        # Top-right and bottom-left opposing diagonal arrows.
+        draw.polygon([(cx + s, cy - s), (cx + s * 0.1, cy - s), (cx + s, cy - s * 0.1)], fill=rgba)
+        draw.polygon([(cx - s, cy + s), (cx - s * 0.1, cy + s), (cx - s, cy + s * 0.1)], fill=rgba)
+        lw = max(2, round(min(cw, ch) * 0.08))
+        draw.line([(cx + s * 0.55, cy - s * 0.55), (cx + s * 0.12, cy - s * 0.12)], fill=rgba, width=lw)
+        draw.line([(cx - s * 0.55, cy + s * 0.55), (cx - s * 0.12, cy + s * 0.12)], fill=rgba, width=lw)
+        canvas.resize((w * 2, h * 2), Image.LANCZOS).save(images_dir / f"fullscreen-{state}@2x.png")
+        canvas.resize((w, h), Image.LANCZOS).save(images_dir / f"fullscreen-{state}.png")
+
+
 def copy_button_pictures(artwork_dir, images_dir):
     """Copies the original button pictures into the theme, unchanged.
 
@@ -326,7 +354,9 @@ def copy_button_pictures(artwork_dir, images_dir):
 
     if len(sizes) != 1:
         fail(f"the button pictures are not all the same size: {sorted(sizes)}")
-    return sizes.pop()
+    size = sizes.pop()
+    write_fullscreen_button_pictures(images_dir, size)
+    return size
 
 
 def copy_noise_picture(artwork_dir, images_dir):
@@ -1324,13 +1354,17 @@ def displayed_greys(pairs):
 
 
 def button_tables(picture_width):
-    """The state lines for each of the three buttons."""
+    """The state lines for each of the window titlebar buttons."""
     lines = []
     for button, states in BUTTON_PICTURES.items():
         lines.append(f"[window.buttons.{button}]")
         for state in states:
             lines.append(f'{state:8} = {{ image = "images/{button}-{state}.png" }}')
         lines.append("")
+    lines.append("[window.buttons.fullscreen]")
+    for state in ("normal", "hover", "pressed", "inactive", "disabled"):
+        lines.append(f'{state:8} = {{ image = "images/fullscreen-{state}.png" }}')
+    lines.append("")
     return "\n".join(lines)
 
 

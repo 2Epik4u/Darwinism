@@ -613,7 +613,7 @@ void TitleToolbar::mouseReleaseEvent(QMouseEvent *e)
     case 0: emit closeClicked(); break;
     case 1: emit minimizeClicked(); break;
     case 2:
-        if ((e->modifiers() & Qt::AltModifier) ||
+        if (!Theme::mojave() || (e->modifiers() & Qt::AltModifier) ||
             darwinismWindowSetting(QStringLiteral("green_button"), QStringLiteral("fullscreen")) == QLatin1String("zoom"))
             emit zoomClicked();
         else

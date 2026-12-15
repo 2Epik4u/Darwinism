@@ -209,7 +209,7 @@ QRectF TitleBar::lightRect(int i) const
 
 QRectF TitleBar::pillRect() const
 {
-    if (!Theme::mavericks() && !m_fsCorner)
+    if (!Theme::mavericks() && !Theme::mountainLion() && !m_fsCorner)
         return QRectF(width() - 28, 6, 20, 10);
     return QRectF(width() - 22, 3, 15, 16);
 }
@@ -220,9 +220,7 @@ bool TitleBar::hasCornerButton() const
         return false;
     if (m_fsCorner)
         return true;
-    if (Theme::mountainLion() && !Theme::mavericks())
-        return false;
-    return Theme::mavericks() || (m_toolLayout && m_toolLayout->count() > 0);
+    return Theme::mavericks() || Theme::mountainLion() || (m_toolLayout && m_toolLayout->count() > 0);
 }
 
 int TitleBar::lightAt(const QPoint &p) const
@@ -298,7 +296,7 @@ void TitleBar::paintEvent(QPaintEvent *)
         trafficLight(p, lr, i, active, hover, m_pressed == i, i == 0 && m_edited);
     }
     if (hasCornerButton()) {
-        if (Theme::mavericks() || m_fsCorner)
+        if (Theme::mavericks() || Theme::mountainLion() || m_fsCorner)
             fullscreenButton(p, pillRect(), m_pressed == 3);
         else
             toolbarPill(p, pillRect(), active, m_pressed == 3);
@@ -410,14 +408,14 @@ void TitleBar::mouseReleaseEvent(QMouseEvent *e)
         emit minimiseClicked();
         break;
     case 2:
-        if ((e->modifiers() & Qt::AltModifier) ||
+        if (!Theme::mojave() || (e->modifiers() & Qt::AltModifier) ||
             darwinismWindowSetting(QStringLiteral("green_button"), QStringLiteral("fullscreen")) == QLatin1String("zoom"))
             emit zoomClicked();
         else
             emit fullscreenClicked();
         break;
     case 3:
-        if (Theme::mavericks() || m_fsCorner)
+        if (Theme::mavericks() || Theme::mountainLion() || m_fsCorner)
             emit fullscreenClicked();
         else
             setToolbarVisible(!toolbarVisible());

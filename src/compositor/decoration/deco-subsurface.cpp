@@ -511,8 +511,13 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
                 wf::decor::BUTTON_CLOSE));
         } else
         {
-            theme.set_buttons(wf::decor::button_type_t(wf::decor::BUTTON_MINIMIZE |
-                wf::decor::BUTTON_TOGGLE_MAXIMIZE | wf::decor::BUTTON_CLOSE));
+            uint32_t btns = wf::decor::BUTTON_MINIMIZE | wf::decor::BUTTON_TOGGLE_MAXIMIZE |
+                wf::decor::BUTTON_CLOSE;
+            if (theme.has_fullscreen_button())
+            {
+                btns |= wf::decor::BUTTON_FULLSCREEN;
+            }
+            theme.set_buttons(wf::decor::button_type_t(btns));
         }
 
         // make sure to hide frame if the view is fullscreen
