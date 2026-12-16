@@ -989,7 +989,7 @@ PanelWindow {
                                         if (!grid.isSeaLion || grid.openFolder === null) {
                                             return base
                                         }
-                                        return row <= grid.openFolderRow
+                                        return row <= grid.lastFolderRow
                                             ? base - folderOverlay.seaLionUpShift
                                             : base - folderOverlay.seaLionUpShift + folderOverlay.drawerHeight
                                     }
@@ -1155,6 +1155,9 @@ PanelWindow {
                                                 return
                                             }
                                             if (cell.isFolder) {
+                                                grid.lastFolderRow = cell.row
+                                                grid.lastFolderIconX = grid.cellXForColumn(cell.column) + grid.scaledColumnPitch / 2
+                                                grid.lastFolderIconY = grid.cellYForRow(cell.row) + grid.scaledIconSize / 2
                                                 grid.openFolderId = cell.modelData.id
                                             } else {
                                                 StartProgram.start(Quickshell, cell.modelData.entry, null)
