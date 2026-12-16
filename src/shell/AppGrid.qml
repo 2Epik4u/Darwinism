@@ -1307,7 +1307,10 @@ PanelWindow {
 
                         Image {
                             id: folderGradientImg
-                            anchors.fill: parent
+                            x: 0
+                            y: 22
+                            width: parent.width
+                            height: Math.max(0, parent.height - 44)
                             source: parent.agBase + "folder-gradient.png"
                             asynchronous: false
                         }
