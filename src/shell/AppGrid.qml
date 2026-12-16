@@ -1221,7 +1221,7 @@ PanelWindow {
                 readonly property int folderRows: Math.max(1, Math.ceil((grid.openFolder?.entries.length ?? 0) / maxCols))
                 readonly property real cellW: grid.isSeaLion
                     ? grid.scaledColumnPitch
-                    : Math.round(136 * grid.gridScale)
+                    : Math.round((Math.min(content.width - 100, Math.round(1120 * grid.gridScale)) - 80) / 7)
                 readonly property real cellH: grid.isSeaLion
                     ? grid.scaledRowPitch
                     : Math.round(118 * grid.gridScale)
@@ -1270,7 +1270,7 @@ PanelWindow {
                     id: folderPanel
                     readonly property real targetW: grid.isSeaLion
                         ? content.width
-                        : Math.min(content.width - 100, Math.max(folderOverlay.folderCols, 5) * folderOverlay.cellW + 64)
+                        : Math.max(content.width * 0.86, Math.min(content.width - 80, Math.round(1120 * grid.gridScale)))
                     readonly property real targetH: grid.isSeaLion
                         ? folderOverlay.drawerHeight
                         : Math.min(content.height - 160, folderOverlay.folderRows * folderOverlay.cellH + 44)
@@ -1306,45 +1306,38 @@ PanelWindow {
                         readonly property real arrowX: Math.max(24, Math.min(parent.width - 83, Math.round(grid.lastFolderIconX - 29.5)))
 
                         Image {
-                            id: folderTileImg
-                            anchors.fill: parent
-                            fillMode: Image.Tile
-                            source: parent.agBase + "folder-tile.png"
-                            asynchronous: false
-                        }
-                        Image {
-                            visible: folderTileImg.status === Image.Ready
+                            id: folderGradientImg
                             anchors.fill: parent
                             source: parent.agBase + "folder-gradient.png"
                             asynchronous: false
                         }
                         Image {
-                            visible: folderTileImg.status === Image.Ready
+                            visible: folderGradientImg.status === Image.Ready
                             x: 0; y: 0; width: parent.arrowX; height: 58
                             source: parent.agBase + "folder-border-top.png"
                             asynchronous: false
                         }
                         Image {
-                            visible: folderTileImg.status === Image.Ready
+                            visible: folderGradientImg.status === Image.Ready
                             x: parent.arrowX; y: 0; width: 59; height: 58
                             source: parent.agBase + "folder-arrow-top.png"
                             asynchronous: false
                         }
                         Image {
-                            visible: folderTileImg.status === Image.Ready
+                            visible: folderGradientImg.status === Image.Ready
                             x: parent.arrowX + 59; y: 0; width: Math.max(0, parent.width - (parent.arrowX + 59)); height: 58
                             source: parent.agBase + "folder-border-top.png"
                             asynchronous: false
                         }
                         Image {
-                            visible: folderTileImg.status === Image.Ready
+                            visible: folderGradientImg.status === Image.Ready
                             anchors.bottom: parent.bottom
                             width: parent.width; height: 52
                             source: parent.agBase + "folder-border-bottom.png"
                             asynchronous: false
                         }
                         Rectangle {
-                            visible: folderTileImg.status !== Image.Ready
+                            visible: folderGradientImg.status !== Image.Ready
                             anchors.fill: parent
                             color: ThemeValues.color("#181b20e6")
                             border.width: 1
@@ -1391,7 +1384,7 @@ PanelWindow {
                         id: folderGrid
                         x: grid.isSeaLion
                             ? grid.cellXForColumn(0)
-                            : Math.round((parent.width - width) / 2)
+                            : 40
                         y: grid.isSeaLion
                             ? folderOverlay.titleH + 14
                             : Math.round((parent.height - height) / 2)
