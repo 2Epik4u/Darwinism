@@ -132,10 +132,25 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 10
 
-                    Text {
-                        text: "🌙"
-                        font.pixelSize: 15
+                    Item {
+                        width: 16
+                        height: 16
                         anchors.verticalCenter: parent.verticalCenter
+
+                        Image {
+                            id: dndMoonImg
+                            anchors.centerIn: parent
+                            width: 14
+                            height: 14
+                            source: "file://" + today.list.themeDirectory + "/images/notifications/dnd-moon.png"
+                            asynchronous: false
+                        }
+                        Text {
+                            visible: dndMoonImg.status !== Image.Ready
+                            anchors.centerIn: parent
+                            text: "🌙"
+                            font.pixelSize: 15
+                        }
                     }
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
@@ -155,57 +170,83 @@ Item {
                     }
                 }
 
-                // Classic Yosemite-Mojave ON / OFF pill switch
-                Rectangle {
+                // Classic Yosemite-Mojave ON / OFF pill switch (extracted sprites with fallback)
+                Item {
                     anchors.right: parent.right
                     anchors.rightMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 60
-                    height: 22
-                    radius: 11
-                    color: today.banners.doNotDisturb
-                        ? "#007aff"
-                        : ThemeValues.color(today.isDark ? "#ffffff24" : "#0000001f")
-                    border.color: ThemeValues.color(today.isDark ? "#ffffff26" : "#00000022")
-                    border.width: 1
+                    width: switchTrackImg.status === Image.Ready ? 57 : 60
+                    height: switchTrackImg.status === Image.Ready ? 21 : 22
 
-                    Text {
-                        visible: today.banners.doNotDisturb
-                        anchors.left: parent.left
-                        anchors.leftMargin: 9
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "ON"
-                        color: "#ffffff"
-                        font.family: today.fontFamily
-                        font.pixelSize: 10
-                        font.bold: true
+                    Image {
+                        id: switchTrackImg
+                        anchors.fill: parent
+                        source: "file://" + today.list.themeDirectory + "/images/notifications/"
+                            + (today.banners.doNotDisturb ? "switch-on.png" : "switch-off.png")
+                        asynchronous: false
                     }
 
-                    Text {
-                        visible: !today.banners.doNotDisturb
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "OFF"
-                        color: today.fgSecondary
-                        font.family: today.fontFamily
-                        font.pixelSize: 10
-                        font.bold: true
-                    }
-
-                    Rectangle {
-                        x: today.banners.doNotDisturb ? parent.width - width - 2 : 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 18
-                        height: 18
-                        radius: 9
-                        color: "#ffffff"
-                        border.color: ThemeValues.color("#00000028")
-                        border.width: 1
+                    Image {
+                        visible: switchTrackImg.status === Image.Ready
+                        x: today.banners.doNotDisturb ? parent.width - width : 0
+                        y: 0
+                        width: 20
+                        height: 21
+                        source: "file://" + today.list.themeDirectory + "/images/notifications/"
+                            + (dndMouse.pressed ? "switch-knob-pressed.png" : "switch-knob.png")
+                        asynchronous: false
                         Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
+                    Rectangle {
+                        visible: switchTrackImg.status !== Image.Ready
+                        anchors.fill: parent
+                        radius: 11
+                        color: today.banners.doNotDisturb
+                            ? "#007aff"
+                            : ThemeValues.color(today.isDark ? "#ffffff24" : "#0000001f")
+                        border.color: ThemeValues.color(today.isDark ? "#ffffff26" : "#00000022")
+                        border.width: 1
+
+                        Text {
+                            visible: today.banners.doNotDisturb
+                            anchors.left: parent.left
+                            anchors.leftMargin: 9
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "ON"
+                            color: "#ffffff"
+                            font.family: today.fontFamily
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        Text {
+                            visible: !today.banners.doNotDisturb
+                            anchors.right: parent.right
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "OFF"
+                            color: today.fgSecondary
+                            font.family: today.fontFamily
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        Rectangle {
+                            x: today.banners.doNotDisturb ? parent.width - width - 2 : 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 18
+                            height: 18
+                            radius: 9
+                            color: "#ffffff"
+                            border.color: ThemeValues.color("#00000028")
+                            border.width: 1
+                            Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        }
+                    }
+
                     MouseArea {
+                        id: dndMouse
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: today.banners.doNotDisturb = !today.banners.doNotDisturb

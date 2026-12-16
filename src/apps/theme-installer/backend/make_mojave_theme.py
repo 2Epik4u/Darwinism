@@ -603,6 +603,8 @@ def ensure_catalogs(work, root):
         "assets": (f"{SYSTEM_APPEARANCE_RESOURCES}/Assets.car", artwork / "assets"),
         "corewlankit": ("System/Library/PrivateFrameworks/CoreWLANKit.framework/Versions/A/Resources/Assets.car",
                         artwork / "corewlankit"),
+        "notification-center": ("System/Library/CoreServices/NotificationCenter.app/Contents/Resources/Assets.car",
+                                artwork / "notification-center"),
         # The programs whose pictures the App Store's apps draw with (APP_PICTURES).
         **{catalog: (f"Applications/{program}.app/Contents/Resources/Assets.car", artwork / catalog)
            for catalog, program in APP_CATALOGS.items()},
@@ -1057,6 +1059,28 @@ def extract_app_store_assets(catalogs, palette, images_dir):
                 im.save(target / f"{out_name}{suffix}.png")
                 wrote_any = True
     return wrote_any
+
+
+def extract_notification_center_assets(catalogs, images_dir):
+    """Extracts Mojave Notification Center DND moon and ON/OFF switch sprites."""
+    cat = catalogs.get("notification-center")
+    if cat is None:
+        return
+    target = images_dir / "notifications"
+    target.mkdir(parents=True, exist_ok=True)
+    mapping = {
+        "dnd-moon": "DNDMoon",
+        "switch-on": "switch_on",
+        "switch-off": "switch_off",
+        "switch-knob": "switch_knob",
+        "switch-knob-pressed": "switch_knob_pressed",
+    }
+    for out_name, car_name in mapping.items():
+        found = catalog_pictures(cat, car_name, "light")
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            src = found.get(scale)
+            if src is not None and src.is_file():
+                shutil.copyfile(src, target / f"{out_name}{suffix}.png")
 
 
 def extract_controls(catalogs, palette, images_dir):
@@ -2345,6 +2369,7 @@ def main():
     extract_dock_assets(root, catalogs, palette, images_dir)
     extract_controls(catalogs, palette, images_dir)
     has_app_store_assets = extract_app_store_assets(catalogs, palette, images_dir)
+    extract_notification_center_assets(catalogs, images_dir)
     make_theme.extract_dashboard_assets(root, images_dir)
     make_app_pictures(root, catalogs, variant, images_dir)
 

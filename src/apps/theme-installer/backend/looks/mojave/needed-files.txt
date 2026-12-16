@@ -79,3 +79,4 @@ Core	*	Library/Widgets/World Clock.wdgt/Images/*.png
 Core	*	Library/Widgets/Weather.wdgt/Images/*.png
 Core	*	Library/Widgets/Weather.wdgt/Images/Icons/*.png
 Core	*	Library/Widgets/Weather.wdgt/Images/Minis/*.png
+Core	*	System/Library/CoreServices/NotificationCenter.app/Contents/Resources/Assets.car
