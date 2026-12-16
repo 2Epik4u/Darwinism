@@ -29,6 +29,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 import app_store  # noqa: E402
 import bundles  # noqa: E402
 import catalog  # noqa: E402
+import pkg_sources  # noqa: E402
 import web  # noqa: E402
 
 ORGANISATION = "Darwinism"
@@ -931,6 +932,46 @@ class TestRequiresTheme(AppStoreTestCase):
         self.assertEqual(self.find()["requires_theme"], ["sea-lion"])
         code, events = self.run_back_end("catalog", ORGANISATION, TOPIC)
         self.assertEqual(events[0]["apps"], [])
+
+
+class TestPackageSources(unittest.TestCase):
+    """Tests distro detection and AppStream parsing in pkg_sources.py."""
+
+    def test_detect_sources_selects_distro_and_flatpak(self):
+        with unittest.mock.patch("shutil.which", side_effect=lambda cmd: f"/usr/bin/{cmd}" if cmd in ("flatpak", "pacman", "paru") else None):
+            self.assertEqual(pkg_sources.detect_sources(), ["flatpak", "pacman", "aur"])
+        with unittest.mock.patch("shutil.which", side_effect=lambda cmd: f"/usr/bin/{cmd}" if cmd in ("apt-get", "dpkg-query") else None):
+            self.assertEqual(pkg_sources.detect_sources(), ["apt"])
+        with unittest.mock.patch("shutil.which", side_effect=lambda cmd: f"/usr/bin/{cmd}" if cmd in ("dnf", "rpm") else None):
+            self.assertEqual(pkg_sources.detect_sources(), ["dnf"])
+
+    def test_parse_appstream_file_extracts_metadata_and_category(self):
+        xml_text = """<?xml version="1.0" encoding="utf-8"?>
+<components origin="archlinux">
+  <component type="desktop-application">
+    <id>org.gimp.GIMP.desktop</id>
+    <pkgname>gimp</pkgname>
+    <name>GIMP</name>
+    <summary>Image Editor</summary>
+    <description><p>Create and edit images.</p></description>
+    <categories><category>Graphics</category></categories>
+    <project_license>GPL-3.0</project_license>
+    <releases><release version="2.10.38" date="2026-01-01"/></releases>
+  </component>
+</components>
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            xml_path = Path(tmp) / "test.xml"
+            xml_path.write_text(xml_text)
+            apps = pkg_sources._parse_appstream_file(
+                xml_path, "pacman", "Arch", [], {"gimp": "2.10.38"}, {}
+            )
+            self.assertEqual(len(apps), 1)
+            self.assertEqual(apps[0]["name"], "pacman:gimp")
+            self.assertEqual(apps[0]["title"], "GIMP")
+            self.assertEqual(apps[0]["category"], "Graphics & Design")
+            self.assertEqual(apps[0]["installed_version"], "2.10.38")
+            self.assertEqual(apps[0]["source_label"], "Arch")
 
 
 if __name__ == "__main__":

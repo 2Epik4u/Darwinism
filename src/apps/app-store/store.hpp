@@ -26,6 +26,7 @@ class Store : public QObject
     // backend/catalog.py describes it, plus installed_version and
     // installed_command ("" when it isn't installed, and for an extension).
     Q_PROPERTY(QVariantList apps READ apps NOTIFY appsChanged)
+    Q_PROPERTY(QVariantList remoteSearchApps READ remoteSearchApps NOTIFY remoteSearchChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     // Why the catalog couldn't be read, or "". When it couldn't, `apps` still
     // holds the installed ones.
@@ -47,12 +48,14 @@ class Store : public QObject
     ~Store() override;
 
     QVariantList apps() const { return app_list; }
+    QVariantList remoteSearchApps() const { return remote_search_list; }
     bool loading() const { return catalog_process != nullptr; }
     QString problem() const { return catalog_problem; }
     QVariantMap jobs() const { return job_states; }
     QVariantMap failures() const { return failure_texts; }
 
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE void searchRemote(const QString& query);
     // Installs the app, or updates it to the version offered.
     Q_INVOKABLE void install(const QString& name);
     Q_INVOKABLE void remove(const QString& name);
@@ -64,6 +67,7 @@ class Store : public QObject
 
   signals:
     void appsChanged();
+    void remoteSearchChanged();
     void loadingChanged();
     void jobsChanged();
 
@@ -88,7 +92,9 @@ class Store : public QObject
     QString apps_repository;
 
     QVariantList app_list;
+    QVariantList remote_search_list;
     QPointer<QProcess> catalog_process;
+    QPointer<QProcess> search_process;
     QString catalog_problem;
     // A refresh asked for while one runs; it runs when that one ends.
     bool refresh_again = false;

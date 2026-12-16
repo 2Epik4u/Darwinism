@@ -99,6 +99,7 @@ QtObject {
         removing: "REMOVING",
         whats_new: "What's New in Version {version}",
         information: "Information",
+        source: "Source",
         category: "Category",
         released: "Updated",
         version: "Version",

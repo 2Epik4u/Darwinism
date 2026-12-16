@@ -274,6 +274,11 @@ button_confirm_pressed = { color = "#2e6e2e", radius = 4 }
 button_confirm_text_color = "#ffffff"
 progress_track = { color = "#e4e4e4", radius = 4 }
 progress_bar = { color = "#3a6ea5", radius = 4 }
+star_filled = "images/app_store/star-filled.png"
+star_hollow = "images/app_store/star-hollow.png"
+download_glyph = "images/app_store/download.png"
+checkmark_glyph = "images/app_store/checkmark.png"
+category_badge = "images/app_store/category-badge.png"
 ```
 
 Every key is optional. One your theme leaves out gets the value above, and a font it leaves out is `[fonts] interface`. The pictures are the exception: without them, the arrows are drawn as triangles and the search field has no magnifier.

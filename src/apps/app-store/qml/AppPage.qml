@@ -133,7 +133,8 @@ Flickable {
                 // small text readable once shrunk.
                 sourceSize.height: page.looks.value("screenshot_height") * 2
                 mipmap: true
-                source: "file://" + modelData
+                source: modelData.startsWith("http://") || modelData.startsWith("https://") || modelData.startsWith("file://")
+                    ? modelData : "file://" + modelData
                 fillMode: Image.PreserveAspectFit
                 horizontalAlignment: Image.AlignLeft
             }
@@ -156,12 +157,13 @@ Flickable {
         Repeater {
             model: [
                 // An extension without a category of its own is in "Extension".
+                ["source", page.app.source_label ?? ""],
                 ["category", page.app.category || (page.app.kind === "extension" ? page.looks.word("extension_category") : "")],
-                ["released", page.dateText(page.app.released)],
-                ["version", page.app.version],
-                ["size", page.sizeText(page.app.bundle_size)],
-                ["developer", page.app.developer],
-                ["license", page.app.license],
+                ["released", page.dateText(page.app.released ?? "")],
+                ["version", page.app.version ?? ""],
+                ["size", page.app.bundle_size ? page.sizeText(page.app.bundle_size) : ""],
+                ["developer", page.app.developer ?? ""],
+                ["license", page.app.license ?? ""],
             ].filter(fact => fact[1] !== "")
 
             Row {
@@ -187,6 +189,7 @@ Flickable {
         }
 
         StoreText {
+            visible: (page.app.repository ?? "") !== ""
             topPadding: 8
             looks: page.looks
             kind: "small"

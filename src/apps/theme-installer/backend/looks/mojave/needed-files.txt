@@ -64,6 +64,7 @@ Core	*	Applications/Notes.app/Contents/Resources/Assets.car
 Core	*	Applications/Preview.app/Contents/Resources/Assets.car
 Core	*	Applications/Font Book.app/Contents/Resources/Assets.car
 Core	*	Applications/Mail.app/Contents/Resources/Assets.car
+Core	*	Applications/App Store.app/Contents/Resources/Assets.car
 Core	*	Applications/Mail.app/Contents/Resources/Sidebar*.icns
 Core	*	Applications/Utilities/Activity Monitor.app/Contents/Resources/toolbar_stop.pdf
 Core	*	System/Library/PrivateFrameworks/LoginUIKit.framework/Versions/A/Frameworks/LoginUICore.framework/Versions/A/Resources/*.png

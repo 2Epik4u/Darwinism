@@ -26,6 +26,13 @@ Window {
     property var future: []
     readonly property string searchText: toolbar.searchText.trim()
 
+    onSearchTextChanged: searchDebounce.restart()
+    Timer {
+        id: searchDebounce
+        interval: 350
+        onTriggered: store.searchRemote(window.searchText)
+    }
+
     readonly property var installedApps: store.apps.filter(app => app.installed_version !== "")
     readonly property var appsWithUpdates: installedApps.filter(app => app.installed_version !== app.version)
 
@@ -60,7 +67,9 @@ Window {
     }
 
     function appNamed(name) {
-        return store.apps.find(app => app.name === name) ?? null
+        return store.apps.find(app => app.name === name)
+            ?? store.remoteSearchApps.find(app => app.name === name)
+            ?? null
     }
 
     title: (settings.config.app_store ?? ({})).name ?? "App Store"
@@ -120,6 +129,9 @@ Window {
             if (window.shown.app !== undefined) {
                 return appPage
             }
+            if (window.shown.category !== undefined) {
+                return categoryPage
+            }
             return { featured: featuredPage, installed: installedPage, updates: updatesPage }[window.shown.tab]
         }
     }
@@ -133,6 +145,20 @@ Window {
             heading: window.looks.word("featured_heading")
             extensionsHeading: window.looks.word("featured_extensions_heading")
             onAppChosen: name => window.show({ app: name })
+            onCategoryChosen: cat => window.show({ category: cat })
+        }
+    }
+
+    Component {
+        id: categoryPage
+
+        FeaturedPage {
+            looks: window.looks
+            apps: store.apps.filter(app => app.kind !== "extension" && (app.category || "Utilities") === window.shown.category)
+            heading: window.shown.category ?? ""
+            extensionsHeading: ""
+            isFlatList: true
+            onAppChosen: name => window.show({ app: name })
         }
     }
 
@@ -141,9 +167,16 @@ Window {
 
         FeaturedPage {
             looks: window.looks
-            apps: store.apps.filter(app => window.matchesSearch(app))
+            apps: {
+                const local = store.apps.filter(app => window.matchesSearch(app))
+                const seen = {}
+                for (const a of local) seen[a.name] = true
+                const remote = store.remoteSearchApps.filter(a => !seen[a.name])
+                return local.concat(remote)
+            }
             heading: window.looks.word(apps.length > 0 ? "results" : "no_results", { text: window.searchText })
             extensionsHeading: window.looks.word("extensions")
+            isFlatList: true
             onAppChosen: name => window.show({ app: name })
         }
     }

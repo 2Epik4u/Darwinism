@@ -483,7 +483,7 @@ def make_circle_pair(size, fill_hex, rim_hex, glyph=None, glyph_hex=None):
 # A source is (catalog, name): the picture of that name in a decoded .car
 # ("assets" is the system's, the others are APP_CATALOGS), or a file of the
 # installed system (a .pdf, or an .icns whose largest picture is the 2x one).
-APP_CATALOGS = {"app-notes": "Notes", "app-preview": "Preview", "app-font-book": "Font Book", "app-mail": "Mail"}
+APP_CATALOGS = {"app-notes": "Notes", "app-preview": "Preview", "app-font-book": "Font Book", "app-mail": "Mail", "app-store": "App Store"}
 APP_ACTIVITY_MONITOR = "Applications/Utilities/Activity Monitor.app/Contents/Resources"
 APP_MAIL = "Applications/Mail.app/Contents/Resources"
 MAIL_SIDEBAR = {
@@ -1023,6 +1023,42 @@ def stacked_frames(strip):
     return stacked
 
 
+def extract_app_store_assets(catalogs, palette, images_dir):
+    """Extracts Mojave App Store glyphs from App Store.app/Contents/Resources/Assets.car."""
+    cat = catalogs.get("app-store")
+    if cat is None:
+        return False
+    target = images_dir / "app_store"
+    target.mkdir(parents=True, exist_ok=True)
+    mapping = {
+        "star-filled": "reviews-starFilled-small",
+        "star-hollow": "reviews-starHollow-small",
+        "download": "Action_DownloadSmall",
+        "checkmark": "Checkmark",
+        "category-badge": "Badge Category",
+        "search": "SearchResultSearch",
+    }
+    wrote_any = False
+    variant_name = "dark" if palette["dark"] else "light"
+    for out_name, car_name in mapping.items():
+        found = catalog_pictures(cat, car_name, variant_name)
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            src = found.get(scale)
+            if src is not None and src.is_file():
+                im = Image.open(src).convert("RGBA")
+                if out_name == "search" and palette["dark"]:
+                    r, g, b, a = im.split()
+                    im = Image.merge("RGBA", (
+                        r.point(lambda _: 220),
+                        g.point(lambda _: 220),
+                        b.point(lambda _: 224),
+                        a,
+                    ))
+                im.save(target / f"{out_name}{suffix}.png")
+                wrote_any = True
+    return wrote_any
+
+
 def extract_controls(catalogs, palette, images_dir):
     """Extracts 9-slice Mojave controls from CoreUI catalogs with clean state images."""
     controls_dir = images_dir / "controls"
@@ -1256,10 +1292,20 @@ def extract_fonts(root, output_dir):
 
 
 def build_theme_text(variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
-                     has_volume_pictures=False, display_font_family=None):
+                     has_volume_pictures=False, display_font_family=None, has_app_store_assets=False):
     """Formats the complete schema-valid theme.toml for Mojave Light or Dark."""
     display_family = display_font_family or font_family
     bw, bh = button_size
+    app_store_extra = ""
+    if has_app_store_assets:
+        app_store_extra = (
+            '\nstar_filled = "images/app_store/star-filled.png"'
+            '\nstar_hollow = "images/app_store/star-hollow.png"'
+            '\ndownload_glyph = "images/app_store/download.png"'
+            '\ncheckmark_glyph = "images/app_store/checkmark.png"'
+            '\ncategory_badge = "images/app_store/category-badge.png"'
+            '\nsearch_icon = "images/app_store/search.png"'
+        )
     panel_text = palette["panel_text"]
     accent = palette["accent"]
 
@@ -1535,7 +1581,7 @@ button_confirm_pressed = {{ color = "{accent}", radius = 4 }}
 button_confirm_text_color = "{palette["accent_text"]}"
 progress_track = {{ color = "{palette["control_fill"]}", radius = 3 }}
 progress_bar = {{ color = "{accent}", radius = 3 }}
-{make_theme.APP_STORE_STAND_INS}
+{make_theme.APP_STORE_STAND_INS}{app_store_extra}
 
 [theme_installer]
 width = 640
@@ -2298,6 +2344,7 @@ def main():
     status_icons, dialog_icons, has_volume_pictures = extract_status_and_dialog_icons(root, catalogs, palette, images_dir)
     extract_dock_assets(root, catalogs, palette, images_dir)
     extract_controls(catalogs, palette, images_dir)
+    has_app_store_assets = extract_app_store_assets(catalogs, palette, images_dir)
     make_app_pictures(root, catalogs, variant, images_dir)
 
     if variant == "light" or arguments.light_theme is None:
@@ -2322,6 +2369,7 @@ def main():
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
         has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,
+        has_app_store_assets=has_app_store_assets,
     )
     (output / "theme.toml").write_text(theme_text)
     print(f"wrote Mojave {variant} theme into {output}")
