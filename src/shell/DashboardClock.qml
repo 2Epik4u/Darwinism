@@ -83,12 +83,11 @@ Item {
             visible: !root.flipped
 
             Text {
-                anchors.top: parent.top
-                anchors.topMargin: 9
+                y: 6
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.cityDate().getHours() >= 12 ? "PM" : "AM"
                 color: "#d1d5db"
-                font.pixelSize: 9
+                font.pixelSize: 8
                 font.bold: true
             }
 
@@ -101,7 +100,7 @@ Item {
 
                 onPaint: {
                     const ctx = getContext("2d")
-                    const w = width, h = height, r = w / 2 - 4
+                    const w = width, h = height, r = w / 2 - 2
                     const cx = w / 2, cy = h / 2
                     ctx.clearRect(0, 0, w, h)
 

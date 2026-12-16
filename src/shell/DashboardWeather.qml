@@ -4,7 +4,7 @@ import "ThemeValues.js" as ThemeValues
 Item {
     id: root
     width: 284
-    height: 162
+    height: 170
 
     property var widgetConfig: ({ city: "Cupertino", lat: 37.323, lon: -122.032 })
     property bool isSeaLion: false
@@ -203,10 +203,12 @@ Item {
 
             Image {
                 id: mainIconImg
-                x: 96
-                y: -8
-                width: 80
-                height: 80
+                x: 90
+                y: -14
+                width: 96
+                height: 96
+                smooth: true
+                mipmap: true
                 fillMode: Image.PreserveAspectFit
                 source: root.assetBase !== "" ? root.assetBase + "Icons/" + root.mainWeatherPng(root.currentCode) : ""
                 asynchronous: false
@@ -232,9 +234,9 @@ Item {
             // 6-day forecast band + grid
             Item {
                 x: 13
-                y: 54
-                width: 258
-                height: 92
+                y: 52
+                width: 259
+                height: 102
 
                 Image {
                     visible: weatherTopImg.status === Image.Ready
@@ -244,7 +246,7 @@ Item {
                 }
                 Image {
                     visible: weatherTopImg.status === Image.Ready
-                    x: 0; y: 18; width: 258; height: 74
+                    x: 0; y: 18; width: 259; height: 84
                     source: root.assetBase !== "" ? root.assetBase + "forecast_grid.png" : ""
                     asynchronous: false
                 }
@@ -270,10 +272,12 @@ Item {
                             }
                             Image {
                                 id: miniIcon
-                                y: 24
+                                y: 26
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                width: 28
-                                height: 26
+                                width: 32
+                                height: 28
+                                smooth: true
+                                mipmap: true
                                 fillMode: Image.PreserveAspectFit
                                 source: root.assetBase !== "" ? root.assetBase + "Minis/" + root.miniWeatherPng(modelData.code) : ""
                                 asynchronous: false
@@ -286,7 +290,7 @@ Item {
                                 font.pixelSize: 15
                             }
                             Text {
-                                y: 58
+                                y: 64
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.hi
                                 color: "#ffffff"
@@ -301,8 +305,8 @@ Item {
             Rectangle {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.rightMargin: 12
-                anchors.bottomMargin: 8
+                anchors.rightMargin: 15
+                anchors.bottomMargin: 16
                 width: 14
                 height: 14
                 radius: 7

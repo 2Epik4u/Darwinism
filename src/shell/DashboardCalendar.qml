@@ -3,8 +3,8 @@ import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
-    width: 320
-    height: 162
+    width: 326
+    height: 163
 
     property var widgetConfig: ({})
     property bool isSeaLion: false
@@ -39,7 +39,7 @@ Item {
             asynchronous: false
         }
         Image {
-            x: 12; y: 0; width: root.width - 24; height: 162
+            x: 12; y: 0; width: root.width - 24; height: 163
             source: root.assetBase !== "" ? root.assetBase + "background_middle.png" : ""
             asynchronous: false
         }
@@ -61,8 +61,8 @@ Item {
 
         // Left half: daycard (148x147)
         Item {
-            x: 4
-            y: 7
+            x: 6
+            y: 6
             width: 148
             height: 147
 
@@ -116,11 +116,11 @@ Item {
             }
         }
 
-        // Right half: monthcard (164x147)
+        // Right half: monthcard (166x147)
         Item {
-            x: 152
-            y: 7
-            width: 164
+            x: 154
+            y: 6
+            width: 166
             height: 147
 
             Image {

@@ -97,14 +97,14 @@ Item {
 
         Text {
             x: 22
-            y: 16
+            y: 13
             width: 128
-            height: 22
+            height: 26
             horizontalAlignment: Text.AlignRight
             verticalAlignment: Text.AlignVCenter
             text: root.display
             color: "#1a4b68"
-            font.pixelSize: 20
+            font.pixelSize: 22
             font.weight: Font.Medium
             elide: Text.ElideLeft
         }

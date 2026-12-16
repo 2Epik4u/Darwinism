@@ -174,8 +174,8 @@ Item {
             visible: !root.flipped
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.rightMargin: 10
-            anchors.bottomMargin: 8
+            anchors.rightMargin: 16
+            anchors.bottomMargin: 18
             width: 15
             height: 15
 
