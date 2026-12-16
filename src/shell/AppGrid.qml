@@ -123,6 +123,50 @@ PanelWindow {
         folderDropIndex = -1
     }
 
+    function finishGridDrag() {
+        if (draggedItem === null) {
+            return
+        }
+        const item = draggedItem
+        const toDock = draggingToDock
+        const action = dropAction
+        const targetIdx = dropTargetIndex
+        clearDragState(false)
+        if (toDock) {
+            dragEnded()
+            return
+        }
+        const draggedIdx = gridItems.indexOf(item)
+        if (!isSearching && draggedIdx >= 0) {
+            if (action === "folder" && targetIdx >= 0) {
+                applyFolderDrop(draggedIdx, targetIdx)
+            } else if (action === "move" && targetIdx >= 0) {
+                applyMoveItem(draggedIdx, targetIdx)
+            }
+        }
+    }
+
+    function finishFolderDrag() {
+        if (folderDraggedEntry === null) {
+            return
+        }
+        const entry = folderDraggedEntry
+        const fid = openFolder?.id ?? ""
+        const out = folderDragOutside
+        const dropIdx = folderDropIndex
+        const fromIdx = openFolder ? openFolder.entries.indexOf(entry) : -1
+        folderDraggedEntry = null
+        folderDragOutside = false
+        folderDropIndex = -1
+        if (fid !== "") {
+            if (out) {
+                removeFromFolder(fid, entry.id)
+            } else if (fromIdx >= 0 && dropIdx >= 0 && dropIdx !== fromIdx) {
+                reorderInFolder(fid, fromIdx, dropIdx)
+            }
+        }
+    }
+
     function close() {
         clearDragState(true)
         openFolderId = ""
@@ -656,16 +700,16 @@ PanelWindow {
             anchors.fill: parent
             radius: mini.cornerRadius
             gradient: grid.isSeaLion ? seaLionGrad : null
-            color: grid.isSeaLion ? "transparent" : "#ffffff2e"
+            color: grid.isSeaLion ? "transparent" : ThemeValues.color("#ffffff2e")
             border.width: 1
             border.color: mini.highlighted
-                ? "#ffffffcc"
-                : (grid.isSeaLion ? "#00000090" : "#ffffff4d")
+                ? ThemeValues.color("#ffffffcc")
+                : ThemeValues.color(grid.isSeaLion ? "#00000090" : "#ffffff4d")
 
             Gradient {
                 id: seaLionGrad
-                GradientStop { position: 0.0; color: "#1c1e24cc" }
-                GradientStop { position: 1.0; color: "#2d3038cc" }
+                GradientStop { position: 0.0; color: ThemeValues.color("#1c1e24cc") }
+                GradientStop { position: 1.0; color: ThemeValues.color("#2d3038cc") }
             }
         }
         Rectangle {
@@ -675,7 +719,7 @@ PanelWindow {
             radius: mini.cornerRadius + 4
             color: "transparent"
             border.width: 2
-            border.color: "#ffffffcc"
+            border.color: ThemeValues.color("#ffffffcc")
         }
 
         Grid {
@@ -709,6 +753,74 @@ PanelWindow {
         opacity: grid.open && (grid.contentReady || !grid.holdingBack) ? 1 : 0
         Behavior on opacity {
             NumberAnimation { duration: grid.open ? grid.openDuration : grid.closeDuration }
+        }
+
+        // Watches pointer position and release at the overlay level so a
+        // dragged icon can never get stuck if the cell MouseArea loses grab.
+        PointHandler {
+            id: dragWatcher
+            acceptedButtons: Qt.LeftButton
+            onPointChanged: {
+                if (!active) {
+                    return
+                }
+                const px = point.position.x
+                const py = point.position.y
+                if (grid.draggedItem !== null) {
+                    grid.dragPointerX = px
+                    grid.dragPointerY = py
+                    if (grid.draggedItem.type !== "folder" && py >= content.height - 96) {
+                        edgeTurnTimer.stop()
+                        grid.draggingToDock = true
+                        grid.dropAction = ""
+                        grid.dropTargetIndex = -1
+                        grid.dragMoved(grid.draggedItem.entry, grid.iconFor(grid.draggedItem.entry), px, py)
+                        return
+                    }
+                    if (grid.draggingToDock) {
+                        grid.draggingToDock = false
+                        grid.dragGivenUp()
+                    }
+                    if (!grid.isSearching) {
+                        if (px < 60 && grid.page > 0) {
+                            if (!edgeTurnTimer.running || edgeTurnTimer.direction !== -1) {
+                                edgeTurnTimer.direction = -1
+                                edgeTurnTimer.restart()
+                            }
+                        } else if (px > content.width - 60 && grid.page < grid.pageCount - 1) {
+                            if (!edgeTurnTimer.running || edgeTurnTimer.direction !== 1) {
+                                edgeTurnTimer.direction = 1
+                                edgeTurnTimer.restart()
+                            }
+                        } else {
+                            edgeTurnTimer.stop()
+                        }
+                        grid.updateGridDropTarget(px, py)
+                    }
+                } else if (grid.folderDraggedEntry !== null) {
+                    grid.folderDragX = px
+                    grid.folderDragY = py
+                    const ptPanel = content.mapToItem(folderPanel, px, py)
+                    const outside = ptPanel.x < -12 || ptPanel.x > folderPanel.width + 12
+                        || ptPanel.y < -12 || ptPanel.y > folderPanel.height + 12
+                    grid.folderDragOutside = outside
+                    if (outside) {
+                        grid.folderDropIndex = -1
+                    } else {
+                        const ptGrid = content.mapToItem(folderGrid, px, py)
+                        const col = Math.max(0, Math.min(folderOverlay.folderCols - 1, Math.floor(ptGrid.x / folderOverlay.cellW)))
+                        const row = Math.max(0, Math.min(folderOverlay.folderRows - 1, Math.floor(ptGrid.y / folderOverlay.cellH)))
+                        const maxIdx = Math.max(0, (grid.openFolder?.entries.length ?? 1) - 1)
+                        grid.folderDropIndex = Math.max(0, Math.min(maxIdx, row * folderOverlay.folderCols + col))
+                    }
+                }
+            }
+            onActiveChanged: {
+                if (!active) {
+                    grid.finishGridDrag()
+                    grid.finishFolderDrag()
+                }
+            }
         }
 
         Loader {
@@ -846,23 +958,9 @@ PanelWindow {
                                         width: cell.iconSize + 12
                                         height: cell.iconSize + 12
                                         radius: Math.round(width * 0.22)
-                                        color: "#ffffff24"
+                                        color: ThemeValues.color("#ffffff24")
                                         border.width: 2
-                                        border.color: "#ffffffcc"
-                                    }
-
-                                    // Vertical insertion bar when reordering between icons.
-                                    Rectangle {
-                                        visible: grid.dropAction === "move" && (
-                                            grid.dropTargetIndex === cell.globalIndex ||
-                                            (cell.index === (page.index * grid.perPage + Math.min(grid.perPage, grid.gridItems.length - page.index * grid.perPage) - page.index * grid.perPage - 1) &&
-                                             grid.dropTargetIndex === cell.globalIndex + 1))
-                                        x: grid.dropTargetIndex === cell.globalIndex ? -2 : parent.width - 2
-                                        y: 4
-                                        width: 3
-                                        height: cell.iconSize
-                                        radius: 1.5
-                                        color: "#ffffffd8"
+                                        border.color: ThemeValues.color("#ffffffcc")
                                     }
 
                                     Image {
@@ -921,6 +1019,7 @@ PanelWindow {
                                     MouseArea {
                                         id: press
                                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        preventStealing: true
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         width: cell.iconSize + 24
                                         height: cell.labelBaseline + 6
@@ -990,26 +1089,7 @@ PanelWindow {
                                             }
                                         }
                                         onReleased: {
-                                            if (!dragging) {
-                                                return
-                                            }
-                                            edgeTurnTimer.stop()
-                                            if (grid.draggingToDock) {
-                                                grid.clearDragState(false)
-                                                grid.dragEnded()
-                                                return
-                                            }
-                                            const draggedIdx = grid.gridItems.indexOf(cell.modelData)
-                                            const action = grid.dropAction
-                                            const targetIdx = grid.dropTargetIndex
-                                            grid.clearDragState(false)
-                                            if (!grid.isSearching && draggedIdx >= 0) {
-                                                if (action === "folder" && targetIdx >= 0) {
-                                                    grid.applyFolderDrop(draggedIdx, targetIdx)
-                                                } else if (action === "move" && targetIdx >= 0) {
-                                                    grid.applyMoveItem(draggedIdx, targetIdx)
-                                                }
-                                            }
+                                            grid.finishGridDrag()
                                         }
                                         onCanceled: {
                                             if (dragging) {
@@ -1104,9 +1184,9 @@ PanelWindow {
                         visible: grid.folderLooks.open_background === undefined
                         anchors.fill: parent
                         radius: grid.isSeaLion ? 16 : 22
-                        color: grid.isSeaLion ? "#24262ce8" : "#1e1e24b8"
+                        color: ThemeValues.color(grid.isSeaLion ? "#24262ce8" : "#1e1e24b8")
                         border.width: 1
-                        border.color: grid.isSeaLion ? "#000000b0" : "#ffffff38"
+                        border.color: ThemeValues.color(grid.isSeaLion ? "#000000b0" : "#ffffff38")
 
                         Rectangle {
                             visible: grid.isSeaLion
@@ -1115,7 +1195,7 @@ PanelWindow {
                             radius: parent.radius - 1
                             color: "transparent"
                             border.width: 1
-                            border.color: "#ffffff24"
+                            border.color: ThemeValues.color("#ffffff24")
                         }
                     }
 
@@ -1204,6 +1284,7 @@ PanelWindow {
                                 MouseArea {
                                     id: fPress
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    preventStealing: true
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     width: fCell.iconSz + 20
                                     height: fCell.labelBase + 6
@@ -1248,22 +1329,7 @@ PanelWindow {
                                         }
                                     }
                                     onReleased: {
-                                        if (!dragging) {
-                                            return
-                                        }
-                                        const fid = grid.openFolder?.id ?? ""
-                                        const out = grid.folderDragOutside
-                                        const dropIdx = grid.folderDropIndex
-                                        grid.folderDraggedEntry = null
-                                        grid.folderDragOutside = false
-                                        grid.folderDropIndex = -1
-                                        if (fid !== "") {
-                                            if (out) {
-                                                grid.removeFromFolder(fid, fCell.modelData.id)
-                                            } else if (dropIdx >= 0 && dropIdx !== fCell.index) {
-                                                grid.reorderInFolder(fid, fCell.index, dropIdx)
-                                            }
-                                        }
+                                        grid.finishFolderDrag()
                                     }
                                     onCanceled: {
                                         grid.folderDraggedEntry = null
