@@ -1194,7 +1194,7 @@ PanelWindow {
             Item {
                 id: folderOverlay
                 readonly property bool active: grid.openFolder !== null
-                readonly property real anim: active ? 1.0 : 0.0
+                property real anim: active ? 1.0 : 0.0
                 Behavior on anim {
                     NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
                 }
