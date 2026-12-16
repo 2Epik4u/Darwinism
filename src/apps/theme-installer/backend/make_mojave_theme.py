@@ -1800,8 +1800,8 @@ column_pitch = 170
 row_pitch = 122
 first_row_top = 77
 columns_shift = -3
-icon_size = 64
-label_baseline = 82
+icon_size = 86
+label_baseline = 104
 label_color = "#ffffff"
 label_shadow_color = "#000000a0"
 
