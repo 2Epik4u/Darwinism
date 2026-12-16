@@ -175,7 +175,7 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.rightMargin: 16
-            anchors.bottomMargin: 18
+            anchors.bottomMargin: 24
             width: 15
             height: 15
 

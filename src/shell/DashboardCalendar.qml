@@ -62,7 +62,7 @@ Item {
         // Left half: daycard (148x147)
         Item {
             x: 6
-            y: 6
+            y: 3
             width: 148
             height: 147
 
@@ -119,7 +119,7 @@ Item {
         // Right half: monthcard (166x147)
         Item {
             x: 154
-            y: 6
+            y: 3
             width: 166
             height: 147
 

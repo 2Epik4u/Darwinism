@@ -203,10 +203,10 @@ Item {
 
             Image {
                 id: mainIconImg
-                x: 90
-                y: -14
-                width: 96
-                height: 96
+                x: 86
+                y: -6
+                width: 110
+                height: 82
                 smooth: true
                 mipmap: true
                 fillMode: Image.PreserveAspectFit
@@ -305,8 +305,8 @@ Item {
             Rectangle {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.rightMargin: 15
-                anchors.bottomMargin: 16
+                anchors.rightMargin: 18
+                anchors.bottomMargin: 22
                 width: 14
                 height: 14
                 radius: 7
