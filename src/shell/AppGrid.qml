@@ -99,11 +99,7 @@ PanelWindow {
     property real lastFolderIconX: width / 2
     property real lastFolderIconY: height / 2
     onOpenFolderChanged: {
-        if (openFolder !== null) {
-            lastFolderRow = openFolderRow
-            lastFolderIconX = openFolderIconX
-            lastFolderIconY = openFolderIconY
-        } else if (openFolderId !== "") {
+        if (openFolder === null && openFolderId !== "") {
             openFolderId = ""
         }
     }
