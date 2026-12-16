@@ -186,6 +186,41 @@ Item {
                         asynchronous: false
                     }
 
+                    Rectangle {
+                        visible: switchTrackImg.status !== Image.Ready
+                        anchors.fill: parent
+                        radius: 11
+                        color: today.banners.doNotDisturb
+                            ? "#007aff"
+                            : ThemeValues.color(today.isDark ? "#ffffff24" : "#0000001f")
+                        border.color: ThemeValues.color(today.isDark ? "#ffffff26" : "#00000022")
+                        border.width: 1
+                    }
+
+                    Text {
+                        visible: today.banners.doNotDisturb
+                        anchors.left: parent.left
+                        anchors.leftMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "ON"
+                        color: "#ffffff"
+                        font.family: today.fontFamily
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+
+                    Text {
+                        visible: !today.banners.doNotDisturb
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "OFF"
+                        color: today.fgSecondary
+                        font.family: today.fontFamily
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+
                     Image {
                         visible: switchTrackImg.status === Image.Ready
                         x: today.banners.doNotDisturb ? parent.width - width : 0
@@ -200,49 +235,15 @@ Item {
 
                     Rectangle {
                         visible: switchTrackImg.status !== Image.Ready
-                        anchors.fill: parent
-                        radius: 11
-                        color: today.banners.doNotDisturb
-                            ? "#007aff"
-                            : ThemeValues.color(today.isDark ? "#ffffff24" : "#0000001f")
-                        border.color: ThemeValues.color(today.isDark ? "#ffffff26" : "#00000022")
+                        x: today.banners.doNotDisturb ? parent.width - width - 2 : 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18
+                        height: 18
+                        radius: 9
+                        color: "#ffffff"
+                        border.color: ThemeValues.color("#00000028")
                         border.width: 1
-
-                        Text {
-                            visible: today.banners.doNotDisturb
-                            anchors.left: parent.left
-                            anchors.leftMargin: 9
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "ON"
-                            color: "#ffffff"
-                            font.family: today.fontFamily
-                            font.pixelSize: 10
-                            font.bold: true
-                        }
-
-                        Text {
-                            visible: !today.banners.doNotDisturb
-                            anchors.right: parent.right
-                            anchors.rightMargin: 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "OFF"
-                            color: today.fgSecondary
-                            font.family: today.fontFamily
-                            font.pixelSize: 10
-                            font.bold: true
-                        }
-
-                        Rectangle {
-                            x: today.banners.doNotDisturb ? parent.width - width - 2 : 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 18
-                            height: 18
-                            radius: 9
-                            color: "#ffffff"
-                            border.color: ThemeValues.color("#00000028")
-                            border.width: 1
-                            Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                        }
+                        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
 
                     MouseArea {
