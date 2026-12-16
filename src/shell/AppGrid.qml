@@ -518,7 +518,7 @@ PanelWindow {
         if (width <= 0 || height <= 0) {
             return 1
         }
-        const fitW = (width * 0.86) / (columns * baseColumnPitch)
+        const fitW = (width * 0.92) / (columns * baseColumnPitch)
         const fitH = Math.max(200, height - searchBottom - dotsReserve) / (rows * baseRowPitch)
         return Math.max(0.6, Math.min(1.55, Math.min(fitW, fitH)))
     }
