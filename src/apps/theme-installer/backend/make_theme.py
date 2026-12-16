@@ -1848,11 +1848,11 @@ background_veil = "#00000010"
 columns = 7
 rows = 5
 column_pitch = 184
-row_pitch = 132
+row_pitch = 136
 first_row_top = 77
 columns_shift = -3
-icon_size = 86
-label_baseline = 104
+icon_size = 96
+label_baseline = 114
 label_color = "#ffffff"
 label_shadow_color = "#000000a0"
 
