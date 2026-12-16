@@ -2,14 +2,15 @@
 
 pkgname=darwinism-git
 _reponame=Darwinism
-pkgver=0.9.0.r0.g0000000
+pkgver=0.9.5.r0.g0000000
 pkgrel=1
 pkgdesc='A lightweight Wayland desktop session with a classic look'
 arch=('x86_64')
 url='https://github.com/Davit-2100/Darwinism'
 license=('GPL-3.0-or-later' 'MIT')
-provides=('darwinism')
-conflicts=('darwinism')
+provides=('darwinism' 'mavernix' 'mavernix-darwinism')
+conflicts=('darwinism' 'mavernix' 'mavernix-git' 'mavernix-darwinism' 'mavernix-darwinism-git' 'darwin-apps' 'darwin-apps-git')
+replaces=('mavernix' 'mavernix-git' 'mavernix-darwinism' 'mavernix-darwinism-git')
 depends=(
   'wayfire>=0.11.0' 'wayfire<0.12'
   'quickshell'

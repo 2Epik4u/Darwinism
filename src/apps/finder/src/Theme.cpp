@@ -10,6 +10,8 @@
 #include <QTimer>
 #include <QFontDatabase>
 #include <QIcon>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMenu>
 #include <QPalette>
 #include <QProcess>
@@ -590,23 +592,47 @@ Theme &Theme::instance()
 
 Theme::Theme()
 {
-    const QStringList preferred = {QStringLiteral("Lucida Grande"), QStringLiteral("LucidaGrande"),
-                                   QStringLiteral("Lucida Sans Unicode"), QStringLiteral("Lucida Sans")};
     const QStringList families = QFontDatabase().families();
-    for (const QString &f : preferred) {
-        if (families.contains(f, Qt::CaseInsensitive)) {
-            m_family = f;
-            break;
+    QString sysFont;
+    {
+        QFile plain(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/darwinism/plain.json"));
+        if (plain.open(QIODevice::ReadOnly)) {
+            const QJsonObject root = QJsonDocument::fromJson(plain.readAll()).object();
+            sysFont = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
+        }
+        if (sysFont.isEmpty()) {
+            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+            QFile cfg(cfgPath);
+            if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
+                const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
+                sysFont = root.value(QStringLiteral("theme")).toObject()
+                              .value(QStringLiteral("fonts")).toObject()
+                              .value(QStringLiteral("interface")).toObject()
+                              .value(QStringLiteral("family")).toString().trimmed();
+            }
         }
     }
-    if (m_family.isEmpty())
-        m_family = QApplication::font().family();
-    for (const QString &f : {QStringLiteral(".SF NS Text"), QStringLiteral("SF Pro Text"), QStringLiteral("SF Pro"), QStringLiteral("San Francisco"),
-                             QStringLiteral("Inter"), QStringLiteral("Helvetica Neue"), QStringLiteral("Nimbus Sans")})
-        if (m_sfFamily.isEmpty() && families.contains(f, Qt::CaseInsensitive))
-            m_sfFamily = f;
-    if (m_sfFamily.isEmpty())
-        m_sfFamily = m_family;
+    if (!sysFont.isEmpty()) {
+        m_family = sysFont;
+        m_sfFamily = sysFont;
+    } else {
+        const QStringList preferred = {QStringLiteral("Lucida Grande"), QStringLiteral("LucidaGrande"),
+                                       QStringLiteral("Lucida Sans Unicode"), QStringLiteral("Lucida Sans")};
+        for (const QString &f : preferred) {
+            if (families.contains(f, Qt::CaseInsensitive)) {
+                m_family = f;
+                break;
+            }
+        }
+        if (m_family.isEmpty())
+            m_family = QApplication::font().family();
+        for (const QString &f : {QStringLiteral(".SF NS Text"), QStringLiteral("SF Pro Text"), QStringLiteral("SF Pro"), QStringLiteral("San Francisco"),
+                                 QStringLiteral("Inter"), QStringLiteral("Helvetica Neue"), QStringLiteral("Nimbus Sans")})
+            if (m_sfFamily.isEmpty() && families.contains(f, Qt::CaseInsensitive))
+                m_sfFamily = f;
+        if (m_sfFamily.isEmpty())
+            m_sfFamily = m_family;
+    }
 
     const QString saved = QSettings().value(QStringLiteral("Appearance"), QStringLiteral("auto")).toString();
     m_mode = saved == QLatin1String("light") ? Light : saved == QLatin1String("dark") ? Dark : Auto;

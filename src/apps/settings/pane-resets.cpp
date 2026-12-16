@@ -13,7 +13,7 @@ QList<Choices::Key> pane_choices(const QString& pane)
                      QStringLiteral("autohide"), QStringLiteral("click_minimizes"), QStringLiteral("minimize_into_app_icon"),
                      QStringLiteral("window_reflections"), QStringLiteral("window_reflection_opacity")}},
                 {QStringLiteral("blur"),
-                    {QStringLiteral("dock_shelf"), QStringLiteral("menu_bar"), QStringLiteral("offset")}},
+                    {QStringLiteral("dock_shelf"), QStringLiteral("dock_opacity"), QStringLiteral("menu_bar"), QStringLiteral("offset")}},
                 {QStringLiteral("panel"), {QStringLiteral("hidden"), QStringLiteral("clock_format")}},
                 {QStringLiteral("notifications"),
                     {QStringLiteral("banner_seconds"), QStringLiteral("sidebar_style")}}}},

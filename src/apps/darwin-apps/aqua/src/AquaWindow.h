@@ -9,6 +9,7 @@
 class QHBoxLayout;
 class QMenu;
 class QMenuBar;
+class QVariantAnimation;
 class QVBoxLayout;
 class QObject;
 
@@ -154,6 +155,7 @@ protected:
     void closeEvent(QCloseEvent *e) override;
     void mousePressEvent(QMouseEvent *e) override;
     void mouseMoveEvent(QMouseEvent *e) override;
+    void resizeEvent(QResizeEvent *e) override;
     void leaveEvent(QEvent *e) override;
     bool eventFilter(QObject *o, QEvent *e) override;
 
@@ -161,6 +163,7 @@ private:
     Qt::Edges edgesAt(const QPoint &p) const;
     void updateMargins();
     void applySurfaceMargins(bool keepSize);
+    void setFullscreenTitleShown(bool shown, int panelHeight, int durationMs, const QString &curve);
     void registerMenus();
     void setMenusOnShell(bool on);
 
@@ -180,8 +183,21 @@ private:
     bool m_minimized = false;
     bool m_titleHeld = false;
     QString m_heldTitle;
+#ifdef HAVE_DBUS
+private slots:
+    void onFullscreenBarChanged(const QString &output, bool shown, int panelHeight, int durationMs, const QString &curve);
+#endif
+
+private:
     QMargins m_surfaceMargins;
     bool m_surfaceSet = false;
+    bool m_titleHiddenForFs = false;
+    bool m_fsBarShown = false;
+    bool m_fsPendingHide = false;
+    int m_fsPanelHeight = 24;
+    int m_fsDurationMs = 220;
+    QString m_fsCurve = QStringLiteral("ease-in-out");
+    QVariantAnimation *m_fsAnim = nullptr;
 };
 
 class Panel : public Window {

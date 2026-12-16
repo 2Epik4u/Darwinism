@@ -2,10 +2,13 @@
 #include "Cider.h"
 #include "Library.h"
 
+#include <QAudioDevice>
 #include <QAudioOutput>
+#include <QMediaDevices>
 #include <QMediaPlayer>
 #include <QRandomGenerator>
 #include <QSettings>
+#include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
@@ -19,14 +22,21 @@ Player &Player::instance()
 Player::Player()
 {
     m_player = new QMediaPlayer(this);
-    m_audio = new QAudioOutput(this);
+    m_devices = new QMediaDevices(this);
+    const QAudioDevice defOut = QMediaDevices::defaultAudioOutput();
+    m_audio = defOut.isNull() ? new QAudioOutput(this) : new QAudioOutput(defOut, this);
     m_player->setAudioOutput(m_audio);
     QSettings s;
     m_audio->setVolume(s.value(QStringLiteral("Volume"), 0.75).toFloat());
     m_shuffle = s.value(QStringLiteral("Shuffle"), false).toBool();
     m_repeat = Repeat(s.value(QStringLiteral("Repeat"), int(RepeatOff)).toInt());
 
+    connect(m_devices, &QMediaDevices::audioOutputsChanged, this, [this] {
+        rebindAudioOutput(true);
+    });
     connect(m_player, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState st) {
+        if (st == QMediaPlayer::PlayingState)
+            m_recovering = false;
         if (!m_remote)
             emit stateChanged(st == QMediaPlayer::PlayingState);
     });
@@ -51,10 +61,47 @@ Player::Player()
         if (st == QMediaPlayer::EndOfMedia)
             finished();
     });
-    connect(m_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &msg) {
+    connect(m_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error err, const QString &msg) {
+        if (err == QMediaPlayer::ResourceError && !m_remote && m_current > 0 && !m_recovering) {
+            m_recovering = true;
+            QTimer::singleShot(150, this, [this] { rebindAudioOutput(true); });
+            return;
+        }
         m_error = msg;
         emit failed(msg);
     });
+}
+
+void Player::rebindAudioOutput(bool restorePlayback)
+{
+    const QAudioDevice def = QMediaDevices::defaultAudioOutput();
+    if (def.isNull())
+        return;
+    if (m_audio && m_audio->device() == def && m_player->error() == QMediaPlayer::NoError)
+        return;
+
+    const float vol = m_audio ? m_audio->volume() : 0.75f;
+    const bool wasPlaying = !m_remote && m_current > 0 &&
+                            (m_player->playbackState() == QMediaPlayer::PlayingState || m_recovering);
+    const qint64 pos = m_player->position();
+    const QUrl src = m_player->source();
+
+    auto *oldAudio = m_audio;
+    m_audio = new QAudioOutput(def, this);
+    m_audio->setVolume(vol);
+    m_player->setAudioOutput(m_audio);
+    if (oldAudio)
+        oldAudio->deleteLater();
+
+    if (restorePlayback && !m_remote && m_current > 0 && !src.isEmpty() &&
+        (wasPlaying || m_player->error() != QMediaPlayer::NoError)) {
+        m_player->stop();
+        m_player->setSource(src);
+        if (pos > 0)
+            m_player->setPosition(pos);
+        if (wasPlaying)
+            m_player->play();
+    }
 }
 
 void Player::reshuffle()
@@ -182,6 +229,7 @@ void Player::load(int pos, bool start)
     m_pos = pos;
     m_current = m_queue[m_order[pos]];
     m_counted = false;
+    m_recovering = false;
     m_error.clear();
     const Track *t = Library::instance().track(m_current);
     if (t && t->isRemote()) {
@@ -348,6 +396,7 @@ void Player::setVolume(float v)
     if (Cider::instance().isConnected())
         Cider::instance().setVolume(m_audio->volume());
     QSettings().setValue(QStringLiteral("Volume"), m_audio->volume());
+    emit volumeChanged(m_audio->volume());
 }
 
 float Player::volume() const

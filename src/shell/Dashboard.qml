@@ -39,14 +39,22 @@ PanelWindow {
 
     Desktops {
         id: desktops
+        screenName: dashboard.screen?.name ?? ""
         onChanged: {
             if (desktops.current > 0) {
                 dashboard.lastDesktop = desktops.current
             }
             if (!dashboard.initialJumpDone && dashboard.dashboardEnabled && desktops.count > 1) {
-                dashboard.initialJumpDone = true
                 if (!startupSentinel.loaded) {
                     startupSentinel.reload()
+                } else if (startupSentinel.needsJump) {
+                    startupSentinel.needsJump = false
+                    dashboard.initialJumpDone = true
+                    if (desktops.current === 0) {
+                        desktops.show(1)
+                    }
+                } else {
+                    dashboard.initialJumpDone = true
                 }
             }
         }
@@ -58,13 +66,20 @@ PanelWindow {
         id: startupSentinel
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/darwinism/dashboard-started"
         property bool loaded: false
+        property bool needsJump: false
         onLoaded: {
             loaded = true
+            dashboard.initialJumpDone = true
         }
         onLoadFailed: {
             loaded = true
-            if (dashboard.dashboardEnabled && desktops.count > 1 && desktops.current === 0) {
-                desktops.show(1)
+            if (dashboard.dashboardEnabled && desktops.count > 1) {
+                dashboard.initialJumpDone = true
+                if (desktops.current === 0) {
+                    desktops.show(1)
+                }
+            } else {
+                needsJump = true
             }
             setText("1\n")
         }

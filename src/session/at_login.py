@@ -260,6 +260,71 @@ def offer_new_theme_imports():
     start(["darwinism-theme-installer", "--whats-new"])
 
 
+def deduplicate_legacy_desktop_entries():
+    """Hides or removes legacy mavernix-*/darwin-* .desktop entries when a
+    matching darwinism-* .desktop entry is installed."""
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    user_apps = os.path.join(data_home, "applications")
+    system_dirs = ["/usr/local/share/applications", "/usr/share/applications"]
+
+    darwinism_suffixes = set()
+    for folder in [user_apps, *system_dirs]:
+        if not os.path.isdir(folder):
+            continue
+        try:
+            for name in os.listdir(folder):
+                if name.startswith("darwinism-") and name.endswith(".desktop"):
+                    darwinism_suffixes.add(name[len("darwinism-"):-len(".desktop")])
+        except OSError:
+            pass
+
+    if not darwinism_suffixes:
+        return
+
+    hidden_body = "[Desktop Entry]\nType=Application\nName=Hidden\nHidden=true\n"
+    changed = False
+    for suffix in darwinism_suffixes:
+        for prefix in ("mavernix-", "darwin-"):
+            legacy = f"{prefix}{suffix}.desktop"
+            in_system = any(os.path.exists(os.path.join(d, legacy)) for d in system_dirs)
+            user_path = os.path.join(user_apps, legacy)
+            if in_system:
+                try:
+                    os.makedirs(user_apps, exist_ok=True)
+                    current = ""
+                    if os.path.isfile(user_path):
+                        with open(user_path, "r", encoding="utf-8", errors="ignore") as f:
+                            current = f.read()
+                    if current != hidden_body:
+                        with open(user_path, "w", encoding="utf-8") as f:
+                            f.write(hidden_body)
+                        changed = True
+                except OSError:
+                    pass
+            elif os.path.isfile(user_path):
+                try:
+                    os.remove(user_path)
+                    changed = True
+                except OSError:
+                    pass
+
+    if changed and shutil.which("update-desktop-database") is not None:
+        subprocess.run(["update-desktop-database", user_apps], capture_output=True)
+
+    # Migrate legacy ~/.config/xdg-desktop-portal/portals.conf from mavernix -> darwinism.
+    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    portals_conf = os.path.join(config_home, "xdg-desktop-portal", "portals.conf")
+    if os.path.isfile(portals_conf):
+        try:
+            with open(portals_conf, "r", encoding="utf-8") as f:
+                text = f.read()
+            if "FileChooser=mavernix" in text:
+                with open(portals_conf, "w", encoding="utf-8") as f:
+                    f.write(text.replace("FileChooser=mavernix", "FileChooser=darwinism"))
+        except OSError:
+            pass
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -270,6 +335,7 @@ def main():
     with open(sys.argv[1]) as file:
         config = json.load(file)["config"]
 
+    deduplicate_legacy_desktop_entries()
     place_launchers_once(config, sys.argv[1])
 
     hand_login_to_wallet()

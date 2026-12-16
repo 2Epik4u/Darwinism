@@ -172,13 +172,52 @@ Overview::Overview(const QList<QList<Entry>>& groups, const QVariantMap& looks, 
         const int height = lines * line_pitch + group_bottom;
         stripes.append({top, height});
 
+        const bool dark = palette().window().color().lightness() < 128;
         for (int place = 0; place < group.size(); place++)
         {
             const Entry& entry = group[place];
-            const QIcon icon = entry.icon.startsWith(QLatin1Char('/')) && QFile::exists(entry.icon)
+            QIcon icon = entry.icon.startsWith(QLatin1Char('/')) && QFile::exists(entry.icon)
                 ? QIcon(entry.icon)
-                : QIcon::fromTheme(entry.icon.startsWith(QLatin1Char('/')) ? QStringLiteral("preferences-system-notifications") : entry.icon,
-                      QIcon::fromTheme(QStringLiteral("preferences-system")));
+                : QIcon::fromTheme(entry.icon.startsWith(QLatin1Char('/')) ? QStringLiteral("preferences-system-notifications") : entry.icon);
+            if (icon.isNull() && entry.name == QLatin1String("notifications") && QFile::exists(QStringLiteral(SETTINGS_DATADIR "/Notifications.png")))
+                icon = QIcon(QStringLiteral(SETTINGS_DATADIR "/Notifications.png"));
+            if (icon.isNull())
+                icon = QIcon::fromTheme(QStringLiteral("preferences-system"));
+            if (dark && (entry.name == QLatin1String("users") || entry.name == QLatin1String("startup")))
+            {
+                QIcon lightened;
+                for (const int sz : {32, 64, 128})
+                {
+                    QPixmap pm = icon.pixmap(sz, sz);
+                    if (!pm.isNull())
+                    {
+                        QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+                        for (int y = 0; y < img.height(); ++y)
+                        {
+                            QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+                            for (int x = 0; x < img.width(); ++x)
+                            {
+                                const int a = qAlpha(row[x]);
+                                if (a > 0)
+                                {
+                                    // Lift dark silhouettes to Mojave Dark's light-grey #9c9c9c while keeping alpha.
+                                    const int r = qRed(row[x]) * 255 / a;
+                                    const int g = qGreen(row[x]) * 255 / a;
+                                    const int b = qBlue(row[x]) * 255 / a;
+                                    if (r < 90 && g < 90 && b < 90)
+                                    {
+                                        const int nr = (156 * a) / 255;
+                                        row[x] = qRgba(nr, nr, nr, a);
+                                    }
+                                }
+                            }
+                        }
+                        lightened.addPixmap(QPixmap::fromImage(img));
+                    }
+                }
+                if (!lightened.isNull())
+                    icon = lightened;
+            }
             auto* button =
                 new OverviewCell(icon, in_lines(entry.title, QFontMetrics(label_font), widest_label), cell, this);
             button->setFont(label_font);

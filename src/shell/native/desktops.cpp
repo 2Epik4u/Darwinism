@@ -1,5 +1,7 @@
 #include "desktops.hpp"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QJsonArray>
 
 #include <algorithm>
@@ -43,11 +45,24 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
         if (name == "wset-workspace-changed")
         {
             takeScreen(event.value("output-data").toObject());
+        } else if (name == "output-added" || name == "output-removed")
+        {
+            refresh();
         } else if (name == "fullscreen-spaces-changed")
         {
             const int id = event.value("output-id").toInt(-1);
+            const QString outName = event.value("output").toString();
+            if (!targetScreenName.isEmpty() && !outName.isEmpty() && outName != targetScreenName)
+            {
+                return;
+            }
             if ((screenId != -1) && (id != screenId))
             {
+                return;
+            }
+            if ((id != -1) && (screenId == -1) && !targetScreenName.isEmpty() && outName.isEmpty())
+            {
+                refresh();
                 return;
             }
             if (id != -1)
@@ -76,6 +91,23 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
     });
 
     compositor.open();
+}
+
+QString Desktops::screenName() const
+{
+    return targetScreenName;
+}
+
+void Desktops::setScreenName(const QString& name)
+{
+    if (targetScreenName == name)
+    {
+        return;
+    }
+    targetScreenName = name;
+    screenId = -1;
+    emit screenNameChanged();
+    refresh();
 }
 
 int Desktops::count() const
@@ -110,7 +142,7 @@ bool Desktops::titlebarHovered() const
 
 void Desktops::startWatching()
 {
-    const QJsonObject wanted{{"events", QJsonArray{"wset-workspace-changed"}}};
+    const QJsonObject wanted{{"events", QJsonArray{"wset-workspace-changed", "output-added", "output-removed"}}};
     compositor.request("window-rules/events/watch", wanted, [](const QJsonObject&) {});
     compositor.request("fullscreen-spaces/watch", {}, [](const QJsonObject&) {});
     compositor.request("themed-decoration/watch", {}, [](const QJsonObject&) {});
@@ -121,16 +153,46 @@ void Desktops::refresh()
 {
     compositor.request("window-rules/list-outputs", {}, [this](const QJsonObject& answer) {
         const QJsonArray screens = answer.value("list").toArray();
-        if (!screens.isEmpty())
+        if (screens.isEmpty())
         {
-            takeScreen(screens.first().toObject());
+            return;
         }
+        QJsonObject chosen;
+        bool currentStillPresent = false;
+        for (const QJsonValue& val : screens)
+        {
+            const QJsonObject obj = val.toObject();
+            if (!targetScreenName.isEmpty() && obj.value("name").toString() == targetScreenName)
+            {
+                chosen = obj;
+                break;
+            }
+            if (screenId != -1 && obj.value("id").toInt(-1) == screenId)
+            {
+                currentStillPresent = true;
+                chosen = obj;
+            }
+        }
+        if (chosen.isEmpty())
+        {
+            chosen = screens.first().toObject();
+            screenId = -1;
+        } else if (!currentStillPresent && !targetScreenName.isEmpty())
+        {
+            screenId = -1;
+        }
+        takeScreen(chosen);
     });
 }
 
 void Desktops::takeScreen(const QJsonObject& screen)
 {
     const int id = screen.value("id").toInt(-1);
+    const QString name = screen.value("name").toString();
+    if (!targetScreenName.isEmpty() && !name.isEmpty() && name != targetScreenName)
+    {
+        return;
+    }
     if ((screenId != -1) && (id != screenId))
     {
         return;
@@ -225,6 +287,13 @@ void Desktops::setFullscreenBar(const QString& output, bool shown, qreal panelHe
         {"curve", curve},
     };
     compositor.request("themed-decoration/set-fullscreen-bar", wish, [](const QJsonObject&) {});
+
+    QDBusMessage sig = QDBusMessage::createSignal(
+        QStringLiteral("/org/darwinism/Shell/FullscreenBar"),
+        QStringLiteral("org.darwinism.Shell.FullscreenBar"),
+        QStringLiteral("Changed"));
+    sig << output << shown << int(std::round(panelHeight)) << durationMs << curve;
+    QDBusConnection::sessionBus().send(sig);
 }
 
 void Desktops::closeGap(int index, int firstDesktop)

@@ -235,20 +235,31 @@ void WindowPictures::takeOverview(int largestSide, const QString& appId)
     compositor.request("window-rules/list-outputs", {}, [this](const QJsonObject& answer) {
         overviewScreens.clear();
         overviewDesktops = QVariantMap();
+        targetOutputId = -1;
         for (const QJsonValue& value : answer.value("list").toArray())
         {
             const QJsonObject screen = value.toObject();
+            const int id = screen.value("id").toInt(-1);
+            const QString name = screen.value("name").toString();
             const QJsonObject shown = screen.value("workspace").toObject();
             const QVariantMap facts{
                 {"current", shown.value("x").toInt()},
                 {"count", shown.value("grid_width").toInt(1)},
                 {"screenWidth", screen.value("geometry").toObject().value("width").toDouble()},
             };
-            overviewScreens.insert(screen.value("id").toInt(), facts);
-            if (overviewDesktops.isEmpty())
+            overviewScreens.insert(id, facts);
+            if (!targetScreenName.isEmpty() && name == targetScreenName)
+            {
+                targetOutputId = id;
+                overviewDesktops = facts;
+            } else if (overviewDesktops.isEmpty() && targetScreenName.isEmpty())
             {
                 overviewDesktops = facts;
             }
+        }
+        if (overviewDesktops.isEmpty() && !overviewScreens.isEmpty())
+        {
+            overviewDesktops = overviewScreens.first();
         }
     });
 
@@ -267,6 +278,10 @@ void WindowPictures::takeOverview(int largestSide, const QString& appId)
             // Panels and menus are "views" too.
             if ((window.value("role").toString() != "toplevel") || !window.value("mapped").toBool() ||
                 window.value("minimized").toBool())
+            {
+                continue;
+            }
+            if ((targetOutputId != -1) && (window.value("output-id").toInt(-1) != targetOutputId))
             {
                 continue;
             }

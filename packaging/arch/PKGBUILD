@@ -2,12 +2,15 @@
 
 pkgname=darwinism
 _reponame=Darwinism
-pkgver=0.9.0
+pkgver=0.9.5
 pkgrel=1
 pkgdesc='A lightweight Wayland desktop session with a classic look'
 arch=('x86_64')
 url='https://github.com/Davit-2100/Darwinism'
 license=('GPL-3.0-or-later' 'MIT')
+provides=('mavernix' 'mavernix-darwinism')
+conflicts=('darwinism-git' 'mavernix' 'mavernix-git' 'mavernix-darwinism' 'mavernix-darwinism-git' 'darwin-apps' 'darwin-apps-git')
+replaces=('mavernix' 'mavernix-git' 'mavernix-darwinism' 'mavernix-darwinism-git')
 depends=(
   'wayfire>=0.11.0' 'wayfire<0.12'
   'quickshell'
@@ -43,7 +46,7 @@ optdepends=(
   'sddm: Darwinism Mojave and Sea Lion login themes'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('9c6bbc32c9f8f421313b29e940feefa2a4b195f7184d82e13572a8302ec41fb8')
+sha256sums=('2fd121e46bbbf08a20408ded672bc4adb6c82ab553c2abf9ace18b4bd00aa184')
 
 build() {
   arch-meson "$_reponame-$pkgver" build

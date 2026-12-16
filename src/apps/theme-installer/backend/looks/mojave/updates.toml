@@ -1043,3 +1043,14 @@ table = "lock"
 key = "backdrop_blur"
 was = 0.0
 now = 0.55
+
+# Keep Mojave's lock screen wallpaper unblurred (Sea Lion keeps its own).
+[[update]]
+revision = 31
+themes = ["mojave", "mojave-dark"]
+
+[[update.corrections]]
+table = "lock"
+key = "backdrop_blur"
+was = 0.55
+now = 0.0

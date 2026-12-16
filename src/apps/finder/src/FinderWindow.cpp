@@ -251,6 +251,15 @@ FinderWindow::FinderWindow(const QString &path, const WindowOptions &opts, QWidg
         scheduleStatus();
     });
 
+#ifdef HAVE_DBUS
+    QDBusConnection::sessionBus().connect(
+        QString(),
+        QStringLiteral("/org/darwinism/Shell/FullscreenBar"),
+        QStringLiteral("org.darwinism.Shell.FullscreenBar"),
+        QStringLiteral("Changed"),
+        this,
+        SLOT(onFullscreenBarChanged(QString,bool,int,int,QString)));
+#endif
     updateMargins();
     const QMargins m = layout()->contentsMargins();
     const QRect saved = s.value(QStringLiteral("Window/FrameGeometry")).toRect();
@@ -2371,10 +2380,51 @@ void FinderWindow::showContextMenu(QAbstractItemView *view, const QPoint &pos)
     menu.exec(view->viewport()->mapToGlobal(pos));
 }
 
+#ifdef HAVE_DBUS
+void FinderWindow::onFullscreenBarChanged(const QString &output, bool shown, int panelHeight, int, const QString &)
+{
+    if (!isFullScreen())
+        return;
+    if (!output.isEmpty() && windowHandle() && windowHandle()->screen()
+        && windowHandle()->screen()->name() != output)
+        return;
+    if (shown && !isActiveWindow())
+        return;
+    m_fsPanelHeight = qMax(0, panelHeight);
+    if (!shown && (m_toolbar->underMouse() || QApplication::activePopupWidget())) {
+        m_fsPendingHide = true;
+        return;
+    }
+    m_fsPendingHide = false;
+    if (m_fsBarShown != shown) {
+        m_fsBarShown = shown;
+        updateMargins();
+    }
+}
+#endif
+
 bool FinderWindow::eventFilter(QObject *o, QEvent *e)
 {
     if (o == windowHandle() && (e->type() == QEvent::PlatformSurface || e->type() == QEvent::Expose))
         QTimer::singleShot(0, this, &FinderWindow::registerMenusWithShell);
+    if (isFullScreen() && (e->type() == QEvent::MouseMove || e->type() == QEvent::HoverMove)) {
+        if (auto *w = qobject_cast<QWidget *>(o); w && w->window() == this) {
+            const QPoint local = (e->type() == QEvent::MouseMove)
+                ? static_cast<QMouseEvent *>(e)->pos()
+                : static_cast<QHoverEvent *>(e)->position().toPoint();
+            const int y = w->mapTo(this, local).y();
+            if (m_fsPendingHide && y > m_fsPanelHeight + 22 + 8) {
+                m_fsPendingHide = false;
+                if (m_fsBarShown) {
+                    m_fsBarShown = false;
+                    updateMargins();
+                }
+            } else if (!m_fsBarShown && y <= 4) {
+                m_fsBarShown = true;
+                updateMargins();
+            }
+        }
+    }
     if (o == m_frame) {
         if (e->type() == QEvent::Enter)
             unsetCursor();
@@ -2491,15 +2541,30 @@ void FinderWindow::applySurfaceMargins(bool keepSize)
 
 void FinderWindow::updateMargins()
 {
-    const bool full = isMaximized() || isFullScreen();
+    const bool fs = isFullScreen();
+    if (!fs) {
+        m_fsBarShown = false;
+        m_fsPendingHide = false;
+        if (m_fsFilterInstalled && qApp) {
+            qApp->removeEventFilter(this);
+            m_fsFilterInstalled = false;
+        }
+    } else if (!m_fsFilterInstalled && qApp) {
+        qApp->installEventFilter(this);
+        m_fsFilterInstalled = true;
+    }
+    const bool full = isMaximized() || fs;
     QMargins m;
-    if (!m_opts.systemTitleBar && !full)
+    if (fs && m_fsBarShown)
+        m = QMargins(0, m_fsPanelHeight, 0, 0);
+    else if (!m_opts.systemTitleBar && !full)
         m = m_opts.shadow ? shadowMargins() : QMargins(1, 1, 1, 1);
     layout()->setContentsMargins(m);
     const bool square = full || m_opts.systemTitleBar || !m_opts.shadow;
     const bool inWindowBar = m_menuBar && !m_menuBar->isNativeMenuBar() && !m_menuOnShell;
     if (inWindowBar)
         m_menuBar->setStyleSheet(Theme::menuBarStyleSheet(!square));
+    m_toolbar->setSystemTitleBar(m_opts.systemTitleBar || (fs && !m_fsBarShown));
     m_toolbar->setSquareCorners(square || inWindowBar);
     m_status->setSquareCorners(square);
     if (m_surfaceSet)

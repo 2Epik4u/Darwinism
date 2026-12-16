@@ -222,6 +222,16 @@ private:
 
     QImage m_shadow;
     bool m_shadowActive = true;
+#ifdef HAVE_DBUS
+private slots:
+    void onFullscreenBarChanged(const QString &output, bool shown, int panelHeight, int durationMs, const QString &curve);
+#endif
+
+private:
     QMargins m_surfaceMargins;
     bool m_surfaceSet = false;
+    bool m_fsBarShown = false;
+    bool m_fsPendingHide = false;
+    bool m_fsFilterInstalled = false;
+    int m_fsPanelHeight = 24;
 };

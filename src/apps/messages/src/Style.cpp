@@ -1,10 +1,14 @@
 #include "Style.h"
 
 #include <QApplication>
+#include <QFile>
 #include <QFontDatabase>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 #include <QPalette>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStyleHints>
 
 Style &Style::instance()
@@ -15,14 +19,38 @@ Style &Style::instance()
 
 Style::Style()
 {
-    const QStringList preferred = {QStringLiteral("Lucida Grande"), QStringLiteral("LucidaGrande"), QStringLiteral("Lucida Sans Unicode"),
-                                   QStringLiteral("Lucida Sans")};
     const QStringList families = QFontDatabase::families();
-    for (const QString &f : preferred)
-        if (families.contains(f, Qt::CaseInsensitive)) {
-            m_family = f;
-            break;
+    {
+        QFile plain(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/darwinism/plain.json"));
+        if (plain.open(QIODevice::ReadOnly)) {
+            const QJsonObject root = QJsonDocument::fromJson(plain.readAll()).object();
+            const QString f = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
+            if (!f.isEmpty())
+                m_family = f;
         }
+        if (m_family.isEmpty()) {
+            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+            QFile cfg(cfgPath);
+            if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
+                const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
+                const QString f = root.value(QStringLiteral("theme")).toObject()
+                                      .value(QStringLiteral("fonts")).toObject()
+                                      .value(QStringLiteral("interface")).toObject()
+                                      .value(QStringLiteral("family")).toString().trimmed();
+                if (!f.isEmpty())
+                    m_family = f;
+            }
+        }
+    }
+    if (m_family.isEmpty()) {
+        const QStringList preferred = {QStringLiteral("Lucida Grande"), QStringLiteral("LucidaGrande"), QStringLiteral("Lucida Sans Unicode"),
+                                       QStringLiteral("Lucida Sans")};
+        for (const QString &f : preferred)
+            if (families.contains(f, Qt::CaseInsensitive)) {
+                m_family = f;
+                break;
+            }
+    }
     if (m_family.isEmpty())
         m_family = QApplication::font().family();
 

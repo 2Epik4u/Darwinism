@@ -33,6 +33,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QVariantAnimation>
 #include <QVBoxLayout>
 #include <QWindow>
 
@@ -624,6 +625,26 @@ Window::Window(QWidget *parent)
         update();
         m_frame->update();
     });
+    m_fsAnim = new QVariantAnimation(this);
+    connect(m_fsAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+        if (isFullScreen() && m_titleHiddenForFs && m_title->parent() == m_frame) {
+            const int barH = m_title->sizeHint().height();
+            m_title->setGeometry(0, v.toInt(), m_frame->width(), barH);
+        }
+    });
+    connect(m_fsAnim, &QVariantAnimation::finished, this, [this] {
+        if (isFullScreen() && m_titleHiddenForFs && !m_fsBarShown)
+            m_title->hide();
+    });
+#ifdef HAVE_DBUS
+    QDBusConnection::sessionBus().connect(
+        QString(),
+        QStringLiteral("/org/darwinism/Shell/FullscreenBar"),
+        QStringLiteral("org.darwinism.Shell.FullscreenBar"),
+        QStringLiteral("Changed"),
+        this,
+        SLOT(onFullscreenBarChanged(QString,bool,int,int,QString)));
+#endif
     updateMargins();
 }
 
@@ -742,6 +763,28 @@ void Window::updateMargins()
     const bool square = full || !m_shadowOn;
     static_cast<Frame *>(m_frame)->square = square;
     m_title->setSquareCorners(square);
+    if (isFullScreen()) {
+        if (m_title->parent() == m_frame && !m_titleHiddenForFs && m_title->isVisibleTo(m_frame)) {
+            m_titleHiddenForFs = true;
+            m_fsBarShown = false;
+            m_fsPendingHide = false;
+            m_frameLayout->removeWidget(m_title);
+            m_title->hide();
+            if (qApp)
+                qApp->installEventFilter(this);
+        }
+    } else if (m_titleHiddenForFs) {
+        m_titleHiddenForFs = false;
+        m_fsBarShown = false;
+        m_fsPendingHide = false;
+        m_fsAnim->stop();
+        if (qApp)
+            qApp->removeEventFilter(this);
+        if (m_title->parent() == m_frame) {
+            m_frameLayout->insertWidget(1, m_title);
+            m_title->show();
+        }
+    }
     if (m_surfaceSet)
         applySurfaceMargins(false);
     update();
@@ -822,10 +865,85 @@ void Window::showEvent(QShowEvent *e)
     QTimer::singleShot(1000, this, &Window::registerMenus);
 }
 
+void Window::setFullscreenTitleShown(bool shown, int panelHeight, int durationMs, const QString &curve)
+{
+    if (!isFullScreen() || !m_titleHiddenForFs || m_title->parent() != m_frame)
+        return;
+    m_fsPanelHeight = qMax(0, panelHeight);
+    m_fsDurationMs = qMax(0, durationMs);
+    m_fsCurve = curve;
+    const int barH = m_title->sizeHint().height();
+    const int startY = m_title->isVisible() ? m_title->y() : -barH;
+    const int endY = shown ? m_fsPanelHeight : -barH;
+    m_fsBarShown = shown;
+    if (shown) {
+        m_fsPendingHide = false;
+        if (!m_title->isVisible()) {
+            m_title->setGeometry(0, startY, m_frame->width(), barH);
+            m_title->raise();
+            m_title->show();
+        }
+    }
+    if (m_fsDurationMs <= 0 || startY == endY) {
+        m_fsAnim->stop();
+        m_title->setGeometry(0, endY, m_frame->width(), barH);
+        if (!shown)
+            m_title->hide();
+        return;
+    }
+    QEasingCurve::Type ec = QEasingCurve::InOutQuad;
+    if (curve.contains(QLatin1String("out-cubic"), Qt::CaseInsensitive))
+        ec = QEasingCurve::OutCubic;
+    else if (curve.contains(QLatin1String("out"), Qt::CaseInsensitive) && !curve.contains(QLatin1String("in-out"), Qt::CaseInsensitive))
+        ec = QEasingCurve::OutQuad;
+    else if (curve.contains(QLatin1String("linear"), Qt::CaseInsensitive))
+        ec = QEasingCurve::Linear;
+    m_fsAnim->stop();
+    m_fsAnim->setDuration(m_fsDurationMs);
+    m_fsAnim->setEasingCurve(ec);
+    m_fsAnim->setStartValue(startY);
+    m_fsAnim->setEndValue(endY);
+    m_fsAnim->start();
+}
+
+#ifdef HAVE_DBUS
+void Window::onFullscreenBarChanged(const QString &output, bool shown, int panelHeight, int durationMs, const QString &curve)
+{
+    if (!isFullScreen() || !m_titleHiddenForFs || m_title->parent() != m_frame)
+        return;
+    if (!output.isEmpty() && windowHandle() && windowHandle()->screen()
+        && windowHandle()->screen()->name() != output)
+        return;
+    if (shown && !isActiveWindow())
+        return;
+    if (!shown && (m_title->underMouse() || QApplication::activePopupWidget())) {
+        m_fsPendingHide = true;
+        return;
+    }
+    setFullscreenTitleShown(shown, panelHeight, durationMs, curve);
+}
+#endif
+
 bool Window::eventFilter(QObject *o, QEvent *e)
 {
     if (o == windowHandle() && (e->type() == QEvent::PlatformSurface || e->type() == QEvent::Expose) && isVisible())
         QTimer::singleShot(0, this, &Window::registerMenus);
+    if (isFullScreen() && m_titleHiddenForFs && m_title->parent() == m_frame
+        && (e->type() == QEvent::MouseMove || e->type() == QEvent::HoverMove)) {
+        if (auto *w = qobject_cast<QWidget *>(o); w && w->window() == this) {
+            const QPoint local = (e->type() == QEvent::MouseMove)
+                ? static_cast<QMouseEvent *>(e)->pos()
+                : static_cast<QHoverEvent *>(e)->position().toPoint();
+            const int y = w->mapTo(this, local).y();
+            const int barH = m_title->sizeHint().height();
+            if (m_fsPendingHide && y > m_fsPanelHeight + barH + 8) {
+                m_fsPendingHide = false;
+                setFullscreenTitleShown(false, m_fsPanelHeight, m_fsDurationMs, m_fsCurve);
+            } else if (!m_fsBarShown && y <= 4) {
+                setFullscreenTitleShown(true, m_fsPanelHeight, m_fsDurationMs, m_fsCurve);
+            }
+        }
+    }
     return QWidget::eventFilter(o, e);
 }
 
@@ -887,6 +1005,13 @@ void Window::mouseMoveEvent(QMouseEvent *e)
         setCursor(Qt::SizeFDiagCursor);
     else
         setCursor(Qt::SizeBDiagCursor);
+}
+
+void Window::resizeEvent(QResizeEvent *e)
+{
+    QWidget::resizeEvent(e);
+    if (isFullScreen() && m_titleHiddenForFs && m_title->parent() == m_frame && m_title->isVisible())
+        m_title->setGeometry(0, m_title->y(), m_frame->width(), m_title->sizeHint().height());
 }
 
 void Window::leaveEvent(QEvent *)

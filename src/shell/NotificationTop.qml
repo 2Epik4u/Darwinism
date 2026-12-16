@@ -45,7 +45,7 @@ Item {
             color: slot.looks.switch_row_text_color ?? "#ffffff"
             style: Text.Raised
             styleColor: slot.looks.switch_row_text_shadow ?? "#00000099"
-            font.family: slot.looks.font_family ?? "Lucida Grande"
+            font.family: slot.looks.font_family ?? slot.list?.settings?.theme?.fonts?.interface?.family ?? "Lucida Grande"
             font.pixelSize: 13
             font.bold: true
         }
@@ -137,7 +137,7 @@ Item {
                         : (slot.looks.button_text_color ?? "#b4b6bb")
                     style: Text.Raised
                     styleColor: slot.looks.button_text_shadow ?? "#00000080"
-                    font.family: slot.looks.font_family ?? "Lucida Grande"
+                    font.family: slot.looks.font_family ?? slot.list?.settings?.theme?.fonts?.interface?.family ?? "Lucida Grande"
                     font.pixelSize: slot.looks.font_size ?? 12
                     font.bold: true
                 }

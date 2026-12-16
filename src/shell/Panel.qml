@@ -24,6 +24,7 @@ PanelWindow {
     property var extensions: null
     // The shell's UserChoices, for what the user changes from the panel; may be null.
     property var choices: null
+    property bool isActiveDisplay: true
     // A panel end's items: the config's, with extensions' items added on the
     // inner side; an item the config lists itself stays where it is.
     // Items the person hid in the settings (Dock & Menu Bar) are left out.
@@ -36,10 +37,10 @@ PanelWindow {
     // The native ApplicationMenu for the "menus" item; null for no menus.
     property var applicationMenu: null
 
-    readonly property var looks: settings.theme.panel
-    readonly property var font: settings.theme.fonts.panel
-    readonly property var layout: settings.config.panel
-    readonly property string themeDirectory: settings.theme_directory
+    readonly property var looks: settings?.theme?.panel ?? ({})
+    readonly property var font: settings?.theme?.fonts?.panel ?? ({})
+    readonly property var layout: settings?.config?.panel ?? ({})
+    readonly property string themeDirectory: settings?.theme_directory ?? ""
 
     // One-pixel lines along the panel's inner edge (panel.separator).
     readonly property var separatorColors: looks.separator ?? []
@@ -55,7 +56,7 @@ PanelWindow {
         left: true
         right: true
     }
-    implicitHeight: looks.height
+    implicitHeight: looks.height ?? 24
 
     color: "transparent"
 
@@ -87,6 +88,7 @@ PanelWindow {
 
     Desktops {
         id: desktops
+        screenName: panel.screen?.name ?? ""
         onChanged: panel.updateFullscreenLatch()
     }
 
@@ -112,7 +114,7 @@ PanelWindow {
     readonly property bool hidesInFullscreen: desktops.currentHasFullscreen || anyActiveFullscreen || latchedFullscreenWindow !== null
     readonly property bool inOverlay: hidesInFullscreen
 
-    readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
+    readonly property var hideMotion: (settings?.theme?.animation ?? ({})).dock_hide ?? ({})
     readonly property bool anyTitleHovered: titles.some(t => t.hovered)
     readonly property bool keptInView: !hidesInFullscreen
         || (!concealed && (panelHover.hovered || anyTitleHovered || atScreenEdge.hovered || edgeMouse.containsMouse || desktops.titlebarHovered || menuShowing || openTitle !== null))
@@ -285,6 +287,7 @@ PanelWindow {
         }
         names: panel.itemsAt("left")
         panel: panel
+        opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
     }
 
     PanelItems {
@@ -297,6 +300,7 @@ PanelWindow {
         }
         names: panel.itemsAt("right")
         panel: panel
+        opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
     }
 
     Loader {

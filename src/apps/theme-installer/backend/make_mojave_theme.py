@@ -2054,7 +2054,7 @@ fade_out_ms = 600
 text_color = "#ffffff"
 text_shadow_color = "#00000080"
 backdrop_veil = {{ color = "#00000000" }}
-backdrop_blur = 0.55
+backdrop_blur = 0.0
 name_baseline = 146
 
 [lock.box]

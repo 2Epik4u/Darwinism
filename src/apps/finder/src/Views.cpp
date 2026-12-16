@@ -955,12 +955,12 @@ QPointF mousePos(const QMouseEvent *e)
 #endif
 }
 
-const qreal kSideAngle = 70.0;
-const qreal kFirstGap = 0.90;
-const qreal kSpacing = 0.15;
-const qreal kSideDepth = 0.75;
-const qreal kFocal = 4.0;
-const qreal kReflection = 0.60;
+const qreal kSideAngle = 66.0;
+const qreal kFirstGap = 0.80;
+const qreal kSpacing = 0.22;
+const qreal kSideDepth = 0.55;
+const qreal kFocal = 2.4;
+const qreal kReflection = 0.58;
 const qreal kStiffness = 10.5;
 }
 
@@ -971,7 +971,7 @@ CoverFlow::CoverFlow(QAbstractItemView *list, QWidget *parent)
     setFocusPolicy(Qt::ClickFocus);
     setMinimumHeight(150);
     setAttribute(Qt::WA_OpaquePaintEvent);
-    m_tick.setInterval(8);
+    m_tick.setInterval(16);
     m_tick.setTimerType(Qt::PreciseTimer);
     connect(&m_tick, &QTimer::timeout, this, &CoverFlow::tick);
     connect(&Thumbnails::instance(), &Thumbnails::ready, this, [this](const QString &path) {
@@ -1060,33 +1060,55 @@ QImage CoverFlow::card(const QModelIndex &index, int size)
     if (it != m_cards.constEnd())
         return *it;
 
-    const qreal dpr = devicePixelRatioF();
+    const qreal dpr = qMin(devicePixelRatioF(), 1.25);
     const int reflect = int(size * kReflection);
-    QImage img(QSize(size, size + reflect) * dpr, QImage::Format_ARGB32_Premultiplied);
-    img.setDevicePixelRatio(dpr);
-    img.fill(Qt::transparent);
+    QImage top(QSize(size, size) * dpr, QImage::Format_ARGB32_Premultiplied);
+    top.setDevicePixelRatio(dpr);
+    top.fill(Qt::transparent);
     {
-        QPainter p(&img);
-        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        QPainter tp(&top);
+        tp.setRenderHint(QPainter::SmoothPixmapTransform, true);
         const QImage thumb = wantsThumbnail(path) ? Thumbnails::instance().get(path) : QImage();
         if (!thumb.isNull()) {
             QSize s = thumb.size().scaled(QSize(size, size), Qt::KeepAspectRatio);
-            p.drawImage(QRect((size - s.width()) / 2, size - s.height(), s.width(), s.height()), thumb);
+            tp.drawImage(QRect((size - s.width()) / 2, size - s.height(), s.width(), s.height()), thumb);
         } else {
-            p.drawPixmap(QRect(0, 0, size, size), iconPixmap(index.data(Qt::DecorationRole).value<QIcon>(), size, this));
+            tp.drawPixmap(QRect(0, 0, size, size), iconPixmap(index.data(Qt::DecorationRole).value<QIcon>(), size, this));
         }
     }
-    QImage top = img.copy(QRect(QPoint(0, 0), QSize(size, size) * dpr));
+    // Trim transparent bottom padding so the icon and its reflection meet flush on the floor.
+    int bottomPx = top.height() - 1;
+    while (bottomPx > 0) {
+        const QRgb *row = reinterpret_cast<const QRgb *>(top.constScanLine(bottomPx));
+        bool any = false;
+        for (int x = 0; x < top.width(); ++x) {
+            if (qAlpha(row[x]) > 8) {
+                any = true;
+                break;
+            }
+        }
+        if (any)
+            break;
+        --bottomPx;
+    }
+    const qreal padBottom = qMax(0.0, size - (bottomPx + 1) / dpr);
+
+    QImage img(QSize(size, size + reflect) * dpr, QImage::Format_ARGB32_Premultiplied);
+    img.setDevicePixelRatio(dpr);
+    img.fill(Qt::transparent);
     QPainter p(&img);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.drawImage(QPointF(0, padBottom), top);
     p.save();
-    p.translate(0, 2 * size);
+    p.translate(0, 2 * size + padBottom);
     p.scale(1, -1);
-    p.setOpacity(0.32);
-    p.drawImage(QRect(0, 0, size, size), top);
+    p.setOpacity(0.46);
+    p.drawImage(QPointF(0, 0), top);
     p.restore();
     p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
     QLinearGradient fade(0, size, 0, size + reflect);
-    fade.setColorAt(0, QColor(0, 0, 0, 135));
+    fade.setColorAt(0, QColor(0, 0, 0, 200));
+    fade.setColorAt(0.65, QColor(0, 0, 0, 48));
     fade.setColorAt(1, QColor(0, 0, 0, 0));
     p.fillRect(QRect(0, size, size, reflect), fade);
     p.end();
@@ -1114,25 +1136,36 @@ QRectF CoverFlow::knobRect() const
 void CoverFlow::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
-    QLinearGradient bg(0, 0, 0, height());
-    bg.setColorAt(0, QColor(30, 30, 31));
-    bg.setColorAt(0.45, QColor(6, 6, 6));
-    bg.setColorAt(1, QColor(0, 0, 0));
-    p.fillRect(rect(), bg);
-    p.fillRect(QRect(0, height() - 1, width(), 1), QColor(0, 0, 0));
+    if (m_bgCache.size() != size()) {
+        m_bgCache = QPixmap(size());
+        QPainter bp(&m_bgCache);
+        QLinearGradient bg(0, 0, 0, height());
+        bg.setColorAt(0, QColor(18, 18, 20));
+        bg.setColorAt(0.55, QColor(8, 8, 9));
+        bg.setColorAt(1, QColor(2, 2, 3));
+        bp.fillRect(rect(), bg);
+        QRadialGradient glow(QPointF(width() / 2.0, height() * 0.56), qMax(width(), height()) * 0.45);
+        glow.setColorAt(0, QColor(42, 44, 48, 110));
+        glow.setColorAt(1, QColor(0, 0, 0, 0));
+        bp.fillRect(rect(), glow);
+        bp.fillRect(QRect(0, height() - 1, width(), 1), QColor(0, 0, 0));
+    }
+    p.drawPixmap(0, 0, m_bgCache);
     m_slots.clear();
     const int n = rowCount();
     if (n == 0)
         return;
 
     const bool scroller = n > 1;
-    const qreal textRoom = 44 + (scroller ? 26 : 0);
-    const int size = int(qBound(48.0, (height() - textRoom - 12) / (1.12 + kReflection * 0.45), 320.0));
-    const qreal floorY = 12 + size * 1.08;
+    const qreal textRoom = 42 + (scroller ? 26 : 0);
+    const int size = int(qBound(56.0, (height() - (scroller ? 38.0 : 22.0)) * 0.72, 340.0));
+    const int texSize = qMin(size, 220);
+    const qreal texReflect = texSize * kReflection;
+    const qreal floorY = qMin(height() - (scroller ? 36.0 : 18.0), qMax(size + 12.0, height() * 0.73));
     const qreal cx = width() / 2.0;
     const qreal focal = kFocal * size;
-    const int lo = qMax(0, int(std::floor(m_pos)) - 14);
-    const int hi = qMin(n - 1, int(std::ceil(m_pos)) + 14);
+    const int lo = qMax(0, int(std::floor(m_pos)) - 9);
+    const int hi = qMin(n - 1, int(std::ceil(m_pos)) + 9);
     QVector<int> order;
     for (int i = lo; i <= hi; ++i)
         order << i;
@@ -1142,6 +1175,7 @@ void CoverFlow::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
     p.setRenderHint(QPainter::Antialiasing, true);
     const qreal half = size / 2.0, reflect = size * kReflection;
+    const QPolygonF source({QPointF(0, 0), QPointF(texSize, 0), QPointF(texSize, texSize + texReflect), QPointF(0, texSize + texReflect)});
     for (int i : order) {
         const qreal d = i - m_pos;
         const qreal t = qBound(-1.0, d, 1.0);
@@ -1158,18 +1192,15 @@ void CoverFlow::paintEvent(QPaintEvent *)
         const QPolygonF quad({project(-half, -size), project(half, -size), project(half, reflect), project(-half, reflect)});
         if (quad.boundingRect().right() < -50 || quad.boundingRect().left() > width() + 50)
             continue;
-        const QImage img = card(itemAt(i), size);
+        const QImage img = card(itemAt(i), texSize);
         QTransform tr;
-        const QPolygonF source({QPointF(0, 0), QPointF(size, 0), QPointF(size, size + reflect), QPointF(0, size + reflect)});
         if (!QTransform::quadToQuad(source, quad, tr))
             continue;
         p.setTransform(tr);
-        p.drawImage(QRectF(0, 0, size, size + reflect), img);
-        if (std::abs(d) > 1.5) {
-            p.setCompositionMode(QPainter::CompositionMode_SourceAtop);
-            p.fillRect(QRectF(0, 0, size, size + reflect), QColor(0, 0, 0, int(qMin(90.0, (std::abs(d) - 1.5) * 9))));
-            p.setCompositionMode(QPainter::CompositionMode_SourceOver);
-        }
+        if (std::abs(d) > 1.2)
+            p.setOpacity(qMax(0.45, 1.0 - (std::abs(d) - 1.2) * 0.07));
+        p.drawImage(QRectF(0, 0, texSize, texSize + texReflect), img);
+        p.setOpacity(1.0);
         p.resetTransform();
         m_slots.prepend({i, QPolygonF({project(-half, -size), project(half, -size), project(half, 0), project(-half, 0)})});
     }
@@ -1208,6 +1239,7 @@ void CoverFlow::paintEvent(QPaintEvent *)
 void CoverFlow::resizeEvent(QResizeEvent *e)
 {
     QWidget::resizeEvent(e);
+    m_bgCache = QPixmap();
     m_cards.clear();
 }
 

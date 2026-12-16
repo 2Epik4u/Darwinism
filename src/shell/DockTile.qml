@@ -27,6 +27,7 @@ Item {
     property real foreignIconFill: 0
     // For a running program that has no desktop entry: its windows' app ID.
     property string appId: ""
+    property int badgeCount: 0
     property var minimizedWindow: null
     // For a tile that is neither an application nor a window.
     property string picture: ""
@@ -223,6 +224,34 @@ Item {
         layer.effect: MultiEffect {
             colorization: 1 - tile.pressedDarken
             colorizationColor: "black"
+        }
+    }
+
+    Rectangle {
+        id: notificationBadge
+        visible: icon.visible && tile.badgeCount > 0 && tile.iconSize >= 20
+        readonly property real badgeHeight: Math.max(16, Math.round(icon.height * 0.29))
+        height: badgeHeight
+        width: Math.max(badgeHeight, badgeLabel.implicitWidth + Math.round(badgeHeight * 0.52))
+        radius: badgeHeight / 2
+        x: icon.x + icon.width - width * 0.85
+        y: icon.y - height * 0.08
+        scale: icon.scale
+        opacity: icon.opacity
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#ff453a" }
+            GradientStop { position: 1.0; color: "#d70015" }
+        }
+        border.width: Math.max(1, Math.round(badgeHeight * 0.06))
+        border.color: Qt.rgba(1, 1, 1, 0.25)
+
+        Text {
+            id: badgeLabel
+            anchors.centerIn: parent
+            text: tile.badgeCount > 999 ? "999+" : String(tile.badgeCount)
+            color: "#ffffff"
+            font.pixelSize: Math.max(10, Math.round(notificationBadge.badgeHeight * 0.62))
+            font.weight: Font.Bold
         }
     }
 

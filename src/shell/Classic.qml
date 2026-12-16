@@ -48,13 +48,15 @@ Scope {
         off: "OFF",
         launch: "Click to Open %1"
     })
+    readonly property string fontFamily:
+        settings?.theme?.fonts?.panel?.family ?? settings?.theme?.fonts?.interface?.family ?? "Lucida Grande"
     readonly property var looks: ({
         switch_row_height: 50, switch_row_text_left: 34, switch_row_text_color: "#ffffff",
         switch_row_text_shadow: "#00000099", switch_right: 11, switch_top: 15, switch_width: 64,
         switch_height: 21, button_row_height: 42, button_side: 25, button_top: 9, button_height: 24,
         button_icon_size: 16, button_icon_gap: 5, button_text_color: "#b4b6bb",
         button_text_pressed_color: "#ffffff", button_text_shadow: "#00000080",
-        font_family: "Lucida Grande", font_size: 12, menu_background: "#f2f2f2f5",
+        font_family: fontFamily, font_size: 12, menu_background: "#f2f2f2f5",
         menu_text_color: "#000000", menu_highlight: "#3d80df", menu_highlight_text: "#ffffff",
         menu_row_height: 22, menu_radius: 5, notification_list_top_height: 92
     })
@@ -279,7 +281,7 @@ Scope {
                 width: parent.width - 40
                 text: "Choose what the button at the top of Notification Center opens:"
                 wrapMode: Text.WordWrap
-                font.family: "Lucida Grande"
+                font.family: root.fontFamily
                 font.pixelSize: 13
                 color: "#000000"
             }
@@ -324,7 +326,7 @@ Scope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.nameFor(row.modelData) + (row.installed ? "" : "  (not installed)")
                                 color: row.selected ? "#ffffff" : (row.installed ? "#000000" : "#808080")
-                                font.family: "Lucida Grande"
+                                font.family: root.fontFamily
                                 font.pixelSize: 13
                                 font.bold: row.selected
                             }
@@ -356,7 +358,7 @@ Scope {
                 Text {
                     anchors.centerIn: parent
                     text: "Done"
-                    font.family: "Lucida Grande"
+                    font.family: root.fontFamily
                     font.pixelSize: 13
                     color: "#000000"
                 }

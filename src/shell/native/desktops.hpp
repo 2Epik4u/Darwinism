@@ -11,6 +11,7 @@
 class Desktops : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QString screenName READ screenName WRITE setScreenName NOTIFY screenNameChanged)
     Q_PROPERTY(int count READ count NOTIFY changed)
     Q_PROPERTY(int current READ current NOTIFY changed)
     // In points; also the offset from one desktop to the next.
@@ -22,6 +23,8 @@ class Desktops : public QObject
   public:
     explicit Desktops(QObject* parent = nullptr);
 
+    QString screenName() const;
+    void setScreenName(const QString& name);
     int count() const;
     int current() const;
     qreal screenWidth() const;
@@ -50,6 +53,7 @@ class Desktops : public QObject
     Q_INVOKABLE void closeWindow(int id);
 
   signals:
+    void screenNameChanged();
     void changed();
     void gapClosed();
     void titlebarHoveredChanged();
@@ -61,6 +65,7 @@ class Desktops : public QObject
     CompositorSocket compositor;
 
     // -1 until the compositor has answered.
+    QString targetScreenName;
     int screenId = -1;
     int desktopCount = 1;
     int currentDesktop = 0;

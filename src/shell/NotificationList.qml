@@ -70,14 +70,61 @@ PanelWindow {
         }
     }
 
-    property real shown: open ? 1 : 0
+    property bool scrubbing: false
+    property real scrubProgress: 0
+    property real scrubPeak: 0
+    property real scrubMin: 1
+    property real shown: scrubbing ? scrubProgress : (open ? 1 : 0)
     Behavior on shown {
+        enabled: !list.scrubbing
         NumberAnimation {
             duration: list.motion.kind === "none" ? 0 : (list.motion.duration_ms ?? 200)
             easing.type: ThemeValues.easing(list.motion.curve)
         }
     }
-    readonly property bool showing: shown > 0
+    readonly property bool showing: shown > 0 || scrubbing
+
+    function fingerDeltaX(event) {
+        const px = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x * 0.5
+        const py = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * 0.5
+        if (Math.abs(px) <= Math.abs(py) || px === 0) {
+            return 0
+        }
+        return px
+    }
+
+    function beginScrub(initialProgress) {
+        scrubProgress = initialProgress
+        scrubPeak = initialProgress
+        scrubMin = initialProgress
+        scrubbing = true
+    }
+
+    function stepScrub(pixelDeltaX) {
+        scrubProgress = Math.max(0, Math.min(1, scrubProgress - pixelDeltaX / list.panelWidth))
+        scrubPeak = Math.max(scrubPeak, scrubProgress)
+        scrubMin = Math.min(scrubMin, scrubProgress)
+    }
+
+    function endScrub() {
+        if (!scrubbing) {
+            return
+        }
+        if (!open) {
+            const reversed = (scrubPeak - scrubProgress) > 0.08
+            open = !reversed && scrubProgress >= 0.25
+        } else {
+            const reversed = (scrubProgress - scrubMin) > 0.08
+            open = reversed || scrubProgress > 0.75
+        }
+        scrubbing = false
+    }
+
+    Timer {
+        id: scrubQuiet
+        interval: 120
+        onTriggered: list.endScrub()
+    }
     // Pushed aside, the desktop uncovers the list from the first frame of its
     // slide, so the list's window is kept made, drawing nothing and letting
     // the pointer through while the list is shut: made as the slide began,
@@ -89,7 +136,7 @@ PanelWindow {
         target: list
     }
     mask: Region {
-        item: list.open && list.isMojaveStyle ? outsideCatcher : shownPart
+        item: shownPart
     }
 
     // Ignores reserved room (or it would end above the dock); shell.qml keeps
@@ -97,14 +144,13 @@ PanelWindow {
     anchors {
         top: true
         bottom: true
-        left: list.isMojaveStyle
         right: true
     }
     margins.top: theme.panel?.height ?? 0
-    implicitWidth: list.isMojaveStyle ? (screen?.width ?? 1920) : list.panelWidth
+    implicitWidth: list.panelWidth
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "desktop-notifications"
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: list.showing && list.isMojaveStyle ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: list.open && list.isMojaveStyle ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
@@ -144,22 +190,7 @@ PanelWindow {
         elide: Text.ElideRight
     }
 
-    // Click outside the Mojave sidebar (or press Escape) to dismiss it.
-    Item {
-        id: outsideCatcher
-        anchors.fill: parent
-        focus: list.open && list.isMojaveStyle
-        Keys.onEscapePressed: list.open = false
-
-        MouseArea {
-            visible: list.open && list.isMojaveStyle
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            anchors.right: shownPart.left
-            onPressed: list.open = false
-        }
-    }
+    Keys.onEscapePressed: list.open = false
 
     // The part of the list in view, from its inner edge to the screen's.
     // Sliding, the whole list moves with it; pushed aside, the desktop's
@@ -177,6 +208,31 @@ PanelWindow {
             x: list.pushes ? -(list.panelWidth - shownPart.width) : 0
             width: list.panelWidth
             height: parent.height
+
+            WheelHandler {
+                enabled: list.open && list.isMojaveStyle
+                grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromAnything
+                onWheel: event => {
+                    const dx = list.fingerDeltaX(event)
+                    if (dx === 0) {
+                        return
+                    }
+                    if (!list.scrubbing) {
+                        if (dx <= 0) {
+                            return
+                        }
+                        list.beginScrub(1)
+                    }
+                    list.stepScrub(dx)
+                    if (event.phase === Qt.ScrollEnd) {
+                        scrubQuiet.stop()
+                        list.endScrub()
+                    } else {
+                        scrubQuiet.restart()
+                    }
+                    event.accepted = true
+                }
+            }
 
             Fill {
                 anchors.fill: parent

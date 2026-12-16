@@ -32,6 +32,8 @@ class WindowPictures : public QObject
     Q_PROPERTY(int delayMs MEMBER delayAfterMinimizing NOTIFY settingsChanged)
     // Counts up whenever a picture comes or goes.
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    // Optional output name to scope takeOverview to one display.
+    Q_PROPERTY(QString screenName MEMBER targetScreenName NOTIFY settingsChanged)
 
   public:
     explicit WindowPictures(QObject* parent = nullptr);
@@ -99,6 +101,8 @@ class WindowPictures : public QObject
     QVariantList overviewWindows;
     QMap<int, QVariantMap> overviewScreens;
     QVariantMap overviewDesktops;
+    QString targetScreenName;
+    int targetOutputId = -1;
     int overviewPicturesAwaited = 0;
     // Gives each overview's pictures new addresses.
     int overviewNumber = 0;

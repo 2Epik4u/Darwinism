@@ -44,11 +44,21 @@ static QString helvetica(bool bold)
         const QStringList want{QStringLiteral("Helvetica Neue"), QStringLiteral("Helvetica"), QStringLiteral("Nimbus Sans"),
                                QStringLiteral("Nimbus Sans L"), QStringLiteral("TeX Gyre Heros"), QStringLiteral("Arimo"),
                                QStringLiteral("Liberation Sans"), QStringLiteral("FreeSans")};
-        for (const QString &w : want)
-            if (QFontInfo(QFont(w)).family().startsWith(w)) {
+        for (const QString &w : want) {
+            if (!QFontInfo(QFont(w)).family().startsWith(w))
+                continue;
+            // Legacy suitcase fonts (e.g. Helvetica.dfont) match by family name
+            // but produce empty outlines in QPainterPath::addText.
+            QFont probeFont(w);
+            probeFont.setBold(bold);
+            probeFont.setPixelSize(48);
+            QPainterPath probe;
+            probe.addText(0, 0, probeFont, QStringLiteral("DEC16"));
+            if (!probe.boundingRect().isEmpty()) {
                 f = w;
                 break;
             }
+        }
         if (f.isEmpty())
             f = boldFamily();
     }
@@ -88,12 +98,44 @@ static void drawMiniMonth(QPainter &p, const QDate &first, qreal left, qreal top
     }
 }
 
+static bool mojaveIcon();
+
 static QImage loadBlankIcon()
 {
     const QIcon icon = QIcon::fromTheme(QStringLiteral("darwinism-ical-blank"));
-    if (icon.isNull())
-        return {};
-    return icon.pixmap(512, 512).toImage();
+    if (!icon.isNull()) {
+        QImage img = icon.pixmap(512, 512).toImage();
+        img.setDevicePixelRatio(1.0);
+        if (img.size() == QSize(512, 512))
+            return img;
+    }
+    const QString themesRoot = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + QStringLiteral("/darwinism/themes");
+    const QStringList order = mojaveIcon()
+        ? QStringList{QStringLiteral("mojave"), QStringLiteral("mojave-dark"),
+                      QStringLiteral("sea-lion"), QStringLiteral("sea-lion-dark")}
+        : QStringList{QStringLiteral("sea-lion"), QStringLiteral("sea-lion-dark"),
+                      QStringLiteral("mojave"), QStringLiteral("mojave-dark")};
+    for (const QString& theme : order) {
+        const QDir iconsDir(themesRoot + QLatin1Char('/') + theme + QStringLiteral("/share/icons"));
+        for (const QString& sub : iconsDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            for (const QString& sz : {QStringLiteral("512x512"), QStringLiteral("256x256"), QStringLiteral("128x128")}) {
+                const QString p = iconsDir.filePath(sub + QLatin1Char('/') + sz + QStringLiteral("/apps/darwinism-ical-blank.png"));
+                if (QFileInfo::exists(p)) {
+                    QImage img(p);
+                    if (!img.isNull())
+                        return img.scaled(512, 512, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                }
+            }
+        }
+    }
+    if (!icon.isNull()) {
+        QImage img = icon.pixmap(512, 512).toImage();
+        img.setDevicePixelRatio(1.0);
+        if (!img.isNull())
+            return img.scaled(512, 512, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    return {};
 }
 
 static QImage drawLeopard(const QDate &date)
@@ -320,7 +362,10 @@ bool DateIcon::updateLauncher(QString *iconPath)
                     themeDirs << l;
     }
     const QString stamp = dir + QStringLiteral("/done");
-    const QString done = stem + QLatin1Char('\n') + name + QLatin1Char('\n') + themeDirs.join(QLatin1Char('\n'));
+    const bool hasBlank = !loadBlankIcon().isNull();
+    const QString done = stem + QLatin1Char('\n') + name + QLatin1Char('\n')
+        + (hasBlank ? QStringLiteral("blank-v2") : QStringLiteral("fallback")) + QLatin1Char('\n')
+        + themeDirs.join(QLatin1Char('\n'));
     {
         QFile f(stamp);
         if (f.open(QIODevice::ReadOnly) && QString::fromUtf8(f.readAll()) == done && QFileInfo::exists(png)
@@ -328,7 +373,7 @@ bool DateIcon::updateLauncher(QString *iconPath)
             return true;
     }
 
-    if (!QFileInfo::exists(png) && !draw(today, 512).save(png))
+    if (!draw(today, 512).save(png))
         return false;
     for (const QString &old : QDir(dir).entryList({QStringLiteral("ical-*.png")}, QDir::Files))
         if (dir + QLatin1Char('/') + old != png)
@@ -392,6 +437,7 @@ bool DateIcon::updateLauncher(QString *iconPath)
     const QString content = lines.join(QLatin1Char('\n'));
     const QString userApps = data + QStringLiteral("/applications");
     QDir().mkpath(userApps);
+    QFile::remove(userApps + QStringLiteral("/mavernix-ical.desktop"));
     const QString target = userApps + QStringLiteral("/darwinism-ical.desktop");
     QFile cur(target);
     if (cur.open(QIODevice::ReadOnly) && QString::fromUtf8(cur.readAll()) == content)

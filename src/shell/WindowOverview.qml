@@ -290,6 +290,7 @@ PanelWindow {
     WindowPictures {
         id: pictures
         folder: Quickshell.env("XDG_RUNTIME_DIR") + "/darwinism/window-pictures"
+        screenName: overview.screen?.name ?? ""
     }
     Connections {
         target: pictures
@@ -352,6 +353,7 @@ PanelWindow {
 
     Desktops {
         id: desktops
+        screenName: overview.screen?.name ?? ""
         // Its windows have been moved away, so the last one is now empty.
         onGapClosed: overview.setDesktopCount(Math.max(1, overview.configuredDesktops - 1))
     }

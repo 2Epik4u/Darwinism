@@ -4,6 +4,7 @@
 #include <QVector>
 
 class QAudioOutput;
+class QMediaDevices;
 class QMediaPlayer;
 
 class Player : public QObject {
@@ -44,6 +45,7 @@ signals:
     void positionChanged(qint64 ms);
     void durationChanged(qint64 ms);
     void modesChanged();
+    void volumeChanged(float volume);
     void upNextChanged();
     void failed(const QString &message);
 
@@ -53,9 +55,12 @@ private:
     int nextIndex(int dir) const;
     void finished();
     void reshuffle();
+    void rebindAudioOutput(bool restorePlayback);
 
     QMediaPlayer *m_player;
     QAudioOutput *m_audio;
+    QMediaDevices *m_devices;
+    bool m_recovering = false;
     QVector<int> m_queue;
     QVector<int> m_order;
     int m_pos = -1;

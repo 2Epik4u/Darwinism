@@ -1,6 +1,7 @@
 #include "Cider.h"
 #include "ITunes.h"
 #include "Library.h"
+#include "Mpris.h"
 
 #include "AquaApp.h"
 #include "AquaTheme.h"
@@ -116,6 +117,14 @@ int main(int argc, char **argv)
         return 1;
     }
     ITunesWindow *w = ITunesWindow::instance();
+#ifdef HAVE_DBUS
+    auto *mpris = new MprisService(&app);
+    QObject::connect(mpris, &MprisService::raiseRequested, w, [w] {
+        w->show();
+        w->raise();
+        w->activateWindow();
+    });
+#endif
     auto open = [w](const QStringList &list) {
         w->show();
         w->raise();

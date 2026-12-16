@@ -152,7 +152,7 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
 
     auto* sync_sddm = new QPushButton(word("theme_login_screen", "Use This Look on Login Screen"));
     sync_sddm->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    connect(sync_sddm, &QPushButton::clicked, this, [desktop, problem]() {
+    connect(sync_sddm, &QPushButton::clicked, this, [&choices, desktop, problem]() {
         const QString name = desktop->currentData().toString();
         const bool seaLion = name.startsWith(QLatin1String("sea-lion"));
         const QString sddmTheme = seaLion ? QStringLiteral("darwinism-sea-lion") : QStringLiteral("darwinism");
@@ -162,6 +162,16 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
         const QString sddmDir = QStringLiteral("/usr/share/sddm/themes/%1").arg(sddmTheme);
         QString bgFile;
         QStringList copyCmds;
+        QStringList bgCandidates;
+        const QString chosenPic = choices.value(QStringLiteral("desktop"), QStringLiteral("picture")).toString();
+        if (!chosenPic.isEmpty())
+        {
+            if (QFileInfo(chosenPic).isAbsolute())
+                bgCandidates << chosenPic;
+            else if (!themeDir.isEmpty())
+                bgCandidates << (themeDir + QLatin1Char('/') + chosenPic)
+                             << (themeDir + QStringLiteral("/wallpapers/") + chosenPic);
+        }
         if (!themeDir.isEmpty())
         {
             for (const char* f : {"login-sleep.png", "login-restart.png", "login-shutdown.png"})
@@ -170,21 +180,33 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
                 if (QFileInfo::exists(src))
                     copyCmds << QStringLiteral("cp -f '%1' '%2/%3'").arg(src, sddmDir, QLatin1String(f));
             }
-            for (const QString& cand : {themeDir + QStringLiteral("/images/login-wallpaper.png"),
-                                        themeDir + QStringLiteral("/images/login-wallpaper.jpg"),
-                                        themeDir + QStringLiteral("/wallpapers/Mojave.jpg")})
+            const QVariantMap themeBg = choices.themeTable(QStringLiteral("desktop")).value(QStringLiteral("background")).toMap();
+            const QString themeImg = themeBg.value(QStringLiteral("image")).toString();
+            if (!themeImg.isEmpty())
+                bgCandidates << (QFileInfo(themeImg).isAbsolute() ? themeImg : themeDir + QLatin1Char('/') + themeImg);
+            bgCandidates << (themeDir + QStringLiteral("/images/login-wallpaper.png"))
+                         << (themeDir + QStringLiteral("/images/login-wallpaper.jpg"))
+                         << (themeDir + QStringLiteral("/wallpapers/Mojave Day.jpg"))
+                         << (themeDir + QStringLiteral("/wallpapers/Mojave Night.jpg"))
+                         << (themeDir + QStringLiteral("/wallpapers/Mojave.jpg"))
+                         << (themeDir + QStringLiteral("/wallpapers/Galaxy.jpg"))
+                         << (themeDir + QStringLiteral("/wallpapers/Wave.jpg"));
+        }
+        for (const QString& cand : bgCandidates)
+        {
+            if (QFileInfo::exists(cand))
             {
-                if (QFileInfo::exists(cand))
-                {
-                    bgFile = QStringLiteral("login-wallpaper.") + QFileInfo(cand).suffix();
-                    copyCmds << QStringLiteral("cp -f '%1' '%2/%3'").arg(cand, sddmDir, bgFile);
-                    break;
-                }
+                bgFile = QStringLiteral("login-wallpaper.") + QFileInfo(cand).suffix();
+                QString escaped = cand;
+                escaped.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+                copyCmds << QStringLiteral("cp -f '%1' '%2/%3'").arg(escaped, sddmDir, bgFile);
+                break;
             }
         }
         const QString confUpdate = bgFile.isEmpty()
             ? QString()
-            : QStringLiteral(" && sed -i 's|^background=.*|background=%1|' '%2/theme.conf'").arg(bgFile, sddmDir);
+            : QStringLiteral(" && sed -i 's|^background=.*|background=%1/%2|; s|^blur=.*|blur=%3|' '%1/theme.conf'")
+                  .arg(sddmDir, bgFile, seaLion ? QStringLiteral("0.55") : QStringLiteral("0.0"));
         const QString script = QStringLiteral(
             "mkdir -p /etc/sddm.conf.d && printf '[Theme]\\nCurrent=%1\\n' > /etc/sddm.conf.d/darwinism.conf%2%3")
             .arg(sddmTheme,

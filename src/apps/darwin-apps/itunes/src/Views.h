@@ -188,6 +188,7 @@ private:
     QTimer m_tick;
     QElapsedTimer m_clock;
     QHash<QString, QImage> m_cards;
+    QPixmap m_bgCache;
     QVector<Slot> m_slots;
     int m_wheel = 0;
     bool m_dragging = false;

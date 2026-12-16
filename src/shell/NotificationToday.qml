@@ -873,11 +873,26 @@ Item {
             width: parent ? parent.width : 336
             height: 76
 
+            property string cityText: "Locating..."
             property string tempText: "--°"
             property string descText: "Loading..."
             property string iconText: "⛅"
+            property real lat: NaN
+            property real lon: NaN
 
-            function fetchWeather() {
+            function describeWeather(c) {
+                if (c === 0) return { icon: "☀️", desc: "Clear" }
+                if (c <= 3) return { icon: "⛅", desc: "Partly Cloudy" }
+                if (c === 45 || c === 48) return { icon: "🌫️", desc: "Fog" }
+                if (c <= 67) return { icon: "🌧️", desc: "Rain" }
+                if (c <= 77) return { icon: "❄️", desc: "Snow" }
+                if (c <= 82) return { icon: "🌧️", desc: "Showers" }
+                if (c <= 86) return { icon: "❄️", desc: "Snow Showers" }
+                return { icon: "⛈️", desc: "Thunderstorm" }
+            }
+
+            function fetchForecast() {
+                if (isNaN(lat) || isNaN(lon)) return
                 const xhr = new XMLHttpRequest()
                 xhr.onreadystatechange = function() {
                     if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
@@ -885,18 +900,55 @@ Item {
                             const cur = JSON.parse(xhr.responseText).current
                             if (cur) {
                                 tempText = Math.round(cur.temperature_2m) + "°"
-                                const c = cur.weather_code
-                                iconText = c === 0 ? "☀️" : (c <= 3 ? "⛅" : (c <= 67 ? "🌧️" : "❄️"))
-                                descText = c === 0 ? "Clear" : (c <= 3 ? "Partly Cloudy" : (c <= 67 ? "Rain" : "Snow"))
+                                const info = describeWeather(cur.weather_code)
+                                iconText = info.icon
+                                descText = info.desc
                             }
                         } catch (e) {}
                     }
                 }
-                xhr.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=40.18&longitude=44.51&current=temperature_2m,weather_code&timezone=auto")
+                xhr.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code&timezone=auto")
                 xhr.send()
             }
 
-            Component.onCompleted: fetchWeather()
+            function locateAndFetch(fallback) {
+                const url = fallback ? "https://ipwho.is/" : "https://get.geojs.io/v1/ip/geo.json"
+                const xhr = new XMLHttpRequest()
+                xhr.onreadystatechange = function() {
+                    if (xhr.readyState !== XMLHttpRequest.DONE) return
+                    if (xhr.status === 200) {
+                        try {
+                            const d = JSON.parse(xhr.responseText)
+                            const parsedLat = Number(d.latitude)
+                            const parsedLon = Number(d.longitude)
+                            if (!isNaN(parsedLat) && !isNaN(parsedLon) && d.city) {
+                                cityText = String(d.city)
+                                lat = parsedLat
+                                lon = parsedLon
+                                fetchForecast()
+                                return
+                            }
+                        } catch (e) {}
+                    }
+                    if (!fallback) {
+                        locateAndFetch(true)
+                    } else {
+                        cityText = "Location Unavailable"
+                        descText = "Offline"
+                    }
+                }
+                xhr.open("GET", url)
+                xhr.send()
+            }
+
+            Component.onCompleted: locateAndFetch(false)
+
+            Timer {
+                interval: 15 * 60 * 1000
+                running: true
+                repeat: true
+                onTriggered: isNaN(weatherRoot.lat) ? weatherRoot.locateAndFetch(false) : weatherRoot.fetchForecast()
+            }
 
             Row {
                 anchors.left: parent.left
@@ -906,7 +958,7 @@ Item {
                 Text { text: weatherRoot.iconText; font.pixelSize: 28; anchors.verticalCenter: parent.verticalCenter }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    Text { text: "Yerevan"; color: today.fgPrimary; font.family: today.fontFamily; font.pixelSize: 13; font.bold: true }
+                    Text { text: weatherRoot.cityText; color: today.fgPrimary; font.family: today.fontFamily; font.pixelSize: 13; font.bold: true }
                     Text { text: weatherRoot.descText; color: today.fgSecondary; font.family: today.fontFamily; font.pixelSize: 11 }
                 }
             }

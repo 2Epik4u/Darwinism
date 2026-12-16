@@ -30,11 +30,13 @@ int main(int argc, char** argv)
     {
         QIcon::setThemeName(icon_theme);
     }
-    // The theme's interface face, as in the shell; else the toolkit's.
+    // The user's chosen font or the theme's interface face, as in the shell; else the toolkit's.
+    const QString chosen_font = choices.value(QStringLiteral("theme"), QStringLiteral("font_family")).toString().trimmed();
     const QVariantMap face = choices.themeTable(QStringLiteral("fonts")).value(QStringLiteral("interface")).toMap();
-    if (face.contains(QStringLiteral("family")))
+    const QString family = !chosen_font.isEmpty() ? chosen_font : face.value(QStringLiteral("family")).toString().trimmed();
+    if (!family.isEmpty())
     {
-        QFont font(face.value(QStringLiteral("family")).toString());
+        QFont font(family);
         font.setPixelSize(face.value(QStringLiteral("size"), 13).toInt());
         QApplication::setFont(font);
     }

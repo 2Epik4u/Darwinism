@@ -30,6 +30,16 @@ ShellRoot {
         const screens = Quickshell.screens
         return screens.find(screen => screen.name === wanted) ?? screens[0] ?? null
     }
+    property var dockScreen: mainScreen
+    onMainScreenChanged: dockScreen = mainScreen
+
+    readonly property string focusedScreenName: {
+        const active = ToplevelManager.activeToplevel
+        if (active && active.screens && active.screens.length > 0) {
+            return active.screens[0].name
+        }
+        return mainScreen ? mainScreen.name : ""
+    }
 
     // X11 programs, games above all, take the main screen for their own.
     MainScreen {
@@ -149,6 +159,83 @@ ShellRoot {
         choices: userChoices
     }
 
+    // Click outside the Notification Center sidebar to dismiss it.
+    PanelWindow {
+        screen: shell.mainScreen
+        visible: notificationList.open
+        anchors {
+            top: true
+            bottom: true
+            left: true
+            right: true
+        }
+        margins.top: shell.settings.theme.panel?.height ?? 0
+        margins.right: notificationList.panelWidth
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "darwinism-notifications-outside"
+        WlrLayershell.layer: WlrLayer.Overlay
+        color: "transparent"
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: notificationList.open = false
+        }
+    }
+
+    // Thin right-edge sensor for two-finger trackpad swipe left to pull the
+    // sidebar out 1:1.
+    PanelWindow {
+        screen: shell.mainScreen
+        visible: notificationList.isMojaveStyle && !notificationList.open
+        anchors {
+            top: true
+            bottom: true
+            right: true
+        }
+        margins.top: shell.settings.theme.panel?.height ?? 0
+        implicitWidth: 6
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "darwinism-notifications-edge"
+        WlrLayershell.layer: WlrLayer.Overlay
+        color: "transparent"
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+        }
+
+        WheelHandler {
+            enabled: notificationList.isMojaveStyle && !notificationList.open
+            onWheel: event => {
+                const dx = notificationList.fingerDeltaX(event)
+                if (dx === 0) {
+                    return
+                }
+                if (!notificationList.scrubbing) {
+                    if (dx >= 0) {
+                        return
+                    }
+                    notificationList.beginScrub(0)
+                }
+                notificationList.stepScrub(dx)
+                if (event.phase === Qt.ScrollEnd) {
+                    notificationEdgeScrubQuiet.stop()
+                    notificationList.endScrub()
+                } else {
+                    notificationEdgeScrubQuiet.restart()
+                }
+                event.accepted = true
+            }
+        }
+    }
+
+    Timer {
+        id: notificationEdgeScrubQuiet
+        interval: 120
+        onTriggered: notificationList.endScrub()
+    }
+
     Classic {
         id: classic
         userChoices: userChoices
@@ -195,17 +282,30 @@ ShellRoot {
         outputVolume: outputVolume
     }
 
-    Panel {
-        screen: shell.mainScreen
-        settings: shell.settings
-        applicationMenu: applicationMenu
-        confirmDialog: confirmDialog
-        outputVolume: outputVolume
-        shell: shell
-        extensions: extensions
-        choices: userChoices
-        // Out of sight while a full-screen overlay covers the screen.
-        concealed: appGrid.open || windowOverview.showing
+    Variants {
+        id: panelVariants
+        readonly property var rootShell: shell
+        readonly property var rootApplicationMenu: applicationMenu
+        readonly property var rootConfirmDialog: confirmDialog
+        readonly property var rootOutputVolume: outputVolume
+        readonly property var rootExtensions: extensions
+        model: Quickshell.screens
+        Panel {
+            required property var modelData
+            screen: modelData
+            settings: panelVariants.rootShell.settings
+            applicationMenu: panelVariants.rootApplicationMenu
+            confirmDialog: panelVariants.rootConfirmDialog
+            outputVolume: panelVariants.rootOutputVolume
+            shell: panelVariants.rootShell
+            extensions: panelVariants.rootExtensions
+            choices: userChoices
+            isActiveDisplay: panelVariants.rootShell.focusedScreenName === ""
+                ? (modelData === panelVariants.rootShell.mainScreen)
+                : (modelData.name === panelVariants.rootShell.focusedScreenName)
+            // Out of sight while a full-screen overlay covers the screen.
+            concealed: (modelData === panelVariants.rootShell.mainScreen) && (appGrid.open || windowOverview.showing)
+        }
     }
 
     AppGrid {
@@ -379,14 +479,39 @@ ShellRoot {
 
     Dock {
         id: dock
-        screen: shell.mainScreen
+        screen: shell.dockScreen ?? shell.mainScreen
         settings: shell.settings
         shell: shell
         classic: classic
         choices: userChoices
         sounds: sounds
+        banners: banners
         confirmDialog: confirmDialog
         // In front of overlays that reach down behind it.
         raised: appGrid.open || notificationList.showing || windowOverview.showing
+    }
+
+    Variants {
+        model: Quickshell.screens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: Quickshell.screens.length > 1 && modelData !== (shell.dockScreen ?? shell.mainScreen)
+            anchors { left: true; right: true; bottom: true }
+            implicitHeight: 2
+            exclusionMode: ExclusionMode.Ignore
+            exclusiveZone: 0
+            WlrLayershell.namespace: "darwinism-dock-edge"
+            WlrLayershell.layer: WlrLayer.Overlay
+            color: "transparent"
+            Rectangle { anchors.fill: parent; color: "#01000000" }
+            HoverHandler {
+                onHoveredChanged: {
+                    if (hovered && shell.dockScreen !== modelData) {
+                        shell.dockScreen = modelData
+                    }
+                }
+            }
+        }
     }
 }

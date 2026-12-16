@@ -47,7 +47,7 @@ Row {
     // The active window's application name, from its desktop entry if any.
     readonly property string activeApplicationName: {
         if (showsDesktopMenus) {
-            return panel.shell?.desktopName ?? desktopMenus.name ?? ""
+            return panel.shell?.desktopName ?? desktopMenus?.name ?? ""
         }
         const window = ToplevelManager.activeToplevel
         if (window === null) {
@@ -60,7 +60,7 @@ Row {
     // the config's [desktop_menus] (docs/configuration.md). An entry runs a
     // command, asking first if it has a `confirm` table, or one of the shell's
     // actions (shell.qml, run()); one with neither is shown disabled.
-    readonly property var desktopMenus: panel.settings.config.desktop_menus ?? null
+    readonly property var desktopMenus: panel.settings?.config?.desktop_menus ?? null
     readonly property bool showsDesktopMenus:
         desktopMenus !== null && ToplevelManager.activeToplevel === null
 

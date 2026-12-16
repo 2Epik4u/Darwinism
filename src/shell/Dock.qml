@@ -28,6 +28,7 @@ PanelWindow {
 
     // The shell's root, which a tile can ask to `run(action)`.
     property var shell: null
+    property var banners: null
     // While raised the dock is above everything, the application grid included.
     property bool raised: false
     // With window reflections the glass is a surface of its own in the
@@ -430,6 +431,37 @@ PanelWindow {
     Component.onCompleted: {
         keepMinimizeOrder()
         StartProgram.onStarted(launchListener)
+    }
+
+    LauncherBadges {
+        id: launcherBadges
+    }
+
+    function badgeCountFor(entry, appId) {
+        launcherBadges.revision
+        const entryId = entry?.id ?? ""
+        const launcher = launcherBadges.countFor(entryId, appId)
+        if (launcher >= 0) {
+            return launcher
+        }
+        if (banners === null) {
+            return 0
+        }
+        const norm = s => (s ?? "").toLowerCase().replace(/\.desktop$/, "")
+        const targetId = norm(entryId)
+        const targetApp = norm(appId)
+        const targetName = norm(entry?.name)
+        let count = 0
+        for (const n of banners.kept) {
+            const d = norm(n.desktopEntry)
+            const a = norm(n.appName)
+            if ((targetId !== "" && (d === targetId || a === targetId))
+                || (targetApp !== "" && (d === targetApp || a === targetApp))
+                || (targetName !== "" && (d === targetName || a === targetName))) {
+                count++
+            }
+        }
+        return count
     }
 
     // --- Minimised windows' pictures ---------------------------------------------
@@ -1127,15 +1159,14 @@ PanelWindow {
         }
     }
 
+    readonly property real shelfOpacity: Math.max(0.15, Math.min(1, dock.choices.value("blur", "dock_opacity")
+        ?? dock.settings.theme.blur?.dock_opacity ?? 1))
+
     Loader {
         id: shelf
         visible: !dock.windowReflections
         // The shelf's finish is independent of the menu bar's translucency.
-        opacity: (dock.choices.value("blur", "dock_shelf") ?? false)
-                 && (dock.choices.value("blur", "dock")
-                  ?? dock.settings.theme.blur?.dock ?? false)
-                 ? Math.max(0, Math.min(1, dock.choices.value("blur", "dock_opacity")
-                    ?? dock.settings.theme.blur?.dock_opacity ?? 1)) : 1
+        opacity: dock.shelfIsSlab ? 1 : dock.shelfOpacity
         x: dock.shelfEdges.left
         width: dock.shelfEdges.right - dock.shelfEdges.left
         height: dock.shelfHeight
@@ -1200,6 +1231,7 @@ PanelWindow {
     Component {
         id: slabShelf
         SlabShelf {
+            surfaceOpacity: dock.shelfOpacity
             looks: Object.assign({}, dock.looks.shelf, {
                 back_outline: dock.choices.value("dock", "rear_outline") ?? dock.looks.shelf.back_outline ?? true
             })
@@ -1405,6 +1437,8 @@ PanelWindow {
 
             entry: place.entry
             appId: place.appId ?? ""
+            badgeCount: (place.window === null && custom === null)
+                ? dock.badgeCountFor(place.entry, place.appId ?? "") : 0
             foreignIconFill: dock.looks.foreign_icon_fill ?? 0.9
             choices: dock.choices
             minimizedWindow: place.window

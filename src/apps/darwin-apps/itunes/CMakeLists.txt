@@ -3,6 +3,7 @@ add_executable(darwinism-itunes
     src/main.cpp
     src/Library.cpp
     src/Player.cpp
+    src/Mpris.cpp
     src/Cider.cpp
     src/Lyrics.cpp
     src/Display.cpp
