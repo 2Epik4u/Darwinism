@@ -64,8 +64,11 @@ PanelWindow {
     signal dragGivenUp()
 
     // Drag state: either dragging to the dock (`draggingToDock`) or reordering /
-    // creating a folder inside the grid (`draggedItem`).
-    property var draggedItem: null
+    // creating a folder inside the grid (`draggedItemId`).
+    property string draggedItemId: ""
+    readonly property var draggedItem: draggedItemId !== ""
+        ? (gridItems.find(it => it.id === draggedItemId) ?? null)
+        : null
     property bool draggingToDock: false
     property real dragPointerX: 0
     property real dragPointerY: 0
@@ -73,10 +76,10 @@ PanelWindow {
     property int dropTargetIndex: -1    // index in gridItems (for "folder") or insertion slot (for "move")
     readonly property var draggedEntry: draggedItem !== null && draggedItem.type === "app" ? draggedItem.entry : null
     readonly property int draggedPage: {
-        if (draggedItem === null) {
+        if (draggedItemId === "") {
             return -1
         }
-        const idx = gridItems.indexOf(draggedItem)
+        const idx = gridItems.findIndex(it => it.id === draggedItemId)
         return idx >= 0 ? Math.floor(idx / perPage) : -1
     }
 
@@ -114,7 +117,7 @@ PanelWindow {
         if (draggingToDock && giveUpDock) {
             dragGivenUp()
         }
-        draggedItem = null
+        draggedItemId = ""
         draggingToDock = false
         dropAction = ""
         dropTargetIndex = -1
@@ -124,10 +127,10 @@ PanelWindow {
     }
 
     function finishGridDrag() {
-        if (draggedItem === null) {
+        if (draggedItemId === "") {
             return
         }
-        const item = draggedItem
+        const itemId = draggedItemId
         const toDock = draggingToDock
         const action = dropAction
         const targetIdx = dropTargetIndex
@@ -136,7 +139,7 @@ PanelWindow {
             dragEnded()
             return
         }
-        const draggedIdx = gridItems.indexOf(item)
+        const draggedIdx = gridItems.findIndex(it => it.id === itemId)
         if (!isSearching && draggedIdx >= 0) {
             if (action === "folder" && targetIdx >= 0) {
                 applyFolderDrop(draggedIdx, targetIdx)
@@ -154,7 +157,7 @@ PanelWindow {
         const fid = openFolder?.id ?? ""
         const out = folderDragOutside
         const dropIdx = folderDropIndex
-        const fromIdx = openFolder ? openFolder.entries.indexOf(entry) : -1
+        const fromIdx = openFolder ? openFolder.appIds.indexOf(entry.id) : -1
         folderDraggedEntry = null
         folderDragOutside = false
         folderDropIndex = -1
@@ -527,12 +530,18 @@ PanelWindow {
     }
 
     function updateGridDropTarget(screenX, screenY) {
-        if (draggedItem === null || isSearching) {
+        if (draggedItemId === "" || isSearching) {
             dropAction = ""
             dropTargetIndex = -1
             return
         }
-        const draggedIdx = gridItems.indexOf(draggedItem)
+        const draggedIdx = gridItems.findIndex(it => it.id === draggedItemId)
+        const dragged = draggedIdx >= 0 ? gridItems[draggedIdx] : null
+        if (dragged === null) {
+            dropAction = ""
+            dropTargetIndex = -1
+            return
+        }
         const pageStart = page * perPage
         const pageEnd = Math.min(gridItems.length, pageStart + perPage)
         const firstCellX = cellXForColumn(0)
@@ -544,7 +553,7 @@ PanelWindow {
         const candidateIdx = Math.min(pageEnd, pageStart + slotOnPage)
 
         // Check if pointer is close to an existing icon center on this page (for folder creation/add).
-        if (draggedItem.type === "app" && candidateIdx < pageEnd && candidateIdx !== draggedIdx) {
+        if (dragged.type === "app" && candidateIdx < pageEnd && candidateIdx !== draggedIdx) {
             const centerX = cellXForColumn(col) + scaledColumnPitch / 2
             const centerY = cellYForRow(row) + scaledIconSize / 2
             if (Math.hypot(screenX - centerX, screenY - centerY) <= scaledIconSize * 0.44) {
@@ -755,70 +764,75 @@ PanelWindow {
             NumberAnimation { duration: grid.open ? grid.openDuration : grid.closeDuration }
         }
 
-        // Watches pointer position and release at the overlay level so a
-        // dragged icon can never get stuck if the cell MouseArea loses grab.
-        PointHandler {
-            id: dragWatcher
-            acceptedButtons: Qt.LeftButton
-            onPointChanged: {
-                if (!active) {
-                    return
-                }
-                const px = point.position.x
-                const py = point.position.y
-                if (grid.draggedItem !== null) {
-                    grid.dragPointerX = px
-                    grid.dragPointerY = py
-                    if (grid.draggedItem.type !== "folder" && py >= content.height - 96) {
-                        edgeTurnTimer.stop()
-                        grid.draggingToDock = true
-                        grid.dropAction = ""
-                        grid.dropTargetIndex = -1
-                        grid.dragMoved(grid.draggedItem.entry, grid.iconFor(grid.draggedItem.entry), px, py)
+        // Watches pointer position and release above all cells/overlays so a
+        // dragged icon can never get stuck if a cell MouseArea loses grab.
+        Item {
+            anchors.fill: parent
+            z: 100
+
+            PointHandler {
+                id: dragWatcher
+                acceptedButtons: Qt.LeftButton
+                onPointChanged: {
+                    if (!active) {
                         return
                     }
-                    if (grid.draggingToDock) {
-                        grid.draggingToDock = false
-                        grid.dragGivenUp()
-                    }
-                    if (!grid.isSearching) {
-                        if (px < 60 && grid.page > 0) {
-                            if (!edgeTurnTimer.running || edgeTurnTimer.direction !== -1) {
-                                edgeTurnTimer.direction = -1
-                                edgeTurnTimer.restart()
-                            }
-                        } else if (px > content.width - 60 && grid.page < grid.pageCount - 1) {
-                            if (!edgeTurnTimer.running || edgeTurnTimer.direction !== 1) {
-                                edgeTurnTimer.direction = 1
-                                edgeTurnTimer.restart()
-                            }
-                        } else {
+                    const px = point.position.x
+                    const py = point.position.y
+                    if (grid.draggedItem !== null) {
+                        grid.dragPointerX = px
+                        grid.dragPointerY = py
+                        if (grid.draggedItem.type !== "folder" && py >= content.height - 96) {
                             edgeTurnTimer.stop()
+                            grid.draggingToDock = true
+                            grid.dropAction = ""
+                            grid.dropTargetIndex = -1
+                            grid.dragMoved(grid.draggedItem.entry, grid.iconFor(grid.draggedItem.entry), px, py)
+                            return
                         }
-                        grid.updateGridDropTarget(px, py)
-                    }
-                } else if (grid.folderDraggedEntry !== null) {
-                    grid.folderDragX = px
-                    grid.folderDragY = py
-                    const ptPanel = content.mapToItem(folderPanel, px, py)
-                    const outside = ptPanel.x < -12 || ptPanel.x > folderPanel.width + 12
-                        || ptPanel.y < -12 || ptPanel.y > folderPanel.height + 12
-                    grid.folderDragOutside = outside
-                    if (outside) {
-                        grid.folderDropIndex = -1
-                    } else {
-                        const ptGrid = content.mapToItem(folderGrid, px, py)
-                        const col = Math.max(0, Math.min(folderOverlay.folderCols - 1, Math.floor(ptGrid.x / folderOverlay.cellW)))
-                        const row = Math.max(0, Math.min(folderOverlay.folderRows - 1, Math.floor(ptGrid.y / folderOverlay.cellH)))
-                        const maxIdx = Math.max(0, (grid.openFolder?.entries.length ?? 1) - 1)
-                        grid.folderDropIndex = Math.max(0, Math.min(maxIdx, row * folderOverlay.folderCols + col))
+                        if (grid.draggingToDock) {
+                            grid.draggingToDock = false
+                            grid.dragGivenUp()
+                        }
+                        if (!grid.isSearching) {
+                            if (px < 60 && grid.page > 0) {
+                                if (!edgeTurnTimer.running || edgeTurnTimer.direction !== -1) {
+                                    edgeTurnTimer.direction = -1
+                                    edgeTurnTimer.restart()
+                                }
+                            } else if (px > content.width - 60 && grid.page < grid.pageCount - 1) {
+                                if (!edgeTurnTimer.running || edgeTurnTimer.direction !== 1) {
+                                    edgeTurnTimer.direction = 1
+                                    edgeTurnTimer.restart()
+                                }
+                            } else {
+                                edgeTurnTimer.stop()
+                            }
+                            grid.updateGridDropTarget(px, py)
+                        }
+                    } else if (grid.folderDraggedEntry !== null) {
+                        grid.folderDragX = px
+                        grid.folderDragY = py
+                        const ptPanel = content.mapToItem(folderPanel, px, py)
+                        const outside = ptPanel.x < -12 || ptPanel.x > folderPanel.width + 12
+                            || ptPanel.y < -12 || ptPanel.y > folderPanel.height + 12
+                        grid.folderDragOutside = outside
+                        if (outside) {
+                            grid.folderDropIndex = -1
+                        } else {
+                            const ptGrid = content.mapToItem(folderGrid, px, py)
+                            const col = Math.max(0, Math.min(folderOverlay.folderCols - 1, Math.floor(ptGrid.x / folderOverlay.cellW)))
+                            const row = Math.max(0, Math.min(folderOverlay.folderRows - 1, Math.floor(ptGrid.y / folderOverlay.cellH)))
+                            const maxIdx = Math.max(0, (grid.openFolder?.entries.length ?? 1) - 1)
+                            grid.folderDropIndex = Math.max(0, Math.min(maxIdx, row * folderOverlay.folderCols + col))
+                        }
                     }
                 }
-            }
-            onActiveChanged: {
-                if (!active) {
-                    grid.finishGridDrag()
-                    grid.finishFolderDrag()
+                onActiveChanged: {
+                    if (!active) {
+                        grid.finishGridDrag()
+                        grid.finishFolderDrag()
+                    }
                 }
             }
         }
@@ -1027,7 +1041,7 @@ PanelWindow {
                                         readonly property real dragStartDistance: 8
                                         property real pressedX: 0
                                         property real pressedY: 0
-                                        readonly property bool dragging: grid.draggedItem === cell.modelData
+                                        readonly property bool dragging: grid.draggedItemId === cell.modelData.id
                                         property bool wasDragged: false
 
                                         onPressed: mouse => {
@@ -1050,11 +1064,11 @@ PanelWindow {
                                                 && Math.hypot(mouse.x - pressedX, mouse.y - pressedY) < dragStartDistance) {
                                                 return
                                             }
-                                            grid.draggedItem = cell.modelData
-                                            wasDragged = true
                                             const point = mapToItem(content, mouse.x, mouse.y)
                                             grid.dragPointerX = point.x
                                             grid.dragPointerY = point.y
+                                            grid.draggedItemId = cell.modelData.id
+                                            wasDragged = true
 
                                             // Dragging an app down to the Dock keeps the existing Dock handoff.
                                             if (!cell.isFolder && point.y >= content.height - 96) {
@@ -1088,12 +1102,15 @@ PanelWindow {
                                                 grid.updateGridDropTarget(point.x, point.y)
                                             }
                                         }
-                                        onReleased: {
-                                            grid.finishGridDrag()
+                                        onReleased: grid.finishGridDrag()
+                                        onPressedChanged: {
+                                            if (!pressed && dragging) {
+                                                grid.finishGridDrag()
+                                            }
                                         }
                                         onCanceled: {
                                             if (dragging) {
-                                                grid.clearDragState(true)
+                                                grid.finishGridDrag()
                                             }
                                         }
                                         onClicked: mouse => {
@@ -1291,7 +1308,8 @@ PanelWindow {
                                     property real px: 0
                                     property real py: 0
                                     property bool wasDragged: false
-                                    readonly property bool dragging: grid.folderDraggedEntry === fCell.modelData
+                                    readonly property bool dragging: grid.folderDraggedEntry !== null
+                                        && grid.folderDraggedEntry.id === fCell.modelData.id
 
                                     onPressed: mouse => {
                                         px = mouse.x
@@ -1328,13 +1346,16 @@ PanelWindow {
                                             grid.folderDropIndex = Math.max(0, Math.min(maxIdx, row * folderOverlay.folderCols + col))
                                         }
                                     }
-                                    onReleased: {
-                                        grid.finishFolderDrag()
+                                    onReleased: grid.finishFolderDrag()
+                                    onPressedChanged: {
+                                        if (!pressed && dragging) {
+                                            grid.finishFolderDrag()
+                                        }
                                     }
                                     onCanceled: {
-                                        grid.folderDraggedEntry = null
-                                        grid.folderDragOutside = false
-                                        grid.folderDropIndex = -1
+                                        if (dragging) {
+                                            grid.finishFolderDrag()
+                                        }
                                     }
                                     onClicked: mouse => {
                                         if (wasDragged || mouse.button === Qt.RightButton) {
