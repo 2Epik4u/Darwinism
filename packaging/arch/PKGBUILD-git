@@ -2,7 +2,7 @@
 
 pkgname=darwinism-git
 _reponame=Darwinism
-pkgver=0.8.3.r0.g0000000
+pkgver=0.9.0.r0.g0000000
 pkgrel=1
 pkgdesc='A lightweight Wayland desktop session with a classic look'
 arch=('x86_64')

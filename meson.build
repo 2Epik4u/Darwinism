@@ -11,7 +11,7 @@
 project(
     'darwinism',
     'cpp',
-    version: '0.8.3',
+    version: '0.9.0',
     license: 'GPL-3.0-or-later',
     meson_version: '>=1.3.0',
     default_options: [
