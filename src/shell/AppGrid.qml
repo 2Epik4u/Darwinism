@@ -1358,7 +1358,7 @@ PanelWindow {
                         id: folderTitleInput
                         visible: grid.isSeaLion
                         x: grid.cellXForColumn(0) + 18
-                        y: 22
+                        y: 34
                         width: parent.width - x - 40
                         horizontalAlignment: TextInput.AlignLeft
                         text: grid.openFolder?.name ?? ""
@@ -1386,8 +1386,8 @@ PanelWindow {
                             ? grid.cellXForColumn(0)
                             : 40
                         y: grid.isSeaLion
-                            ? folderOverlay.titleH + 14
-                            : Math.round((parent.height - height) / 2)
+                            ? folderOverlay.titleH + 22
+                            : Math.round((parent.height - height) / 2) + Math.round(14 * grid.gridScale)
                         columns: folderOverlay.maxCols
                         columnSpacing: 0
                         rowSpacing: 0
