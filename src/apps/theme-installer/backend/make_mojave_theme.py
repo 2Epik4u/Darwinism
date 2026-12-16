@@ -854,11 +854,26 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
         "battery-full-charged": battery_dir / "BatteryChargedAndPlugged.pdf",
         "battery-missing": battery_dir / "BatteryNone.pdf",
     }
+    def pad_vertical(im, pad_1x, scale):
+        p = pad_1x * scale
+        out = Image.new("RGBA", (im.width, im.height + 2 * p), (0, 0, 0, 0))
+        out.paste(im, (0, p), im)
+        return out
+
+    pdf_target_heights = {
+        "bluetooth-active": 15,
+        "bluetooth-disabled": 15,
+        "preferences-system-notifications": 12,
+    }
     status_icons = {}
     for icon_name, src_pdf in pdf_status_sources.items():
-        p1 = render_pdf(src_pdf, 1)
-        p2 = render_pdf(src_pdf, 2)
+        th = pdf_target_heights.get(icon_name)
+        p1 = render_pdf(src_pdf, 1, target_height=th)
+        p2 = render_pdf(src_pdf, 2, target_height=(th * 2 if th else None))
         if p1 is not None and p2 is not None:
+            if icon_name == "preferences-system-notifications":
+                p1 = pad_vertical(p1, 1, 1)
+                p2 = pad_vertical(p2, 1, 2)
             save_pair(tint_mask(p1, palette["panel_text"]), tint_mask(p2, palette["panel_text"]), panel_dir / icon_name)
             status_icons[icon_name] = f"images/panel/{icon_name}.png"
 
@@ -866,6 +881,8 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
     s1 = render_pdf(search_pdf, 1, target_height=13)
     s2 = render_pdf(search_pdf, 2, target_height=26)
     if s1 is not None and s2 is not None:
+        s1 = pad_vertical(s1, 1, 1)
+        s2 = pad_vertical(s2, 1, 2)
         save_pair(tint_mask(s1, palette["panel_text"]), tint_mask(s2, palette["panel_text"]), panel_dir / "edit-find")
         status_icons["edit-find"] = "images/panel/edit-find.png"
 
@@ -970,6 +987,15 @@ def extract_dock_assets(root, catalogs, palette, images_dir):
         strip2 = strip1.resize((128, 640), Image.LANCZOS)
         poof_pair = (strip1, strip2)
     save_pair(stacked_frames(poof_pair[0]), stacked_frames(poof_pair[1]), images_dir / "dock-poof")
+
+    dock_dir = root / "System/Library/CoreServices/Dock.app/Contents/Resources"
+    if (dock_dir / "ecsb_group.png").is_file():
+        app_grid_dir = images_dir / "app_grid"
+        app_grid_dir.mkdir(parents=True, exist_ok=True)
+        for suffix in ("", "@2x"):
+            src = dock_dir / f"ecsb_group{suffix}.png"
+            if src.is_file():
+                shutil.copyfile(src, app_grid_dir / f"folder-icon{suffix}.png")
 
 
 def poof_from_frames(root):
@@ -1724,6 +1750,9 @@ pitch = 15
 center_above_bottom = 111
 color = "#ffffff"
 other_color = "#ffffff38"
+
+[app_grid.folder]
+icon_background = {{ image = "images/app_grid/folder-icon.png" }}
 
 [window_overview]
 drawn_by = "shell"

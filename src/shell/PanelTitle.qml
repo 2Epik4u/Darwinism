@@ -103,13 +103,17 @@ Item {
         // A picture from elsewhere is sized as a square, so an icon theme can pick
         // the right drawing; the theme's own pictures keep their size.
         readonly property bool sized: title.pictureSource !== "" && title.pictureHeight > 0
+        readonly property real dpr: title.panel?.screen?.devicePixelRatio ?? 1
         height: sized ? title.pictureHeight : implicitHeight
         width: sized ? title.pictureHeight : implicitWidth
         sourceSize: sized ? Qt.size(title.pictureHeight, title.pictureHeight) : undefined
+        smooth: true
+        mipmap: true
 
         // Whitened, then colourised, so soft edges keep their alpha. (A mask would
         // make every pixel fully in or out and leave jagged edges.)
         layer.enabled: title.pictureTinted
+        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * dpr)), Math.max(1, Math.ceil(height * dpr)))
         layer.effect: MultiEffect {
             brightness: 1.0
             colorization: 1.0

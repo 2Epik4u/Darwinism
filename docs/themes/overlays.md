@@ -220,6 +220,10 @@ pitch = 18
 center_above_bottom = 100
 color = "#ffffff"              # the current page's dot
 other_color = "#ffffff50"
+
+[app_grid.folder]              # optional: folder tile and open folder sheet
+icon_background = { image = "images/app_grid/folder-icon.png" }                  # optional: any fill behind the 3x3 miniature
+open_background = { image = "images/app_grid/folder-open.png", slice = [40, 40, 40, 40] }  # optional: any fill for the opened folder panel
 ```
 
 The dock tile that opens the grid asks for the icon the config names for it. A theme can give its own picture for an icon name on tiles like that:

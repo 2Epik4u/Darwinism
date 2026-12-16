@@ -1324,6 +1324,37 @@ def copy_app_grid_pictures(resources_dir, images_dir):
                 fail(f"{source} is missing")
             shutil.copyfile(source, target_dir / f"{theme_name}{suffix}.png")
 
+    for suffix in ("", "@2x"):
+        group_src = resources_dir / f"ecsb_group{suffix}.png"
+        if group_src.is_file():
+            shutil.copyfile(group_src, target_dir / f"folder-icon{suffix}.png")
+
+        piece_names = [
+            "top_left", "top", "top_right",
+            "left", "center", "right",
+            "bottom_left", "bottom", "bottom_right",
+        ]
+        piece_paths = [resources_dir / f"ecap_{name}{suffix}.png" for name in piece_names]
+        if all(p.is_file() for p in piece_paths):
+            imgs = {name: Image.open(p).convert("RGBA") for name, p in zip(piece_names, piece_paths)}
+            w0, w1, w2 = imgs["top_left"].width, imgs["top"].width, imgs["top_right"].width
+            h0, h1, h2 = imgs["top_left"].height, imgs["left"].height, imgs["bottom_left"].height
+            canvas = Image.new("RGBA", (w0 + w1 + w2, h0 + h1 + h2), (0, 0, 0, 0))
+            positions = {
+                "top_left": (0, 0),
+                "top": (w0, 0),
+                "top_right": (w0 + w1, 0),
+                "left": (0, h0),
+                "center": (w0, h0),
+                "right": (w0 + w1, h0),
+                "bottom_left": (0, h0 + h1),
+                "bottom": (w0, h0 + h1),
+                "bottom_right": (w0 + w1, h0 + h1),
+            }
+            for name, pos in positions.items():
+                canvas.paste(imgs[name], pos)
+            canvas.save(target_dir / f"folder-open{suffix}.png")
+
 
 def copy_window_overview_pictures(resources_dir, images_dir):
     """Copies the window overview's pictures, at both densities."""
@@ -1791,6 +1822,10 @@ pitch = 15
 center_above_bottom = 111
 color = "#ffffff"
 other_color = "#ffffff30"
+
+[app_grid.folder]
+icon_background = {{ image = "images/app_grid/folder-icon.png" }}
+open_background = {{ image = "images/app_grid/folder-open.png", slice = [40, 40, 40, 40] }}
 
 [window_overview]
 drawn_by = "shell"
