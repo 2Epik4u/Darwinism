@@ -195,6 +195,11 @@ Essentials	b5ae3513618f7d037f58f0ed0c18db6e93b9011ddf700bd707ea7de6853d3524	Syst
 Essentials	faae8bb64b6db43ab413746eff3ad93518bfb7111e677c0e8c53315a19f74414	System/Library/CoreServices/Dock.app/Contents/Resources/ecap_bottom@2x.png
 Essentials	daaf3fe48ee0f84c873656ff693833da0ec85c919e4d82b64689d6e4db558d2d	System/Library/CoreServices/Dock.app/Contents/Resources/ecap_bottom_right.png
 Essentials	8500b9e2bec740a3be82b164edf94729c2d52b7abe6ec89c6b3fc0af83356340	System/Library/CoreServices/Dock.app/Contents/Resources/ecap_bottom_right@2x.png
+Essentials	*	System/Library/CoreServices/Dock.app/Contents/Resources/ecsb_background_tile*.png
+Essentials	*	System/Library/CoreServices/Dock.app/Contents/Resources/ecsb_background_gradient*.png
+Essentials	*	System/Library/CoreServices/Dock.app/Contents/Resources/ecsb_border_top*.png
+Essentials	*	System/Library/CoreServices/Dock.app/Contents/Resources/ecsb_border_bottom*.png
+Essentials	*	System/Library/CoreServices/Dock.app/Contents/Resources/ecsb_arrow_top*.png
 Essentials	44b1f02d2d74cf343ae2e4462bb6b4422c77a60c8dc54d49b63515286d650b76	System/Library/CoreServices/Finder.app/Contents/Info.plist
 Essentials	9a4a3587059f4ef562eef2f6e06bfba1f2f7d2fb75621d8be2163166931f8099	System/Library/CoreServices/Finder.app/Contents/Resources/Finder.icns
 Essentials	67bb137f5b0040b321085a3f484187e64e390ef4bad3955e4e9e1988f8965d27	System/Library/CoreServices/Menu Extras/Battery.menu/Contents/Resources/BatteryCharged.pdf

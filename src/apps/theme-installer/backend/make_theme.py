@@ -1329,6 +1329,18 @@ def copy_app_grid_pictures(resources_dir, images_dir):
         if group_src.is_file():
             shutil.copyfile(group_src, target_dir / f"folder-icon{suffix}.png")
 
+        ecsb_drawer = {
+            "ecsb_background_tile": "folder-tile",
+            "ecsb_background_gradient": "folder-gradient",
+            "ecsb_border_top": "folder-border-top",
+            "ecsb_border_bottom": "folder-border-bottom",
+            "ecsb_arrow_top": "folder-arrow-top",
+        }
+        for src_stem, dst_stem in ecsb_drawer.items():
+            src = resources_dir / f"{src_stem}{suffix}.png"
+            if src.is_file():
+                shutil.copyfile(src, target_dir / f"{dst_stem}{suffix}.png")
+
         piece_names = [
             "top_left", "top", "top_right",
             "left", "center", "right",

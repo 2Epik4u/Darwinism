@@ -95,8 +95,15 @@ PanelWindow {
     readonly property int openFolderCol: openFolderLocalIdx >= 0 ? (openFolderLocalIdx % columns) : 0
     readonly property real openFolderIconX: cellXForColumn(openFolderCol) + scaledColumnPitch / 2
     readonly property real openFolderIconY: cellYForRow(openFolderRow) + scaledIconSize / 2
+    property int lastFolderRow: 0
+    property real lastFolderIconX: width / 2
+    property real lastFolderIconY: height / 2
     onOpenFolderChanged: {
-        if (openFolder === null && openFolderId !== "") {
+        if (openFolder !== null) {
+            lastFolderRow = openFolderRow
+            lastFolderIconX = openFolderIconX
+            lastFolderIconY = openFolderIconY
+        } else if (openFolderId !== "") {
             openFolderId = ""
         }
     }
@@ -1223,7 +1230,7 @@ PanelWindow {
                 readonly property real drawerHeight: Math.min(
                     content.height - 150,
                     titleH + folderRows * cellH + 28)
-                readonly property real naturalDrawerY: grid.cellYForRow(grid.openFolderRow) + grid.scaledRowPitch - 6
+                readonly property real naturalDrawerY: grid.cellYForRow(grid.lastFolderRow) + grid.scaledRowPitch - 6
                 readonly property real seaLionDrawerY: Math.max(
                     grid.scaledGridTop + grid.scaledRowPitch * 0.55,
                     Math.min(naturalDrawerY, content.height - 115 - drawerHeight))
@@ -1260,27 +1267,6 @@ PanelWindow {
                     }
                 }
 
-                // Mavericks upward triangle pointer from the drawer toward the folder icon.
-                Canvas {
-                    visible: grid.isSeaLion && folderOverlay.anim > 0.05
-                    x: Math.round(grid.openFolderIconX - width / 2)
-                    y: Math.round(folderOverlay.seaLionDrawerY - height + 1)
-                    width: 24
-                    height: 12
-                    opacity: folderOverlay.anim
-                    onPaint: {
-                        const ctx = getContext("2d")
-                        ctx.clearRect(0, 0, width, height)
-                        ctx.beginPath()
-                        ctx.moveTo(0, height)
-                        ctx.lineTo(width / 2, 0)
-                        ctx.lineTo(width, height)
-                        ctx.closePath()
-                        ctx.fillStyle = "#1c1f24"
-                        ctx.fill()
-                    }
-                }
-
                 Item {
                     id: folderPanel
                     readonly property real targetW: grid.isSeaLion
@@ -1298,10 +1284,10 @@ PanelWindow {
                     height: grid.isSeaLion ? Math.round(targetH * folderOverlay.anim) : targetH
                     x: grid.isSeaLion
                         ? 0
-                        : targetX + (1 - folderOverlay.anim) * (grid.openFolderIconX - (targetX + targetW / 2))
+                        : targetX + (1 - folderOverlay.anim) * (grid.lastFolderIconX - (targetX + targetW / 2))
                     y: grid.isSeaLion
                         ? targetY
-                        : targetY + (1 - folderOverlay.anim) * (grid.openFolderIconY - (targetY + targetH / 2))
+                        : targetY + (1 - folderOverlay.anim) * (grid.lastFolderIconY - (targetY + targetH / 2))
                     scale: grid.isSeaLion ? 1.0 : (0.3 + 0.7 * folderOverlay.anim)
                     opacity: grid.isSeaLion ? 1.0 : folderOverlay.anim
                     clip: grid.isSeaLion
@@ -1312,18 +1298,59 @@ PanelWindow {
                         onPressed: mouse => mouse.accepted = true
                     }
 
-                    Fill {
-                        visible: grid.isSeaLion && grid.folderLooks.open_background !== undefined
+                    // Mavericks / Sea-Lion Launchpad drawer using extracted ecsb_* depth art
+                    Item {
+                        visible: grid.isSeaLion
                         anchors.fill: parent
-                        fill: grid.folderLooks.open_background ?? ({ color: "#00000000" })
-                        themeDirectory: grid.themeDirectory
-                    }
-                    Rectangle {
-                        visible: grid.isSeaLion && grid.folderLooks.open_background === undefined
-                        anchors.fill: parent
-                        color: ThemeValues.color("#181b20e6")
-                        border.width: 1
-                        border.color: ThemeValues.color("#000000c0")
+
+                        readonly property string agBase: "file://" + grid.themeDirectory + "/images/app_grid/"
+                        readonly property real arrowX: Math.max(24, Math.min(parent.width - 83, Math.round(grid.lastFolderIconX - 29.5)))
+
+                        Image {
+                            id: folderTileImg
+                            anchors.fill: parent
+                            fillMode: Image.Tile
+                            source: parent.agBase + "folder-tile.png"
+                            asynchronous: false
+                        }
+                        Image {
+                            visible: folderTileImg.status === Image.Ready
+                            anchors.fill: parent
+                            source: parent.agBase + "folder-gradient.png"
+                            asynchronous: false
+                        }
+                        Image {
+                            visible: folderTileImg.status === Image.Ready
+                            x: 0; y: 0; width: parent.arrowX; height: 58
+                            source: parent.agBase + "folder-border-top.png"
+                            asynchronous: false
+                        }
+                        Image {
+                            visible: folderTileImg.status === Image.Ready
+                            x: parent.arrowX; y: 0; width: 59; height: 58
+                            source: parent.agBase + "folder-arrow-top.png"
+                            asynchronous: false
+                        }
+                        Image {
+                            visible: folderTileImg.status === Image.Ready
+                            x: parent.arrowX + 59; y: 0; width: Math.max(0, parent.width - (parent.arrowX + 59)); height: 58
+                            source: parent.agBase + "folder-border-top.png"
+                            asynchronous: false
+                        }
+                        Image {
+                            visible: folderTileImg.status === Image.Ready
+                            anchors.bottom: parent.bottom
+                            width: parent.width; height: 52
+                            source: parent.agBase + "folder-border-bottom.png"
+                            asynchronous: false
+                        }
+                        Rectangle {
+                            visible: folderTileImg.status !== Image.Ready
+                            anchors.fill: parent
+                            color: ThemeValues.color("#181b20e6")
+                            border.width: 1
+                            border.color: ThemeValues.color("#000000c0")
+                        }
                     }
                     Rectangle {
                         visible: !grid.isSeaLion
@@ -1339,7 +1366,7 @@ PanelWindow {
                         id: folderTitleInput
                         visible: grid.isSeaLion
                         x: grid.cellXForColumn(0) + 18
-                        y: 12
+                        y: 22
                         width: parent.width - x - 40
                         horizontalAlignment: TextInput.AlignLeft
                         text: grid.openFolder?.name ?? ""
@@ -1367,7 +1394,7 @@ PanelWindow {
                             ? grid.cellXForColumn(0)
                             : Math.round((parent.width - width) / 2)
                         y: grid.isSeaLion
-                            ? folderOverlay.titleH + 6
+                            ? folderOverlay.titleH + 14
                             : Math.round((parent.height - height) / 2)
                         columns: folderOverlay.maxCols
                         columnSpacing: 0
