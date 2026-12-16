@@ -1053,6 +1053,8 @@ PanelWindow {
                                         text: cell.isFolder
                                             ? cell.modelData.name
                                             : ApplicationName.of(cell.modelData.entry, grid.choices)
+                                        opacity: (cell.isThisOpenFolder && grid.isSeaLion && grid.openFolder !== null) ? 0.0 : 1.0
+                                        Behavior on opacity { NumberAnimation { duration: 160 } }
                                         color: ThemeValues.color(grid.looks.label_color ?? "#ffffff")
                                         font.family: grid.theme.fonts.app_grid_label.family
                                         font.pixelSize: Math.round(
@@ -1279,6 +1281,7 @@ PanelWindow {
                         ? folderOverlay.seaLionDrawerY
                         : Math.round((content.height - targetH) / 2) + 12
 
+                    readonly property real startScale: Math.max(0.12, grid.scaledIconSize / Math.max(1, targetH))
                     width: targetW
                     height: grid.isSeaLion ? Math.round(targetH * folderOverlay.anim) : targetH
                     x: grid.isSeaLion
@@ -1287,8 +1290,8 @@ PanelWindow {
                     y: grid.isSeaLion
                         ? targetY
                         : targetY + (1 - folderOverlay.anim) * (grid.lastFolderIconY - (targetY + targetH / 2))
-                    scale: grid.isSeaLion ? 1.0 : (0.3 + 0.7 * folderOverlay.anim)
-                    opacity: grid.isSeaLion ? 1.0 : folderOverlay.anim
+                    scale: grid.isSeaLion ? 1.0 : (startScale + (1.0 - startScale) * folderOverlay.anim)
+                    opacity: grid.isSeaLion ? 1.0 : Math.min(1.0, folderOverlay.anim * 1.4)
                     clip: grid.isSeaLion
 
                     // Consume clicks on the panel itself so they don't close the folder.
@@ -1305,6 +1308,14 @@ PanelWindow {
                         readonly property string agBase: "file://" + grid.themeDirectory + "/images/app_grid/"
                         readonly property real arrowX: Math.max(24, Math.min(parent.width - 83, Math.round(grid.lastFolderIconX - 29.5)))
 
+                        Rectangle {
+                            visible: folderGradientImg.status === Image.Ready
+                            x: 0
+                            y: 22
+                            width: parent.width
+                            height: Math.max(0, parent.height - 44)
+                            color: ThemeValues.color("#00000048")
+                        }
                         Image {
                             id: folderGradientImg
                             x: 0
@@ -1408,10 +1419,25 @@ PanelWindow {
 
                                 readonly property real iconSz: Math.round(grid.scaledIconSize * 0.92)
                                 readonly property real labelBase: Math.round((grid.looks.label_baseline ?? 82) * grid.gridScale * 0.92)
+                                readonly property int miniCol: index % 3
+                                readonly property int miniRow: Math.floor(index / 3)
+                                readonly property int gridCol: index % folderOverlay.maxCols
+                                readonly property int gridRow: Math.floor(index / folderOverlay.maxCols)
+                                readonly property real miniX: folderPanel.targetW * (0.24 + miniCol * 0.26) - 40
+                                readonly property real miniY: folderPanel.targetH * (0.24 + miniRow * 0.26) - folderGrid.y
+                                readonly property real gridX: gridCol * folderOverlay.cellW + folderOverlay.cellW / 2
+                                readonly property real gridY: gridRow * folderOverlay.cellH + iconSz / 2
+                                readonly property real slideX: (!grid.isSeaLion && index < 9)
+                                    ? (1.0 - folderOverlay.anim) * (miniX - gridX) : 0
+                                readonly property real slideY: (!grid.isSeaLion && index < 9)
+                                    ? (1.0 - folderOverlay.anim) * (miniY - gridY) : 0
+                                opacity: (!grid.isSeaLion && index >= 9)
+                                    ? Math.max(0, (folderOverlay.anim - 0.3) / 0.7) : 1.0
 
                                 Image {
                                     id: fIcon
-                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    x: Math.round((parent.width - width) / 2 + fCell.slideX)
+                                    y: Math.round(fCell.slideY)
                                     width: fCell.iconSz
                                     height: fCell.iconSz
                                     sourceSize: Qt.size(width, height)
@@ -1426,6 +1452,7 @@ PanelWindow {
                                     horizontalAlignment: Text.AlignHCenter
                                     elide: Text.ElideRight
                                     y: fCell.labelBase - baselineOffset
+                                    opacity: !grid.isSeaLion ? Math.max(0, (folderOverlay.anim - 0.35) / 0.65) : 1.0
                                     text: ApplicationName.of(fCell.modelData, grid.choices)
                                     color: ThemeValues.color(grid.looks.label_color ?? "#ffffff")
                                     font.family: grid.theme.fonts.app_grid_label.family
