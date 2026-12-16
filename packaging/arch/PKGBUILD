@@ -46,7 +46,7 @@ optdepends=(
   'sddm: Darwinism Mojave and Sea Lion login themes'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('2fd121e46bbbf08a20408ded672bc4adb6c82ab553c2abf9ace18b4bd00aa184')
+sha256sums=('71bc8318e4d60aace041c7258ad460ae4365f7e7cc74cb5d0744ae96f8021a60')
 
 build() {
   arch-meson "$_reponame-$pkgver" build
@@ -72,4 +72,7 @@ package() {
 
   install -Dm644 "$_reponame-$pkgver/src/compositor/decoration/LICENSE-wayfire" \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE-wayfire"
+
+  rm -f "$pkgdir/usr/share/applications/mimeinfo.cache" \
+        "$pkgdir/usr/share/applications/intent.cache"
 }

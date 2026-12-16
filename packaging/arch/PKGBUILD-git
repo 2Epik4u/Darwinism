@@ -79,4 +79,7 @@ package() {
 
   install -Dm644 "$_reponame/src/compositor/decoration/LICENSE-wayfire" \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE-wayfire"
+
+  rm -f "$pkgdir/usr/share/applications/mimeinfo.cache" \
+        "$pkgdir/usr/share/applications/intent.cache"
 }
