@@ -3,18 +3,26 @@ import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
-    width: 286
-    height: 156
+    width: 284
+    height: 162
 
     property var widgetConfig: ({ city: "Cupertino", lat: 37.323, lon: -122.032 })
     property bool isSeaLion: false
+    property string themeDir: ""
     signal configChanged(var cfg)
 
     property bool flipped: false
     property string tempText: "--°"
     property string rangeText: ""
+    property int currentCode: 2
     property string iconText: "⛅"
     property var forecastDays: []
+
+    readonly property string assetBase: themeDir !== "" ? ("file://" + themeDir + "/images/dashboard/weather/") : ""
+    readonly property bool isNight: {
+        const h = (new Date()).getHours()
+        return h < 6 || h >= 18
+    }
 
     function weatherIcon(code) {
         if (code === 0) return "☀️"
@@ -24,6 +32,28 @@ Item {
         if (code <= 77) return "❄️"
         if (code <= 82) return "🌦️"
         return "⛈️"
+    }
+
+    function mainWeatherPng(code) {
+        if (code === 0) return "sun.png"
+        if (code <= 2) return "partlycloudy.png"
+        if (code === 3) return "cloudy.png"
+        if (code <= 48) return "fog.png"
+        if (code <= 67) return "rain.png"
+        if (code <= 77) return "snow.png"
+        if (code <= 82) return "rain&sun.png"
+        return "lightening.png"
+    }
+
+    function miniWeatherPng(code) {
+        if (code === 0) return "sun.png"
+        if (code <= 2) return "sun-cloud.png"
+        if (code === 3) return "clouds.png"
+        if (code <= 48) return "fog.png"
+        if (code <= 67) return "rain.png"
+        if (code <= 77) return "snow.png"
+        if (code <= 82) return "sun-rain.png"
+        return "lightning.png"
     }
 
     function dayShort(iso) {
@@ -45,6 +75,7 @@ Item {
                     const daily = data.daily
                     if (cur) {
                         tempText = Math.round(cur.temperature_2m) + "°"
+                        currentCode = cur.weather_code
                         iconText = weatherIcon(cur.weather_code)
                     }
                     if (daily && daily.temperature_2m_max && daily.temperature_2m_min) {
@@ -54,6 +85,7 @@ Item {
                         for (let i = 0; i < n; i++) {
                             list.push({
                                 day: dayShort(daily.time[i]),
+                                code: daily.weather_code[i],
                                 icon: weatherIcon(daily.weather_code[i]),
                                 hi: Math.round(daily.temperature_2m_max[i]) + "°"
                             })
@@ -96,99 +128,200 @@ Item {
         onTriggered: root.fetchWeather()
     }
 
-    // Classic horizontal blue Dashboard Weather card with 6-day forecast strip
-    Rectangle {
+    Item {
         anchors.fill: parent
-        radius: 12
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#527ba8" }
-            GradientStop { position: 0.45; color: "#2c507c" }
-            GradientStop { position: 1.0; color: "#1c3658" }
-        }
-        border.color: ThemeValues.color("#ffffff44")
-        border.width: 1
 
+        // Authentic Apple Weather.wdgt sliced backdrop (284w)
+        Column {
+            visible: !root.flipped && weatherTopImg.status === Image.Ready
+            anchors.fill: parent
+            spacing: 0
+
+            readonly property string mode: root.isNight ? "night" : "day"
+
+            Image {
+                id: weatherTopImg
+                width: 284; height: 30
+                source: root.assetBase !== "" ? root.assetBase + "weather_" + parent.mode + "_top.png" : ""
+                asynchronous: false
+            }
+            Image {
+                width: 284; height: root.height - 56
+                source: root.assetBase !== "" ? root.assetBase + "weather_" + parent.mode + "_middle.png" : ""
+                asynchronous: false
+            }
+            Image {
+                width: 284; height: 26
+                source: root.assetBase !== "" ? root.assetBase + "weather_" + parent.mode + "_bottom.png" : ""
+                asynchronous: false
+            }
+        }
+
+        Image {
+            id: weatherBackImg
+            visible: root.flipped
+            anchors.fill: parent
+            source: root.assetBase !== "" ? root.assetBase + "weather_backside.png" : ""
+            asynchronous: false
+        }
+
+        // Fallback card if theme lacks extracted Weather art
+        Rectangle {
+            visible: (!root.flipped && weatherTopImg.status !== Image.Ready) || (root.flipped && weatherBackImg.status !== Image.Ready)
+            anchors.fill: parent
+            radius: 12
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#2d60a8" }
+                GradientStop { position: 0.55; color: "#1d4177" }
+                GradientStop { position: 1.0; color: "#152b4f" }
+            }
+            border.color: ThemeValues.color("#ffffff40")
+            border.width: 1
+        }
+
+        // Front: current conditions + 6-day forecast strip
         Item {
             anchors.fill: parent
-            anchors.margins: 10
             visible: !root.flipped
 
-            Column {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                spacing: 2
-                Text {
-                    text: root.rangeText
-                    color: ThemeValues.color("#ffffffcc")
-                    font.pixelSize: 10
-                }
-                Text {
-                    text: widgetConfig.city ?? "Cupertino"
-                    color: "#ffffff"
-                    font.pixelSize: 14
-                    font.bold: true
-                }
+            Text {
+                x: 22
+                y: 12
+                text: widgetConfig.city || "Cupertino"
+                color: "#ffffff"
+                font.pixelSize: 13
+                font.bold: true
             }
 
             Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
-                anchors.topMargin: -4
+                x: 22
+                y: 30
+                text: root.rangeText
+                color: ThemeValues.color("#ffffffc8")
+                font.pixelSize: 10
+            }
+
+            Image {
+                id: mainIconImg
+                x: 96
+                y: -8
+                width: 80
+                height: 80
+                fillMode: Image.PreserveAspectFit
+                source: root.assetBase !== "" ? root.assetBase + "Icons/" + root.mainWeatherPng(root.currentCode) : ""
+                asynchronous: false
+            }
+            Text {
+                visible: mainIconImg.status !== Image.Ready
+                x: 112
+                y: 8
                 text: root.iconText
-                font.pixelSize: 40
+                font.pixelSize: 34
             }
 
             Text {
                 anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.topMargin: -4
+                anchors.rightMargin: 20
+                y: 8
                 text: root.tempText
                 color: "#ffffff"
-                font.pixelSize: 38
+                font.pixelSize: 34
                 font.weight: Font.Light
             }
 
-            // 6-day forecast row
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 68
-                radius: 7
-                color: ThemeValues.color("#00000028")
+            // 6-day forecast band + grid
+            Item {
+                x: 13
+                y: 54
+                width: 258
+                height: 92
+
+                Image {
+                    visible: weatherTopImg.status === Image.Ready
+                    x: 1; y: 0; width: 256; height: 21
+                    source: root.assetBase !== "" ? root.assetBase + (root.isNight ? "forecast_dayband_night.png" : "forecast_dayband.png") : ""
+                    asynchronous: false
+                }
+                Image {
+                    visible: weatherTopImg.status === Image.Ready
+                    x: 0; y: 18; width: 258; height: 74
+                    source: root.assetBase !== "" ? root.assetBase + "forecast_grid.png" : ""
+                    asynchronous: false
+                }
 
                 Row {
                     anchors.fill: parent
-                    anchors.margins: 4
+                    spacing: 0
 
                     Repeater {
                         model: root.forecastDays
-                        Column {
+                        Item {
                             required property var modelData
                             width: parent.width / Math.max(1, root.forecastDays.length)
-                            spacing: 2
+                            height: parent.height
 
                             Text {
+                                y: 4
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.day
-                                color: ThemeValues.color("#ffffffcc")
+                                color: ThemeValues.color("#ffffffe0")
                                 font.pixelSize: 9
                                 font.bold: true
                             }
-                            Text {
+                            Image {
+                                id: miniIcon
+                                y: 24
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: modelData.icon
-                                font.pixelSize: 18
+                                width: 28
+                                height: 26
+                                fillMode: Image.PreserveAspectFit
+                                source: root.assetBase !== "" ? root.assetBase + "Minis/" + root.miniWeatherPng(modelData.code) : ""
+                                asynchronous: false
                             }
                             Text {
+                                visible: miniIcon.status !== Image.Ready
+                                y: 26
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.icon
+                                font.pixelSize: 15
+                            }
+                            Text {
+                                y: 58
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.hi
                                 color: "#ffffff"
-                                font.pixelSize: 12
+                                font.pixelSize: 10
                                 font.bold: true
                             }
                         }
                     }
+                }
+            }
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: 12
+                anchors.bottomMargin: 8
+                width: 14
+                height: 14
+                radius: 7
+                color: flipHover.containsMouse ? ThemeValues.color("#ffffff35") : "transparent"
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "i"
+                    color: ThemeValues.color("#ffffffcc")
+                    font.pixelSize: 10
+                    font.italic: true
+                    font.bold: true
+                }
+                MouseArea {
+                    id: flipHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.flipped = true
                 }
             }
         }
@@ -197,11 +330,12 @@ Item {
         Column {
             visible: root.flipped
             anchors.centerIn: parent
-            width: parent.width - 28
-            spacing: 8
+            width: parent.width - 40
+            spacing: 10
 
             Text {
-                text: "City Name:"
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "Enter City Name"
                 color: "#ffffff"
                 font.pixelSize: 12
                 font.bold: true
@@ -209,60 +343,44 @@ Item {
 
             Rectangle {
                 width: parent.width
-                height: 26
-                radius: 5
-                color: "#ffffff"
+                height: 28
+                radius: 6
+                color: ThemeValues.color("#00000040")
+                border.color: ThemeValues.color("#ffffff50")
+                border.width: 1
+
                 TextInput {
                     id: cityInput
                     anchors.fill: parent
-                    anchors.margins: 5
-                    text: widgetConfig.city ?? ""
-                    color: "#1c1c1e"
+                    anchors.margins: 6
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: "#ffffff"
                     font.pixelSize: 12
+                    text: widgetConfig.city || "Cupertino"
                     onAccepted: root.searchCity(text)
                 }
             }
 
-            Rectangle {
-                width: 76
-                height: 24
-                radius: 5
-                color: "#0a84ff"
-                Text {
-                    anchors.centerIn: parent
-                    text: "Set City"
-                    color: "#ffffff"
-                    font.pixelSize: 11
-                    font.bold: true
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: root.searchCity(cityInput.text)
-                }
-            }
-        }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 10
 
-        Rectangle {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: 5
-            width: 14
-            height: 14
-            radius: 7
-            color: ThemeValues.color(infoMouse.containsMouse ? "#ffffff40" : "#ffffff20")
-            Text {
-                anchors.centerIn: parent
-                text: "i"
-                color: "#ffffff"
-                font.pixelSize: 9
-                font.italic: true
-                font.bold: true
-            }
-            MouseArea {
-                id: infoMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: root.flipped = !root.flipped
+                Rectangle {
+                    width: 66
+                    height: 24
+                    radius: 5
+                    color: ThemeValues.color("#ffffff28")
+                    Text { anchors.centerIn: parent; text: "Cancel"; color: "#ffffff"; font.pixelSize: 11 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.flipped = false }
+                }
+                Rectangle {
+                    width: 66
+                    height: 24
+                    radius: 5
+                    color: "#0a84ff"
+                    Text { anchors.centerIn: parent; text: "Done"; color: "#ffffff"; font.pixelSize: 11; font.bold: true }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.searchCity(cityInput.text) }
+                }
             }
         }
     }

@@ -616,3 +616,11 @@ Essentials	265eea8a50930e0aa0edce1e8b052faaac8ead9a6abe74426e37885311be6705	Appl
 Essentials	5ecb1af3a6581ee9a303995c47283a00eb6b09f481da00e071b966d865243ea8	Applications/Font Book.app/Contents/Resources/user.pdf
 AdditionalEssentials	5c481ff816983eeabdfdac43d16b81b5266b91b926bd7dfd2a31a69557938464	Applications/Utilities/Activity Monitor.app/Contents/Resources/toolbar_stop.pdf
 AdditionalEssentials	094779bf1eaf4ceae6d3ccd2a8a4e91f9b7001d5dec21c35c0aae843a41f2399	Applications/Utilities/Activity Monitor.app/Contents/Resources/Sampler.tiff
+Essentials	*	System/Library/CoreServices/Dock.app/Contents/Resources/closebox*.png
+AdditionalEssentials	*	Library/Widgets/Calculator.wdgt/Images/*.png
+AdditionalEssentials	*	Library/Widgets/Calendar.wdgt/Images/*.png
+AdditionalEssentials	*	Library/Widgets/Stickies.wdgt/Images/*.png
+AdditionalEssentials	*	Library/Widgets/World Clock.wdgt/Images/*.png
+AdditionalEssentials	*	Library/Widgets/Weather.wdgt/Images/*.png
+AdditionalEssentials	*	Library/Widgets/Weather.wdgt/Images/Icons/*.png
+AdditionalEssentials	*	Library/Widgets/Weather.wdgt/Images/Minis/*.png

@@ -71,3 +71,11 @@ Core	*	System/Library/PrivateFrameworks/LoginUIKit.framework/Versions/A/Framewor
 Core	*	Library/User Pictures/*/*.tif
 Core	*	Library/User Pictures/*/*.png
 Core	*	Library/User Pictures/*/*.jpg
+Core	*	System/Library/CoreServices/Dock.app/Contents/Resources/closebox*.png
+Core	*	Library/Widgets/Calculator.wdgt/Images/*.png
+Core	*	Library/Widgets/Calendar.wdgt/Images/*.png
+Core	*	Library/Widgets/Stickies.wdgt/Images/*.png
+Core	*	Library/Widgets/World Clock.wdgt/Images/*.png
+Core	*	Library/Widgets/Weather.wdgt/Images/*.png
+Core	*	Library/Widgets/Weather.wdgt/Images/Icons/*.png
+Core	*	Library/Widgets/Weather.wdgt/Images/Minis/*.png

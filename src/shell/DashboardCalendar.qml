@@ -8,11 +8,14 @@ Item {
 
     property var widgetConfig: ({})
     property bool isSeaLion: false
+    property string themeDir: ""
     signal configChanged(var cfg)
 
     property date today: new Date()
     property int shownYear: today.getFullYear()
     property int shownMonth: today.getMonth()
+
+    readonly property string assetBase: themeDir !== "" ? ("file://" + themeDir + "/images/dashboard/calendar/") : ""
 
     function monthDays() {
         const first = new Date(shownYear, shownMonth, 1)
@@ -25,23 +28,53 @@ Item {
         return cells
     }
 
-    // Classic macOS Dashboard white-bordered split flip-card Calendar
-    Rectangle {
+    // Authentic Apple Calendar.wdgt background (320x162)
+    Item {
         anchors.fill: parent
-        radius: 10
-        color: "#e6e8ec"
-        border.color: ThemeValues.color("#00000044")
-        border.width: 1
 
-        Row {
+        Image {
+            id: bgLeft
+            x: 0; y: 0; width: 12; height: 162
+            source: root.assetBase !== "" ? root.assetBase + "background_left.png" : ""
+            asynchronous: false
+        }
+        Image {
+            x: 12; y: 0; width: root.width - 24; height: 162
+            source: root.assetBase !== "" ? root.assetBase + "background_middle.png" : ""
+            asynchronous: false
+        }
+        Image {
+            x: root.width - 12; y: 0; width: 12; height: 162
+            source: root.assetBase !== "" ? root.assetBase + "background_right.png" : ""
+            asynchronous: false
+        }
+
+        // Fallback frame if theme lacks extracted art
+        Rectangle {
+            visible: bgLeft.status !== Image.Ready
             anchors.fill: parent
-            anchors.margins: 4
-            spacing: 3
+            radius: 10
+            color: "#e6e8ec"
+            border.color: ThemeValues.color("#00000044")
+            border.width: 1
+        }
 
-            // Left half: big day-of-week + date flip card
+        // Left half: daycard (148x147)
+        Item {
+            x: 4
+            y: 7
+            width: 148
+            height: 147
+
+            Image {
+                id: dayCardImg
+                anchors.fill: parent
+                source: root.assetBase !== "" ? root.assetBase + "daycard.png" : ""
+                asynchronous: false
+            }
             Rectangle {
-                width: 138
-                height: parent.height
+                visible: dayCardImg.status !== Image.Ready
+                anchors.fill: parent
                 radius: 7
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: "#2c2e32" }
@@ -49,152 +82,155 @@ Item {
                     GradientStop { position: 0.51; color: "#1c1d20" }
                     GradientStop { position: 1.0; color: "#0b0b0c" }
                 }
-                border.color: ThemeValues.color("#00000060")
-                border.width: 1
+            }
 
-                Text {
-                    anchors.top: parent.top
-                    anchors.topMargin: 12
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatDate(root.today, "dddd")
-                    color: "#a8e61d"
-                    font.pixelSize: 16
-                    font.bold: true
-                }
+            Text {
+                anchors.top: parent.top
+                anchors.topMargin: 12
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Qt.formatDate(root.today, "dddd")
+                color: "#a8e61d"
+                font.pixelSize: 16
+                font.bold: true
+            }
 
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 8
-                    text: String(root.today.getDate())
-                    color: "#ffffff"
-                    font.pixelSize: 82
-                    font.bold: true
-                    lineHeight: 0.9
+            Image {
+                x: 3
+                y: 83
+                width: 142
+                height: 3
+                visible: dayCardImg.status === Image.Ready
+                source: root.assetBase !== "" ? root.assetBase + "divider_line.png" : ""
+                asynchronous: false
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 8
+                text: String(root.today.getDate())
+                color: "#ffffff"
+                font.pixelSize: 80
+                font.bold: true
+                lineHeight: 0.9
+            }
+        }
+
+        // Right half: monthcard (164x147)
+        Item {
+            x: 152
+            y: 7
+            width: 164
+            height: 147
+
+            Image {
+                id: monthCardImg
+                anchors.fill: parent
+                source: root.assetBase !== "" ? root.assetBase + "monthcard.png" : ""
+                asynchronous: false
+            }
+            Rectangle {
+                visible: monthCardImg.status !== Image.Ready
+                anchors.fill: parent
+                radius: 7
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#2c2e32" }
+                    GradientStop { position: 1.0; color: "#0e0f11" }
                 }
             }
 
-            // Right half: month calendar grid
-            Rectangle {
-                width: parent.width - 141
-                height: parent.height
-                radius: 7
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#26282c" }
-                    GradientStop { position: 1.0; color: "#0e0f11" }
+            Item {
+                width: parent.width
+                height: 24
+                y: 6
+
+                Image {
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 6
+                    height: 10
+                    source: root.assetBase !== "" ? root.assetBase + (prevMouse.pressed ? "bar_left_pressed.png" : "bar_left.png") : ""
+                    asynchronous: false
+                    MouseArea {
+                        id: prevMouse
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (root.shownMonth === 0) { root.shownMonth = 11; root.shownYear -= 1 }
+                            else { root.shownMonth -= 1 }
+                        }
+                    }
                 }
-                border.color: ThemeValues.color("#00000060")
-                border.width: 1
 
-                Column {
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 4
+                Text {
+                    anchors.centerIn: parent
+                    text: Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy")
+                    color: "#a8e61d"
+                    font.pixelSize: 11
+                    font.bold: true
+                }
 
-                    Item {
-                        width: parent.width
-                        height: 18
-
-                        Text {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "◀"
-                            color: "#d1d5db"
-                            font.pixelSize: 10
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -5
-                                onClicked: {
-                                    if (root.shownMonth === 0) {
-                                        root.shownMonth = 11
-                                        root.shownYear -= 1
-                                    } else {
-                                        root.shownMonth -= 1
-                                    }
-                                }
-                            }
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: Qt.formatDate(new Date(root.shownYear, root.shownMonth, 1), "MMMM yyyy")
-                            color: "#a8e61d"
-                            font.pixelSize: 12
-                            font.bold: true
-                        }
-
-                        Text {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "▶"
-                            color: "#d1d5db"
-                            font.pixelSize: 10
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -5
-                                onClicked: {
-                                    if (root.shownMonth === 11) {
-                                        root.shownMonth = 0
-                                        root.shownYear += 1
-                                    } else {
-                                        root.shownMonth += 1
-                                    }
-                                }
-                            }
+                Image {
+                    x: parent.width - 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 6
+                    height: 10
+                    source: root.assetBase !== "" ? root.assetBase + (nextMouse.pressed ? "bar_right_pressed.png" : "bar_right.png") : ""
+                    asynchronous: false
+                    MouseArea {
+                        id: nextMouse
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (root.shownMonth === 11) { root.shownMonth = 0; root.shownYear += 1 }
+                            else { root.shownMonth += 1 }
                         }
                     }
+                }
+            }
 
-                    Row {
-                        width: parent.width
-                        Repeater {
-                            model: ["S", "M", "T", "W", "T", "F", "S"]
-                            Text {
-                                required property string modelData
-                                width: parent.width / 7
-                                horizontalAlignment: Text.AlignHCenter
-                                text: modelData
-                                color: "#9ca3af"
-                                font.pixelSize: 9
-                                font.bold: true
-                            }
-                        }
+            Row {
+                x: 8
+                y: 30
+                width: parent.width - 16
+                Repeater {
+                    model: ["S", "M", "T", "W", "T", "F", "S"]
+                    Text {
+                        required property string modelData
+                        width: (parent.width) / 7
+                        horizontalAlignment: Text.AlignHCenter
+                        text: modelData
+                        color: "#9ca3af"
+                        font.pixelSize: 9
+                        font.bold: true
                     }
+                }
+            }
 
-                    Grid {
-                        columns: 7
-                        width: parent.width
-                        rowSpacing: 1
+            Grid {
+                x: 8
+                y: 44
+                width: parent.width - 16
+                columns: 7
+                rowSpacing: 2
 
-                        Repeater {
-                            model: root.monthDays()
-                            Item {
-                                required property int modelData
-                                readonly property bool isToday:
-                                    modelData > 0
-                                    && modelData === root.today.getDate()
-                                    && root.shownMonth === root.today.getMonth()
-                                    && root.shownYear === root.today.getFullYear()
-                                width: parent.width / 7
-                                height: 17
-
-                                Rectangle {
-                                    visible: isToday
-                                    anchors.centerIn: parent
-                                    width: 16
-                                    height: 15
-                                    radius: 3
-                                    color: "#a8e61d"
-                                }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData > 0 ? String(modelData) : ""
-                                    color: isToday ? "#111111" : "#f3f4f6"
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                }
-                            }
-                        }
+                Repeater {
+                    model: root.monthDays()
+                    Text {
+                        required property int modelData
+                        width: (parent.width) / 7
+                        height: 15
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: modelData > 0 ? String(modelData) : ""
+                        readonly property bool isToday: modelData === root.today.getDate()
+                            && root.shownMonth === root.today.getMonth()
+                            && root.shownYear === root.today.getFullYear()
+                        color: isToday ? "#a8e61d" : "#f2f2f7"
+                        font.pixelSize: 10
+                        font.bold: isToday
                     }
                 }
             }

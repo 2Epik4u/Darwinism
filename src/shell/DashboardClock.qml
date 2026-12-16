@@ -3,15 +3,18 @@ import "ThemeValues.js" as ThemeValues
 
 Item {
     id: root
-    width: 168
-    height: 176
+    width: 172
+    height: 172
 
     property var widgetConfig: ({ tzOffset: 0, city: "Local" })
     property bool isSeaLion: false
+    property string themeDir: ""
     signal configChanged(var cfg)
 
     property bool flipped: false
     property date now: new Date()
+
+    readonly property string assetBase: themeDir !== "" ? ("file://" + themeDir + "/images/dashboard/clock/") : ""
 
     readonly property var cities: [
         { city: "Local", tzOffset: 0, local: true },
@@ -43,17 +46,37 @@ Item {
         }
     }
 
-    // Classic glossy black square World Clock bezel
-    Rectangle {
+    Item {
         anchors.fill: parent
-        radius: 12
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#323438" }
-            GradientStop { position: 0.45; color: "#191a1d" }
-            GradientStop { position: 1.0; color: "#0b0b0d" }
+
+        Image {
+            id: pmbaseImg
+            visible: !root.flipped
+            anchors.fill: parent
+            source: root.assetBase !== "" ? root.assetBase + "pmbase.png" : ""
+            asynchronous: false
         }
-        border.color: ThemeValues.color("#ffffff35")
-        border.width: 1
+        Image {
+            id: bkclockImg
+            visible: root.flipped
+            anchors.fill: parent
+            source: root.assetBase !== "" ? root.assetBase + "bkclock.png" : ""
+            asynchronous: false
+        }
+
+        // Fallback housing if theme lacks extracted clock art
+        Rectangle {
+            visible: (!root.flipped && pmbaseImg.status !== Image.Ready) || (root.flipped && bkclockImg.status !== Image.Ready)
+            anchors.fill: parent
+            radius: 12
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#323438" }
+                GradientStop { position: 0.45; color: "#191a1d" }
+                GradientStop { position: 1.0; color: "#0b0b0d" }
+            }
+            border.color: ThemeValues.color("#ffffff35")
+            border.width: 1
+        }
 
         Item {
             anchors.fill: parent
@@ -61,7 +84,7 @@ Item {
 
             Text {
                 anchors.top: parent.top
-                anchors.topMargin: 5
+                anchors.topMargin: 9
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.cityDate().getHours() >= 12 ? "PM" : "AM"
                 color: "#d1d5db"
@@ -71,10 +94,10 @@ Item {
 
             Canvas {
                 id: face
-                width: 124
-                height: 124
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: -2
+                x: 30
+                y: 26
+                width: 112
+                height: 112
 
                 onPaint: {
                     const ctx = getContext("2d")
@@ -86,23 +109,21 @@ Item {
                     const hr = d.getHours()
                     const isNight = hr < 6 || hr >= 18
 
-                    // Dial face
                     ctx.beginPath()
                     ctx.arc(cx, cy, r, 0, Math.PI * 2)
                     ctx.fillStyle = isNight ? "#1a1b1f" : "#f5f5f7"
                     ctx.fill()
-                    ctx.lineWidth = 2.5
+                    ctx.lineWidth = 2
                     ctx.strokeStyle = "#8e8e93"
                     ctx.stroke()
 
-                    // Numbers 1..12
-                    ctx.font = "bold 11px sans-serif"
+                    ctx.font = "bold 10px sans-serif"
                     ctx.textAlign = "center"
                     ctx.textBaseline = "middle"
                     ctx.fillStyle = isNight ? "#f2f2f7" : "#1d1d1f"
                     for (let i = 1; i <= 12; i++) {
                         const a = (i * Math.PI) / 6
-                        const nr = r - 14
+                        const nr = r - 12
                         ctx.fillText(String(i), cx + Math.sin(a) * nr, cy - Math.cos(a) * nr)
                     }
 
@@ -114,7 +135,7 @@ Item {
                     ctx.beginPath()
                     ctx.moveTo(cx, cy)
                     ctx.lineTo(cx + Math.sin(ha) * (r * 0.48), cy - Math.cos(ha) * (r * 0.48))
-                    ctx.lineWidth = 3.5
+                    ctx.lineWidth = 3.2
                     ctx.lineCap = "round"
                     ctx.strokeStyle = isNight ? "#ffffff" : "#1d1d1f"
                     ctx.stroke()
@@ -123,47 +144,74 @@ Item {
                     ctx.beginPath()
                     ctx.moveTo(cx, cy)
                     ctx.lineTo(cx + Math.sin(ma) * (r * 0.72), cy - Math.cos(ma) * (r * 0.72))
-                    ctx.lineWidth = 2.5
+                    ctx.lineWidth = 2.2
+                    ctx.lineCap = "round"
                     ctx.strokeStyle = isNight ? "#ffffff" : "#1d1d1f"
                     ctx.stroke()
 
                     const sa = (sec * Math.PI) / 30
                     ctx.beginPath()
                     ctx.moveTo(cx, cy)
-                    ctx.lineTo(cx + Math.sin(sa) * (r * 0.78), cy - Math.cos(sa) * (r * 0.78))
+                    ctx.lineTo(cx + Math.sin(sa) * (r * 0.8), cy - Math.cos(sa) * (r * 0.8))
                     ctx.lineWidth = 1.2
                     ctx.strokeStyle = "#ff3b30"
                     ctx.stroke()
 
                     ctx.beginPath()
-                    ctx.arc(cx, cy, 3.2, 0, Math.PI * 2)
+                    ctx.arc(cx, cy, 3, 0, Math.PI * 2)
                     ctx.fillStyle = "#ff3b30"
                     ctx.fill()
                 }
             }
 
             Text {
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 7
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: (widgetConfig.city ?? "Local").toUpperCase()
-                color: "#f3f4f6"
-                font.pixelSize: 10
+                x: 31
+                y: 140
+                width: 111
+                horizontalAlignment: Text.AlignHCenter
+                text: (widgetConfig.city || "Local").toUpperCase()
+                color: "#f2f2f7"
+                font.pixelSize: 9
                 font.bold: true
-                font.letterSpacing: 0.6
+                font.letterSpacing: 0.7
+            }
+
+            Rectangle {
+                x: 142
+                y: 140
+                width: 15
+                height: 15
+                radius: 7.5
+                color: flipHover.containsMouse ? ThemeValues.color("#ffffff35") : "transparent"
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "i"
+                    color: "#d1d5db"
+                    font.pixelSize: 10
+                    font.italic: true
+                    font.bold: true
+                }
+
+                MouseArea {
+                    id: flipHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.flipped = true
+                }
             }
         }
 
-        // Back: city selector
         Column {
             visible: root.flipped
-            anchors.fill: parent
-            anchors.margins: 10
-            spacing: 3
+            anchors.centerIn: parent
+            spacing: 4
 
             Text {
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: "City"
-                color: ThemeValues.color("#ffffffcc")
+                color: "#9ca3af"
                 font.pixelSize: 10
                 font.bold: true
             }
@@ -172,21 +220,21 @@ Item {
                 model: root.cities
                 Rectangle {
                     required property var modelData
-                    width: parent.width
-                    height: 19
+                    width: 120
+                    height: 17
                     radius: 4
-                    color: (widgetConfig.city ?? "Local") === modelData.city ? "#0a84ff" : "transparent"
-
+                    color: (widgetConfig.city || "Local") === modelData.city ? "#0a84ff" : (cityMouse.containsMouse ? ThemeValues.color("#ffffff18") : "transparent")
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.left: parent.left
-                        anchors.leftMargin: 6
+                        anchors.centerIn: parent
                         text: modelData.city
                         color: "#ffffff"
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                     }
                     MouseArea {
+                        id: cityMouse
                         anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             root.configChanged({ city: modelData.city, tzOffset: modelData.tzOffset })
                             root.flipped = false
@@ -194,30 +242,6 @@ Item {
                         }
                     }
                 }
-            }
-        }
-
-        Rectangle {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: 5
-            width: 14
-            height: 14
-            radius: 7
-            color: ThemeValues.color(infoMouse.containsMouse ? "#ffffff40" : "#ffffff18")
-            Text {
-                anchors.centerIn: parent
-                text: "i"
-                color: "#ffffff"
-                font.pixelSize: 9
-                font.italic: true
-                font.bold: true
-            }
-            MouseArea {
-                id: infoMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: root.flipped = !root.flipped
             }
         }
     }

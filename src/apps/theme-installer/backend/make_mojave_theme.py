@@ -2345,6 +2345,7 @@ def main():
     extract_dock_assets(root, catalogs, palette, images_dir)
     extract_controls(catalogs, palette, images_dir)
     has_app_store_assets = extract_app_store_assets(catalogs, palette, images_dir)
+    make_theme.extract_dashboard_assets(root, images_dir)
     make_app_pictures(root, catalogs, variant, images_dir)
 
     if variant == "light" or arguments.light_theme is None:

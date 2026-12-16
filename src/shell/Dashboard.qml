@@ -289,6 +289,9 @@ PanelWindow {
                     if (item) {
                         item.widgetConfig = widgetHost.modelData.config ?? ({})
                         item.isSeaLion = Qt.binding(() => dashboard.isSeaLion)
+                        if (item.hasOwnProperty("themeDir")) {
+                            item.themeDir = Qt.binding(() => dashboard.settings.theme_directory)
+                        }
                         item.configChanged.connect(function(cfg) {
                             dashboard.updateWidgetConfig(widgetHost.modelData.id, cfg)
                         })
@@ -297,26 +300,41 @@ PanelWindow {
             }
 
             // Classic close badge when widget tray or remove mode is active
-            Rectangle {
+            Item {
                 visible: dashboard.trayOpen || dashboard.removeMode
-                x: -9
-                y: -9
-                width: 22
-                height: 22
-                radius: 11
-                color: "#1a1a1d"
-                border.color: ThemeValues.color("#ffffffcc")
-                border.width: 2
+                x: -11
+                y: -11
+                width: 30
+                height: 30
                 z: 10
 
-                Text {
+                Image {
+                    id: closeBoxImg
+                    anchors.fill: parent
+                    source: "file://" + dashboard.settings.theme_directory + "/images/dashboard/"
+                        + (closeMouse.pressed ? "closebox_pressed.png" : "closebox.png")
+                    asynchronous: false
+                }
+                Rectangle {
+                    visible: closeBoxImg.status !== Image.Ready
                     anchors.centerIn: parent
-                    text: "×"
-                    color: "#ffffff"
-                    font.pixelSize: 14
-                    font.bold: true
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: "#1a1a1d"
+                    border.color: ThemeValues.color("#ffffffcc")
+                    border.width: 2
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "×"
+                        color: "#ffffff"
+                        font.pixelSize: 14
+                        font.bold: true
+                    }
                 }
                 MouseArea {
+                    id: closeMouse
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: dashboard.removeWidget(widgetHost.modelData.id)

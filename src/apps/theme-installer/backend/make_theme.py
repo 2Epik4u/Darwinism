@@ -1356,6 +1356,44 @@ def copy_app_grid_pictures(resources_dir, images_dir):
             canvas.save(target_dir / f"folder-open{suffix}.png")
 
 
+def extract_dashboard_assets(root, images_dir):
+    """Copies Dashboard widget artwork from Library/Widgets/*.wdgt and Dock closebox."""
+    dash_dir = images_dir / "dashboard"
+    dock_res = root / DOCK_RESOURCES
+    for stem in ("closebox", "closebox_pressed"):
+        for suffix in ("", "@2x"):
+            src = dock_res / f"{stem}{suffix}.png"
+            if src.is_file():
+                dash_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dash_dir / src.name)
+
+    widgets_root = root / "Library" / "Widgets"
+    if not widgets_root.is_dir():
+        return
+
+    widget_dirs = {
+        "Calculator.wdgt": ("calculator", ("Images",)),
+        "Calendar.wdgt": ("calendar", ("Images",)),
+        "Stickies.wdgt": ("stickies", ("Images",)),
+        "World Clock.wdgt": ("clock", ("Images",)),
+        "Weather.wdgt": ("weather", ("Images", "Images/Icons", "Images/Minis")),
+    }
+    for wdgt_name, (dest_name, subdirs) in widget_dirs.items():
+        wdgt_path = widgets_root / wdgt_name
+        if not wdgt_path.is_dir():
+            continue
+        for rel_sub in subdirs:
+            src_sub = wdgt_path / rel_sub
+            if not src_sub.is_dir():
+                continue
+            out_sub = dash_dir / dest_name / (Path(rel_sub).name if rel_sub != "Images" else "")
+            for png in src_sub.glob("*.png"):
+                if rel_sub == "Images/Icons" and png.name.startswith("wind"):
+                    continue
+                out_sub.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(png, out_sub / png.name)
+
+
 def copy_window_overview_pictures(resources_dir, images_dir):
     """Copies the window overview's pictures, at both densities."""
     target_dir = images_dir / "window_overview"
@@ -2394,6 +2432,7 @@ def main():
     make_app_pictures(root, artwork_dir, images_dir)
     copy_app_grid_pictures(root / DOCK_RESOURCES, images_dir)
     copy_window_overview_pictures(root / DOCK_RESOURCES, images_dir)
+    extract_dashboard_assets(root, images_dir)
 
     copy_desktop_pictures(root / DESKTOP_PICTURES,
         arguments.output / THEME_DESKTOP_PICTURES)
