@@ -375,6 +375,21 @@ class instance_t : public wf::per_output_plugin_instance_t
         }
     };
 
+    wf::signal::connection_t<wf::view_mapped_signal> on_mapped = [=] (wf::view_mapped_signal *ev)
+    {
+        auto toplevel = wf::toplevel_cast(ev->view);
+        if (!toplevel || (toplevel->get_output() != output))
+        {
+            return;
+        }
+
+        finish_collapse();
+        if (toplevel->toplevel()->current().fullscreen && (find(toplevel) < 0))
+        {
+            enter(toplevel);
+        }
+    };
+
     wf::signal::connection_t<wf::view_unmapped_signal> on_unmapped = [=] (wf::view_unmapped_signal *ev)
     {
         auto toplevel = wf::toplevel_cast(ev->view);
@@ -564,12 +579,22 @@ class instance_t : public wf::per_output_plugin_instance_t
         }
 
         output->connect(&on_fullscreen);
+        output->connect(&on_mapped);
         output->connect(&on_unmapped);
         output->connect(&on_workspace_changed);
         columns.set_callback([=] ()
         {
             sync_normal_count(true);
         });
+
+        // Pick up any already-mapped fullscreen views (e.g. after output hotplug).
+        for (auto& v : output->wset()->get_views(wf::WSET_MAPPED_ONLY))
+        {
+            if (v->toplevel()->current().fullscreen && (find(v) < 0))
+            {
+                enter(v);
+            }
+        }
     }
 
     void fini() override
@@ -577,6 +602,7 @@ class instance_t : public wf::per_output_plugin_instance_t
         fit_timer.disconnect();
         on_workspace_changed.disconnect();
         on_fullscreen.disconnect();
+        on_mapped.disconnect();
         on_unmapped.disconnect();
         if (took_over)
         {

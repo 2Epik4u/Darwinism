@@ -115,8 +115,15 @@ PanelWindow {
     readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
     readonly property bool anyTitleHovered: titles.some(t => t.hovered)
     readonly property bool keptInView: !hidesInFullscreen
-        || (!concealed && (panelHover.hovered || anyTitleHovered || atScreenEdge.hovered || desktops.titlebarHovered || menuShowing || openTitle !== null))
+        || (!concealed && (panelHover.hovered || anyTitleHovered || atScreenEdge.hovered || edgeMouse.containsMouse || desktops.titlebarHovered || menuShowing || openTitle !== null))
     property bool inView: !hidesInFullscreen
+    onVisibleChanged: {
+        if (visible && hidesInFullscreen) {
+            comingOrGoing.stop()
+            inView = false
+            syncFullscreenTitlebar()
+        }
+    }
     onHidesInFullscreenChanged: {
         comingOrGoing.stop()
         if (hidesInFullscreen) {
@@ -184,8 +191,19 @@ PanelWindow {
             ? parent.height - panel.sunk * panel.height - rows
             : panel.sunk * panel.height
 
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+        }
+
         HoverHandler {
             id: atScreenEdge
+        }
+        MouseArea {
+            id: edgeMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
         }
     }
 
