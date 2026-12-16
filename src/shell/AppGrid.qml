@@ -512,7 +512,7 @@ PanelWindow {
     readonly property int perPage: columns * rows
     readonly property real baseColumnPitch: looks.column_pitch ?? 160
     readonly property real baseRowPitch: looks.row_pitch ?? 120
-    readonly property real searchBottom: (searchLooks.top ?? 24) + (searchLooks.height ?? 28) + 12
+    readonly property real searchBottom: (searchLooks.top ?? 24) + (searchLooks.height ?? 28) + 26
     readonly property real dotsReserve: (dotLooks.center_above_bottom ?? 40) + 28
     readonly property real gridScale: {
         if (width <= 0 || height <= 0) {
@@ -526,7 +526,7 @@ PanelWindow {
     readonly property real scaledRowPitch: Math.round(baseRowPitch * gridScale)
     readonly property real scaledIconSize: Math.round((looks.icon_size ?? 64) * gridScale)
     readonly property real scaledGridTop: Math.round(
-        searchBottom + Math.max(0, (height - searchBottom - dotsReserve - rows * scaledRowPitch) * 0.22))
+        searchBottom + Math.max(0, (height - searchBottom - dotsReserve - rows * scaledRowPitch) * 0.35))
     readonly property int pageCount: Math.max(1, Math.ceil(gridItems.length / perPage))
     onPageCountChanged: jumpToPage(Math.min(page, pageCount - 1))
 
