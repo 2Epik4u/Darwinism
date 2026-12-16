@@ -83,7 +83,7 @@ Item {
             visible: !root.flipped
 
             Text {
-                y: 6
+                y: 14
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.cityDate().getHours() >= 12 ? "PM" : "AM"
                 color: "#d1d5db"
