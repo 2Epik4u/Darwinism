@@ -113,8 +113,9 @@ PanelWindow {
     readonly property bool inOverlay: hidesInFullscreen
 
     readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
+    readonly property bool anyTitleHovered: titles.some(t => t.hovered)
     readonly property bool keptInView: !hidesInFullscreen
-        || (!concealed && (panelHover.hovered || atScreenEdge.hovered || desktops.titlebarHovered || menuShowing || openTitle !== null))
+        || (!concealed && (panelHover.hovered || anyTitleHovered || atScreenEdge.hovered || desktops.titlebarHovered || menuShowing || openTitle !== null))
     property bool inView: !hidesInFullscreen
     onHidesInFullscreenChanged: {
         comingOrGoing.stop()
