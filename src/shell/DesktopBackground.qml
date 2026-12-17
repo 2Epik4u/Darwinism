@@ -15,6 +15,7 @@ PanelWindow {
     property bool showsFiles: false
     // The shell's UserChoices, which keep the order of the desktop's files.
     property var choices: null
+    property var sounds: null
     property bool concealed: false
 
     WlrLayershell.layer: WlrLayer.Background
@@ -54,6 +55,7 @@ PanelWindow {
             settings: background.settings
             userChoices: background.choices
             screen: background.screen
+            sounds: background.sounds
         }
     }
 }

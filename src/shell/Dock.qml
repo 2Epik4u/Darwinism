@@ -658,7 +658,7 @@ PanelWindow {
                 return
             }
             dock.dropOverTrash = dock.overTrash(drag.x)
-            if (dock.dropOverTrash) {
+            if (dock.dropOverTrash || dock.folderAt(drag.x) !== null) {
                 if (dock.dragged?.dropped ?? false) {
                     dock.giveUpDrag()
                 }
@@ -691,9 +691,17 @@ PanelWindow {
                 drop.accepted = false
                 return
             }
-            // Onto the trash, files go there; anywhere else they are kept.
+            // Onto the trash, files go there; onto a filesystem stack, move into it;
+            // anywhere else they are kept in the dock.
+            const targetFolder = dock.folderAt(drop.x)
             if (dock.overTrash(drop.x)) {
                 dock.trashDropped(paths)
+                drop.accept(Qt.MoveAction)
+            } else if (targetFolder !== null) {
+                if (dock.dragged?.dropped ?? false) {
+                    dock.giveUpDrag()
+                }
+                dock.moveIntoFolder(targetFolder.path, paths)
                 drop.accept(Qt.MoveAction)
             } else if ((dock.dragged?.dropped ?? false) && !dock.draggedOut && paths.length === 1) {
                 dock.dragged.listedAs = dock.droppedEntry(paths[0])
@@ -720,11 +728,41 @@ PanelWindow {
         return x >= left && x <= left + tile.width
     }
 
+    function folderAt(x) {
+        for (let i = 0; i < places.length; i++) {
+            const custom = places[i].custom
+            if (custom?.folder === undefined || folders.isProgramFolder(custom)) {
+                continue
+            }
+            const tile = tileAt(i)
+            if (tile === null) {
+                continue
+            }
+            const left = tile.mapToItem(null, 0, 0).x
+            if (x >= left && x <= left + tile.width) {
+                return { index: i, path: folders.expandedPath(custom.folder) }
+            }
+        }
+        return null
+    }
+
+    function moveIntoFolder(targetDir, paths) {
+        const clean = paths.filter(p => p !== targetDir)
+        if (targetDir === "" || clean.length === 0) {
+            return
+        }
+        const cmd = config.desktop_icons?.move_in_command
+            ?? settings.config.desktop_icons?.move_in_command
+            ?? ["darwinism-file-action", "move-into"]
+        Quickshell.execDetached(cmd.concat([targetDir]).concat(clean))
+    }
+
     // Moves dropped files to the trash with [dock] trash_drop_command, which
     // gets the paths appended; does nothing without it.
     function trashDropped(paths) {
         const command = config.trash_drop_command ?? []
         if (command.length > 0 && paths.length > 0) {
+            sounds?.play("dock-item-trash")
             Quickshell.execDetached(command.concat(paths))
         }
     }
@@ -1474,7 +1512,11 @@ PanelWindow {
             // frame (magnified, or resized by hand) and scaled from that:
             // read anew at each size, they kept the shell busy decoding
             // pictures through the whole of a resize.
-            drawnIconSize: dock.magnifies || dock.draggedIconSize > 0 ? dock.largestIconSize : 0
+            drawnIconSize: (dock.magnifies && (dock.magnificationRamp > 0 || dock.magnificationTarget > 0))
+                           || dock.draggedIconSize > 0
+                ? dock.largestIconSize : 0
+            restingIconSize: dock.tileSize - 2 * dock.tileMargin
+            maxIconSize: dock.magnifies ? dock.largestIconSize : 0
             name: place.isTrash ? (dock.config.trash_label ?? "") : (custom?.name ?? "")
             command: place.isTrash ? (dock.config.trash_command ?? []) : (custom?.command ?? [])
             shellAction: custom?.shell ?? ""
@@ -1828,6 +1870,10 @@ PanelWindow {
         entries: folders.listedEntries
         openLabel: folders.openWholeLabel(folders.listedFolder)
         moreLabel: dock.words.more_in_file_manager ?? "%1 more"
+        folderPath: (folders.listedFolder !== null && !folders.isProgramFolder(folders.listedFolder)
+                     && (folders.listedFolder?.folder ?? "") !== "")
+            ? folders.expandedPath(folders.listedFolder.folder) : ""
+        onFilesDropped: (targetDir, paths) => dock.moveIntoFolder(targetDir, paths)
 
         readonly property var tile: dock.folderIndex >= 0 ? tiles.itemAt(dock.folderIndex) : null
         // (The last place is kept while they go away.)

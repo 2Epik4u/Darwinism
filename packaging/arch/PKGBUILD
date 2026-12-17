@@ -2,7 +2,7 @@
 
 pkgname=darwinism
 _reponame=Darwinism
-pkgver=0.9.6.1
+pkgver=0.9.6.3
 pkgrel=1
 pkgdesc='A lightweight Wayland desktop session with a classic look'
 arch=('x86_64')
@@ -47,7 +47,7 @@ optdepends=(
   'sddm: Darwinism Mojave and Sea Lion login themes'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('b157f709ffb4740b6fa6de52283d5760cc0b76cadc3ae301fe32b676a0485023')
+sha256sums=('c604979de50838738a62942ef944daadc5e9c6d485160fdbd33b99d0085afa26')
 
 build() {
   arch-meson "$_reponame-$pkgver" build

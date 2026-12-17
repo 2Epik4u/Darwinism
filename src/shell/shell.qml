@@ -47,6 +47,8 @@ ShellRoot {
     }
 
     Variants {
+        id: desktopVariants
+        readonly property var rootSounds: sounds
         model: Quickshell.screens
         DesktopBackground {
             required property var modelData
@@ -58,6 +60,7 @@ ShellRoot {
             concealed: dashboard.active
             // (Not named `userChoices` there, which would shadow this id.)
             choices: userChoices
+            sounds: desktopVariants.rootSounds
         }
     }
 

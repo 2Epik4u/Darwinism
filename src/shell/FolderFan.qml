@@ -30,6 +30,8 @@ Item {
 
     signal fileChosen(string path)
     signal folderChosen()
+    signal dragStarted()
+    signal dragFinished()
 
     readonly property var looks: settings.theme.dock.folder?.fan ?? ({})
     readonly property var labelLooks: looks.label ?? settings.theme.dock.label
@@ -156,12 +158,37 @@ Item {
                 }
             }
 
+            Item {
+                id: dragProxy
+                x: -entry.pictureSize / 2
+                y: -entry.pictureSize / 2
+                width: entry.pictureSize
+                height: entry.pictureSize
+                readonly property string filePath: entry.file?.path ?? ""
+                Drag.active: press.drag.active && filePath !== ""
+                Drag.dragType: Drag.Automatic
+                Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
+                Drag.mimeData: filePath !== "" ? ({
+                    "text/uri-list": "file://" + encodeURI(filePath) + "\r\n",
+                    "text/plain": filePath
+                }) : ({})
+                Drag.hotSpot: Qt.point(width / 2, height / 2)
+                Drag.onActiveChanged: {
+                    if (Drag.active) {
+                        fan.dragStarted()
+                    }
+                }
+                Drag.onDragFinished: fan.dragFinished()
+            }
+
             MouseArea {
                 id: press
                 x: Math.min(-fan.iconSize / 2, bubble.x)
                 y: -fan.iconSize / 2
                 width: Math.max(fan.iconSize / 2, bubble.x + bubble.width) - x
                 height: fan.iconSize
+                drag.target: dragProxy.filePath !== "" ? dragProxy : null
+                drag.threshold: Qt.styleHints.startDragDistance
                 onClicked: {
                     if (entry.file !== null) {
                         // A fan cannot open a folder inside; the folder's own place can.

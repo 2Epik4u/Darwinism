@@ -76,6 +76,9 @@ Item {
         } else if (pack.sounds[event] === undefined && alertEvents.includes(event)
                 && pack.sounds["bell"] !== undefined) {
             event = "bell"
+        } else if (pack.sounds[event] === undefined && event === "file-move"
+                && pack.sounds["device-added"] !== undefined) {
+            event = "device-added"
         } else if (pack.sounds[event] === undefined && event === "message") {
             if (chosenAlert !== "" && pack.sounds["alert-" + chosenAlert] !== undefined) {
                 event = "alert-" + chosenAlert

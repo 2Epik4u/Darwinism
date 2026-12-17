@@ -39,6 +39,8 @@ Item {
 
     signal fileChosen(string path)
     signal folderChosen()
+    signal dragStarted()
+    signal dragFinished()
 
     readonly property var looks: settings.theme.dock.folder?.grid ?? ({})
     readonly property var font: settings.theme.fonts.dock_folder ?? settings.theme.fonts.interface

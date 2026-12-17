@@ -713,6 +713,8 @@ void startJob(QWidget *parent, FileJob *job, const QString &verb)
             if (!i.merge && (QFileInfo::exists(i.dest) || QFileInfo(i.dest).isSymLink()))
                 step.pairs.append({job->isMove() ? i.src : i.dest, job->isMove() ? i.dest : QString()});
         recordUndo(step);
+        if (job->isMove() && !step.pairs.isEmpty())
+            QProcess::startDetached(QStringLiteral("darwinism-sound"), {QStringLiteral("file-move")});
         emit n.finished(job->destinations());
         job->deleteLater();
     });

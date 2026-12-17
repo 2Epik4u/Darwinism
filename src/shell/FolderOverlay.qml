@@ -5,6 +5,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "DroppedFiles.js" as DroppedFiles
 import "ThemeValues.js" as ThemeValues
 
 PanelWindow {
@@ -20,6 +21,8 @@ PanelWindow {
     property var entries: []
     property string openLabel: ""
     property string moreLabel: "%1"
+    property string folderPath: ""
+    property bool draggingOut: false
 
     // The middle of the folder tile's top edge, on the screen.
     property real anchorX: 0
@@ -29,6 +32,7 @@ PanelWindow {
 
     signal fileChosen(string path)
     signal folderChosen()
+    signal filesDropped(string targetDir, var paths)
     signal dismissed()
 
     // [animation.dock_folder] for a grid, { kind: "none" | "fade" | "grow",
@@ -55,6 +59,7 @@ PanelWindow {
     property real shown: open ? 1 : 0
     onOpenChanged: {
         if (open) {
+            draggingOut = false
             grid.reset()
             if (view === "grid") {
                 gridKeys.forceActiveFocus()
@@ -132,6 +137,7 @@ PanelWindow {
 
     MouseArea {
         id: pressesOutside
+        visible: !overlay.draggingOut
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
         onPressed: overlay.dismissed()
@@ -158,10 +164,15 @@ PanelWindow {
         anchorScreenX: overlay.anchorX
         x: overlay.anchorX
         y: overlay.anchorY
-        shown: overlay.shown
+        shown: overlay.draggingOut ? 0 : overlay.shown
 
         onFileChosen: path => overlay.fileChosen(path)
         onFolderChosen: overlay.folderChosen()
+        onDragStarted: overlay.draggingOut = true
+        onDragFinished: {
+            overlay.draggingOut = false
+            overlay.dismissed()
+        }
     }
 
     PanelWindow {
@@ -242,7 +253,7 @@ PanelWindow {
             freeHeight: gridWindow.screenH - overlay.dockThickness - (overlay.settings.theme.panel?.height ?? 0)
             pointerX: overlay.anchorX - gridWindow.gridScreenX
 
-            opacity: overlay.shown
+            opacity: overlay.draggingOut ? 0 : overlay.shown
             transform: Scale {
                 origin.x: grid.pointerX
                 origin.y: grid.height + gridWindow.pointerLength
@@ -252,6 +263,33 @@ PanelWindow {
 
             onFileChosen: path => overlay.fileChosen(path)
             onFolderChosen: overlay.folderChosen()
+            onDragStarted: overlay.draggingOut = true
+            onDragFinished: {
+                overlay.draggingOut = false
+                overlay.dismissed()
+            }
+
+            DropArea {
+                anchors.fill: parent
+                enabled: overlay.open && !overlay.draggingOut && overlay.folderPath !== ""
+                onEntered: drag => {
+                    if (!DroppedFiles.canDrop(drag)) {
+                        drag.accepted = false
+                    }
+                }
+                onDropped: drop => {
+                    const targetDir = grid.trail.length > 0
+                        ? (grid.trail[grid.trail.length - 1].folder.path ?? overlay.folderPath)
+                        : overlay.folderPath
+                    const paths = DroppedFiles.paths(drop).filter(p => p !== targetDir)
+                    if (targetDir === "" || paths.length === 0) {
+                        drop.accepted = false
+                        return
+                    }
+                    overlay.filesDropped(targetDir, paths)
+                    drop.accept(Qt.MoveAction)
+                }
+            }
         }
     }
 }

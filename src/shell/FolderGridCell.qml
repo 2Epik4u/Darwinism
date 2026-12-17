@@ -87,10 +87,35 @@ Item {
         }
     }
 
+    Item {
+        id: dragProxy
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: (cell.folderGrid.shownIconSize - cell.pictureSize) / 2
+        width: cell.pictureSize
+        height: cell.pictureSize
+        readonly property string filePath: cell.file?.path ?? ""
+        Drag.active: press.drag.active && filePath !== ""
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
+        Drag.mimeData: filePath !== "" ? ({
+            "text/uri-list": "file://" + encodeURI(filePath) + "\r\n",
+            "text/plain": filePath
+        }) : ({})
+        Drag.hotSpot: Qt.point(width / 2, height / 2)
+        Drag.onActiveChanged: {
+            if (Drag.active) {
+                cell.folderGrid.dragStarted()
+            }
+        }
+        Drag.onDragFinished: cell.folderGrid.dragFinished()
+    }
+
     MouseArea {
         id: press
         anchors.fill: parent
         hoverEnabled: true
+        drag.target: dragProxy.filePath !== "" ? dragProxy : null
+        drag.threshold: Qt.styleHints.startDragDistance
         onClicked: cell.folderGrid.open(cell.index)
     }
 }
