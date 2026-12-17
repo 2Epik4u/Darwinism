@@ -8,6 +8,7 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QMessageBox>
 #include <QProcess>
 #include <QProgressBar>
 #include <QPushButton>
@@ -490,22 +491,125 @@ void InstallerWindow::startInstall()
     runPacmanInstall(pkg.path);
 }
 
-void InstallerWindow::runPacmanInstall(const QString& pkgPath)
+void InstallerWindow::runPacmanInstall(const QString& pkgPath, const QStringList& extraArgs, bool allowConflictPrompt)
 {
     progress_status->setText(QStringLiteral("Installing package…"));
+    auto outputBuf = std::make_shared<QString>();
     active_proc = new QProcess(this);
     active_proc->setProcessChannelMode(QProcess::MergedChannels);
-    connect(active_proc, &QProcess::readyReadStandardOutput, this, [this]() {
-        install_log->append(QString::fromUtf8(active_proc->readAllStandardOutput()).trimmed());
+    connect(active_proc, &QProcess::readyReadStandardOutput, this, [this, outputBuf]() {
+        const QString chunk = QString::fromUtf8(active_proc->readAllStandardOutput());
+        *outputBuf += chunk;
+        const QString trimmed = chunk.trimmed();
+        if (!trimmed.isEmpty())
+            install_log->append(trimmed);
     });
     connect(active_proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-            [this](int code, QProcess::ExitStatus) {
+            [this, pkgPath, extraArgs, allowConflictPrompt, outputBuf](int code, QProcess::ExitStatus) {
         active_proc->deleteLater();
         active_proc = nullptr;
-        finishInstall(code == 0, code == 0 ? QStringLiteral("The installation was completed successfully.")
-                                           : QStringLiteral("pacman exited with code %1.").arg(code));
+        if (code == 0)
+        {
+            finishInstall(true, QStringLiteral("The installation was completed successfully."));
+            return;
+        }
+
+        if (allowConflictPrompt)
+        {
+            const QStringList lines = outputBuf->split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+            QStringList fileConflicts;
+            QStringList pkgConflicts;
+            for (const QString& raw : lines)
+            {
+                const QString line = raw.trimmed();
+                if (line.endsWith(QLatin1String("exists in filesystem")))
+                {
+                    const int colon = line.indexOf(QLatin1String(": "));
+                    QString path = (colon >= 0) ? line.mid(colon + 2) : line;
+                    path.chop(QStringLiteral(" exists in filesystem").size());
+                    path = path.trimmed();
+                    if (path.startsWith(QLatin1Char('/')))
+                        path = path.mid(1);
+                    if (!path.isEmpty())
+                        fileConflicts.append(path);
+                }
+                else if (line.contains(QLatin1String("are in conflict"))
+                         || line.contains(QLatin1String("is in conflict"))
+                         || line.contains(QLatin1String("conflicting dependencies")))
+                {
+                    pkgConflicts.append(line);
+                }
+            }
+
+            if (!fileConflicts.isEmpty() || !pkgConflicts.isEmpty())
+            {
+                QMessageBox ask(this);
+                ask.setIcon(QMessageBox::Question);
+                ask.setWindowTitle(QStringLiteral("Conflicts Detected"));
+
+                QString msg;
+                if (!pkgConflicts.isEmpty())
+                {
+                    msg += QStringLiteral("Package conflicts were found:\n• ")
+                         + pkgConflicts.mid(0, 6).join(QStringLiteral("\n• "));
+                    if (pkgConflicts.size() > 6)
+                        msg += QStringLiteral("\n…and %1 more.").arg(pkgConflicts.size() - 6);
+                    msg += QStringLiteral("\n\n");
+                }
+                if (!fileConflicts.isEmpty())
+                {
+                    msg += QStringLiteral("%1 file(s) already exist on the filesystem (e.g. from a manual install):\n• /")
+                               .arg(fileConflicts.size())
+                         + fileConflicts.mid(0, 8).join(QStringLiteral("\n• /"));
+                    if (fileConflicts.size() > 8)
+                        msg += QStringLiteral("\n…and %1 more.").arg(fileConflicts.size() - 8);
+                }
+                ask.setText(QStringLiteral("Installation cannot proceed without resolving conflicts."));
+                ask.setInformativeText(msg.trimmed());
+
+                QPushButton* overwriteExactBtn = nullptr;
+                QPushButton* overwriteAllBtn = nullptr;
+                if (!fileConflicts.isEmpty())
+                {
+                    overwriteExactBtn = ask.addButton(QStringLiteral("Overwrite Conflicting Files"), QMessageBox::AcceptRole);
+                    overwriteAllBtn = ask.addButton(QStringLiteral("Overwrite All (*)"), QMessageBox::ActionRole);
+                }
+                if (!pkgConflicts.isEmpty() && fileConflicts.isEmpty())
+                {
+                    ask.addButton(QStringLiteral("Replace Conflicting Packages"), QMessageBox::AcceptRole);
+                }
+                QPushButton* cancelBtn = ask.addButton(QMessageBox::Cancel);
+                ask.setDefaultButton(cancelBtn);
+                ask.exec();
+
+                QAbstractButton* clicked = ask.clickedButton();
+                if (clicked != nullptr && clicked != cancelBtn)
+                {
+                    QStringList retryArgs = extraArgs;
+                    if (!pkgConflicts.isEmpty() && !retryArgs.contains(QStringLiteral("--ask=4")))
+                        retryArgs << QStringLiteral("--ask=4");
+                    if (clicked == overwriteAllBtn)
+                    {
+                        retryArgs << QStringLiteral("--overwrite") << QStringLiteral("*");
+                    }
+                    else if (clicked == overwriteExactBtn)
+                    {
+                        for (const QString& p : fileConflicts)
+                            retryArgs << QStringLiteral("--overwrite") << p;
+                    }
+                    install_log->append(QStringLiteral("\n--- Retrying with conflict resolution ---"));
+                    runPacmanInstall(pkgPath, retryArgs, false);
+                    return;
+                }
+            }
+        }
+
+        finishInstall(false, QStringLiteral("pacman exited with code %1.").arg(code));
     });
-    active_proc->start(QStringLiteral("pkexec"), {QStringLiteral("pacman"), QStringLiteral("-U"), QStringLiteral("--noconfirm"), pkgPath});
+
+    QStringList args{QStringLiteral("pacman"), QStringLiteral("-U"), QStringLiteral("--noconfirm")};
+    args << extraArgs << pkgPath;
+    active_proc->start(QStringLiteral("pkexec"), args);
 }
 
 void InstallerWindow::finishInstall(bool ok, const QString& message)

@@ -44,7 +44,7 @@ class InstallerWindow : public QMainWindow
     void goToStep(int step);
     void updateSidebar();
     void startInstall();
-    void runPacmanInstall(const QString& pkgPath);
+    void runPacmanInstall(const QString& pkgPath, const QStringList& extraArgs = {}, bool allowConflictPrompt = true);
     void finishInstall(bool ok, const QString& message);
 
     PackageMeta pkg;
