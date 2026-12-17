@@ -17,6 +17,17 @@ function of(entries, appId) {
     if (found) {
         return found
     }
+    const lower = appId.toLowerCase().replace(/\.desktop$/, "")
+    const shortId = lower.includes(".") ? lower.split(".").pop() : lower
+    const allEntries = entries.applications.values
+    for (let i = 0; i < allEntries.length; i++) {
+        const entry = allEntries[i]
+        const eid = (entry.id ?? "").toLowerCase().replace(/\.desktop$/, "")
+        const wm = (entry.startupClass ?? "").toLowerCase()
+        if (eid === lower || (wm !== "" && (wm === lower || wm === shortId))) {
+            return entry
+        }
+    }
     const game = /^steam_app_(\d+)$/.exec(appId)
     if (game === null) {
         return null

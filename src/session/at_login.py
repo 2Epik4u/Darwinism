@@ -311,18 +311,34 @@ def deduplicate_legacy_desktop_entries():
     if changed and shutil.which("update-desktop-database") is not None:
         subprocess.run(["update-desktop-database", user_apps], capture_output=True)
 
-    # Migrate legacy ~/.config/xdg-desktop-portal/portals.conf from mavernix -> darwinism.
+    # Migrate any legacy ~/.config/xdg-desktop-portal/*portals.conf from mavernix -> darwinism,
+    # and ensure wayfire-portals.conf exists on fresh installs so it overrides /usr/share/xdg-desktop-portal/wayfire-portals.conf.
     config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    portals_conf = os.path.join(config_home, "xdg-desktop-portal", "portals.conf")
-    if os.path.isfile(portals_conf):
-        try:
-            with open(portals_conf, "r", encoding="utf-8") as f:
-                text = f.read()
-            if "FileChooser=mavernix" in text:
-                with open(portals_conf, "w", encoding="utf-8") as f:
-                    f.write(text.replace("FileChooser=mavernix", "FileChooser=darwinism"))
-        except OSError:
-            pass
+    portal_dir = os.path.join(config_home, "xdg-desktop-portal")
+    os.makedirs(portal_dir, exist_ok=True)
+    if os.path.isdir(portal_dir):
+        for fname in os.listdir(portal_dir):
+            if not fname.endswith("portals.conf"):
+                continue
+            pconf = os.path.join(portal_dir, fname)
+            if not os.path.isfile(pconf) or os.path.islink(pconf):
+                continue
+            try:
+                with open(pconf, "r", encoding="utf-8") as f:
+                    text = f.read()
+                if "FileChooser=mavernix" in text:
+                    with open(pconf, "w", encoding="utf-8") as f:
+                        f.write(text.replace("FileChooser=mavernix", "FileChooser=darwinism"))
+            except OSError:
+                pass
+    wf_portal = os.path.join(portal_dir, "wayfire-portals.conf")
+    if not os.path.exists(wf_portal):
+        src_portal = os.path.join(os.path.dirname(os.path.abspath(__file__)), "portals", "wayfire-portals.conf")
+        if os.path.isfile(src_portal):
+            try:
+                shutil.copyfile(src_portal, wf_portal)
+            except OSError:
+                pass
 
 
 def main():
@@ -336,6 +352,15 @@ def main():
         config = json.load(file)["config"]
 
     deduplicate_legacy_desktop_entries()
+    if shutil.which("darwinism-ical") is not None:
+        try:
+            subprocess.Popen(
+                ["darwinism-ical", "--update-icon"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            pass
     place_launchers_once(config, sys.argv[1])
 
     hand_login_to_wallet()

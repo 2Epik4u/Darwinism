@@ -11,7 +11,7 @@
 project(
     'darwinism',
     'cpp',
-    version: '0.9.5',
+    version: '0.9.6',
     license: 'GPL-3.0-or-later',
     meson_version: '>=1.3.0',
     default_options: [
@@ -42,3 +42,4 @@ subdir('src/apps')
 subdir('src/session')
 subdir('data')
 subdir('tests')
+meson.add_install_script('src/session/cleanup-legacy.sh')

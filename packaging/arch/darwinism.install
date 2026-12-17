@@ -1,0 +1,31 @@
+_cleanup_legacy() {
+  rm -rf \
+    /usr/lib/mavernix \
+    /usr/share/mavernix \
+    /usr/share/mavernix-apps \
+    /usr/share/mavernix-classic-desktop \
+    /usr/share/mavernix-finder \
+    /usr/share/mavernix-upstream \
+    /usr/share/darwin-apps \
+    /usr/share/darwin-finder
+
+  rm -f \
+    /usr/bin/mavernix-* \
+    /usr/bin/darwin-* \
+    /usr/share/applications/mavernix-*.desktop \
+    /usr/share/applications/darwin-*.desktop \
+    /usr/share/wayland-sessions/mavernix*.desktop \
+    /usr/share/xdg-desktop-portal/portals/mavernix.portal \
+    /usr/lib/systemd/user/mavernix-* \
+    /usr/lib/systemd/user/darwin-* \
+    /etc/xdg/autostart/mavernix-*.desktop \
+    /etc/xdg/autostart/darwin-*.desktop
+}
+
+post_install() {
+  _cleanup_legacy
+}
+
+post_upgrade() {
+  _cleanup_legacy
+}

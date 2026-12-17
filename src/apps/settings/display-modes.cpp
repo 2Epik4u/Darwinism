@@ -57,7 +57,7 @@ DisplayModes::DisplayModes(Choices& choices, QWidget* pane) : QObject(pane), cho
         const QString vrr = vrr_list->currentData().toString();
         writeScreenValue(shown_name, QStringLiteral("vrr"), vrr == QStringLiteral("off") ? QString() : vrr);
     });
-    ask();
+    QTimer::singleShot(0, this, &DisplayModes::ask);
 }
 
 void DisplayModes::ask()
@@ -66,7 +66,7 @@ void DisplayModes::ask()
         QStringLiteral("screen-modes/list"), this, [this](const QJsonObject& answer, const QString& problem) {
         if (!problem.isEmpty())
         {
-            qInfo("darwinism-settings: the screens' modes are not known (%s)", qPrintable(problem));
+            qWarning("darwinism-settings: the screens' modes are not known (%s)", qPrintable(problem));
             return;
         }
         QList<ModedScreen> found;
@@ -145,13 +145,17 @@ void DisplayModes::showScreen()
     {
         form->setRowVisible(resolution_list, index >= 0);
         form->setRowVisible(refresh_list, index >= 0);
-        form->setRowVisible(vrr_list, index >= 0 && screens[index].vrrSupported);
+        form->setRowVisible(vrr_list, index >= 0);
     }
     if (index < 0)
     {
         return;
     }
     const ModedScreen& screen = screens[index];
+    vrr_list->setEnabled(screen.vrrSupported);
+    vrr_list->setToolTip(screen.vrrSupported
+        ? QString()
+        : word("display_vrr_unsupported", "This display does not report variable refresh rate support."));
     vrr_list->setCurrentIndex(qMax(0, vrr_list->findData(screenValue(screen.name, QStringLiteral("vrr")))));
     const QString recommended = word("display_recommended", "%1 (recommended)");
 

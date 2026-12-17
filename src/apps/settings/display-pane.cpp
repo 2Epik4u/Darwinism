@@ -257,7 +257,10 @@ DisplayPane::DisplayPane(Choices& choices, QWidget* parent) : QWidget(parent), c
         read_later->start();
         modes->ask();
     });
-    connect(qApp, &QGuiApplication::screenRemoved, this, [this]() { read_later->start(); });
+    connect(qApp, &QGuiApplication::screenRemoved, this, [this]() {
+        read_later->start();
+        modes->ask();
+    });
 
     readScreens();
 

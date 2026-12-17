@@ -8,8 +8,8 @@
 #include <memory>
 
 static const int length_prefix_bytes = 4;
-// A compositor that is up answers at once.
-static const int answer_wait_ms = 2000;
+// A compositor that is up answers at once, though startup may take a moment.
+static const int answer_wait_ms = 5000;
 
 QByteArray compositor_message(const QString& method, const QJsonObject& data)
 {
@@ -65,8 +65,11 @@ void ask_compositor(const QString& method, QObject* context,
         answered(answer, problem);
     };
 
-    QObject::connect(
-        socket, &QLocalSocket::connected, socket, [socket, method]() { socket->write(compositor_message(method)); });
+    QObject::connect(socket, &QLocalSocket::connected, socket, [socket, give_up, method]() {
+        socket->write(compositor_message(method));
+        socket->flush();
+        give_up->start(answer_wait_ms);
+    });
     QObject::connect(socket, &QLocalSocket::readyRead, socket, [socket, received, finish]() {
         received->append(socket->readAll());
         QByteArray json;
@@ -88,7 +91,6 @@ void ask_compositor(const QString& method, QObject* context,
     give_up->setSingleShot(true);
     QObject::connect(give_up, &QTimer::timeout, socket,
         [finish]() { finish(QJsonObject(), QStringLiteral("the compositor did not answer")); });
-    give_up->start(answer_wait_ms);
 
     socket->connectToServer(path);
 }

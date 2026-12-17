@@ -124,6 +124,7 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
         // change: then the choice is only written down.
         if (QProcess::startDetached(switch_command, {name}))
         {
+            QProcess::startDetached(QStringLiteral("darwinism-ical"), {QStringLiteral("--update-icon")});
             problem->clear();
             return;
         }

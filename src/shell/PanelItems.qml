@@ -44,6 +44,15 @@ Row {
         return window !== null ? ApplicationEntry.of(DesktopEntries, window.appId) : null
     }
 
+    function formatAppId(appId) {
+        if (!appId) {
+            return ""
+        }
+        const tail = appId.includes(".") ? appId.split(".").pop() : appId
+        return tail.split(/[-_]+/).filter(p => p.length > 0)
+            .map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(" ") || appId
+    }
+
     // The active window's application name, from its desktop entry if any.
     readonly property string activeApplicationName: {
         if (showsDesktopMenus) {
@@ -53,7 +62,7 @@ Row {
         if (window === null) {
             return ""
         }
-        return ApplicationName.of(activeEntry, panel.choices) ?? window.appId
+        return ApplicationName.of(activeEntry, panel.choices) ?? formatAppId(window.appId)
     }
 
     // While no window is active, the panel shows the desktop's own menus, from

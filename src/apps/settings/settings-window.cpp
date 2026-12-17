@@ -344,7 +344,8 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
     connect(resizing, &QVariantAnimation::valueChanged, this,
         [this](const QVariant& height) { setFixedHeight(height.toInt()); });
 
-    const bool seaLion = choices.runningDesktop().startsWith(QLatin1String("sea-lion"));
+    const bool seaLion = choices.runningDesktop().startsWith(QLatin1String("sea-lion"))
+        || choices.themeDirectory().section(QLatin1Char('/'), -1).startsWith(QLatin1String("sea-lion"));
     if (!seaLion)
     {
         setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
