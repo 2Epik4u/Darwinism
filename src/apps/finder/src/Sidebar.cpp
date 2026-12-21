@@ -565,10 +565,16 @@ void Sidebar::paintEvent(QPaintEvent *e)
     {
         QPainter p(viewport());
         const FinderColors &c = Theme::c();
-        QLinearGradient g(0, 0, 0, viewport()->height());
-        g.setColorAt(0, c.sidebarTop);
-        g.setColorAt(1, c.sidebarBottom);
-        p.fillRect(viewport()->rect(), g);
+        if (c.mojave && Theme::isActive(this) && window()->testAttribute(Qt::WA_TranslucentBackground)) {
+            p.setCompositionMode(QPainter::CompositionMode_Source);
+            p.fillRect(viewport()->rect(), c.dark ? QColor(38, 38, 40, 185) : QColor(236, 236, 236, 185));
+            p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        } else {
+            QLinearGradient g(0, 0, 0, viewport()->height());
+            g.setColorAt(0, c.sidebarTop);
+            g.setColorAt(1, c.sidebarBottom);
+            p.fillRect(viewport()->rect(), g);
+        }
     }
     QListView::paintEvent(e);
     if (m_dropLine >= 0) {

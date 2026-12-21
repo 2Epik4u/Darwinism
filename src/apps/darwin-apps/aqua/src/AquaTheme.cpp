@@ -18,6 +18,7 @@
 #include <QStyle>
 #include <QStyleHints>
 #include <QWidget>
+#include <QWindow>
 
 namespace Aqua {
 static QColor g(int v, int a = 255) { return QColor(v, v, v, a); }
@@ -874,7 +875,24 @@ void Theme::setMode(Mode m, bool persist)
 
 void Theme::reevaluate()
 {
-    apply(m_mode == Mode::Dark || (m_mode == Mode::Auto && systemPrefersDark()));
+    const QString oldFamily = m_family;
+    const QString oldSf = m_sfFamily;
+    QString sysFont;
+    const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    QFile cfg(cfgPath);
+    if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
+        const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
+        sysFont = root.value(QStringLiteral("theme")).toObject()
+                      .value(QStringLiteral("fonts")).toObject()
+                      .value(QStringLiteral("interface")).toObject()
+                      .value(QStringLiteral("family")).toString().trimmed();
+    }
+    if (!sysFont.isEmpty()) {
+        m_family = sysFont;
+        m_sfFamily = sysFont;
+    }
+    apply(m_mode == Mode::Dark || (m_mode == Mode::Auto && systemPrefersDark()),
+          oldFamily != m_family || oldSf != m_sfFamily);
 }
 
 void Theme::apply(bool d, bool force)
@@ -1007,6 +1025,32 @@ void Theme::startWatching()
         m_monitor->waitForFinished(500);
     });
     m_monitor->start(gs, {QStringLiteral("monitor"), QStringLiteral("org.gnome.desktop.interface")});
+}
+
+bool Theme::isActive(const QWidget *w)
+{
+    if (!w)
+        return false;
+    const QWidget *win = w->window();
+    if (!win)
+        return false;
+    if (win->isActiveWindow())
+        return true;
+    const QWindow *wh = win->windowHandle();
+    return wh && wh->property("_darwinism_moving").toBool();
+}
+
+bool Theme::startSystemMove(QWidget *w)
+{
+    if (!w || !w->window() || !w->window()->windowHandle())
+        return false;
+    QWindow *win = w->window()->windowHandle();
+    win->setProperty("_darwinism_moving", true);
+    if (!win->startSystemMove()) {
+        win->setProperty("_darwinism_moving", false);
+        return false;
+    }
+    return true;
 }
 
 bool Theme::eventFilter(QObject *o, QEvent *e)

@@ -1567,19 +1567,16 @@ void Monitor::updateBottom()
         v("threads", QString::number(s.threads));
         v("procs", QString::number(s.processes));
         m_cpuGraph->add(s.user + s.nice, s.system);
-        qint64 vm = 0;
-        for (const ProcInfo &p : m_sampler->processes())
-            vm += p.vsize;
-        const qint64 cache = s.inactive;
+        const qint64 vm = s.memTotal + s.swapTotal;
         v("mphys", Sampler::formatBytes(s.memTotal));
         v("mused", Sampler::formatBytes(s.used));
         v("mvirt", Sampler::formatBytes(vm));
         v("mswap", Sampler::formatBytes(s.swapUsed));
-        v("mapp", Sampler::formatBytes(s.active));
-        v("mcache", Sampler::formatBytes(cache));
+        v("mapp", Sampler::formatBytes(s.appMem));
+        v("mcache", Sampler::formatBytes(s.fileCache));
         v("mwired", Sampler::formatBytes(s.wired));
-        v("mbuffers", Sampler::formatBytes(qMax<qint64>(0, s.memTotal - s.memFree - s.wired - s.active - s.inactive)));
-        const double pressure = s.memTotal ? qBound(0.0, 100.0 * (s.used + 2 * s.swapUsed) / s.memTotal, 100.0) : 0;
+        v("mbuffers", Sampler::formatBytes(s.buffers));
+        const double pressure = s.memTotal ? qBound(0.0, 100.0 * double(s.used) / double(s.memTotal), 100.0) : 0;
         m_memGraph->add(pressure, 0);
         m_energyGraph->add(m_energySum, 0);
         m_energySum = 0;
@@ -1617,9 +1614,7 @@ void Monitor::updateBottom()
     v("active", Sampler::formatBytes(s.active));
     v("inactive", Sampler::formatBytes(s.inactive));
     v("used", Sampler::formatBytes(s.used));
-    qint64 vm = 0;
-    for (const ProcInfo &p : m_sampler->processes())
-        vm += p.vsize;
+    const qint64 vm = s.memTotal + s.swapTotal;
     v("vmsize", Sampler::formatBytes(vm));
     v("pageins", QStringLiteral("%1 (%2)").arg(s.pageIns).arg(Sampler::formatBytes(s.pageIns * 1024)));
     v("pageouts", QStringLiteral("%1 (%2)").arg(s.pageOuts).arg(Sampler::formatBytes(s.pageOuts * 1024)));

@@ -39,7 +39,7 @@ static QString darwinismWindowSetting(const QString &key, const QString &fallbac
 
 static bool windowActive(const QWidget *w)
 {
-    return w->window()->isActiveWindow();
+    return Theme::isActive(w);
 }
 
 static QPainterPath roundedRect(const QRectF &r, qreal radius)
@@ -54,9 +54,7 @@ bool startWindowMoveIfDragged(QWidget *w, const QPoint &pressPos, const QPoint &
     if (!armed || (pos - pressPos).manhattanLength() < 3)
         return false;
     armed = false;
-    if (QWindow *win = w->window()->windowHandle())
-        return win->startSystemMove();
-    return false;
+    return Theme::startSystemMove(w);
 }
 
 SegButton::SegButton(const QVector<Glyph::Id> &glyphs, int segWidth, QWidget *parent)

@@ -107,11 +107,15 @@ void Sampler::sampleMemory()
     }
     m_sys.memTotal = m.value("MemTotal");
     m_sys.memFree = m.value("MemFree");
+    m_sys.memAvailable = m.contains("MemAvailable") ? m.value("MemAvailable") : m_sys.memFree;
     m_sys.active = m.value("Active");
     m_sys.inactive = m.value("Inactive");
-    m_sys.cached = m.value("Cached") + m.value("Buffers");
-    m_sys.wired = m.value("Slab") + m.value("KernelStack") + m.value("PageTables") + m.value("VmallocUsed") / 8;
-    m_sys.used = m_sys.memTotal - m_sys.memFree;
+    m_sys.buffers = m.value("Buffers");
+    m_sys.appMem = m.contains("AnonPages") ? m.value("AnonPages") : m_sys.active;
+    m_sys.fileCache = qMax<qint64>(0, m.value("Cached") - m.value("Shmem")) + m.value("SReclaimable");
+    m_sys.cached = m.value("Cached") + m_sys.buffers;
+    m_sys.wired = m.value("SUnreclaim") + m.value("KernelStack") + m.value("PageTables") + m.value("Unevictable");
+    m_sys.used = qMax<qint64>(0, m_sys.memTotal - m_sys.memAvailable);
     m_sys.swapTotal = m.value("SwapTotal");
     m_sys.swapUsed = m_sys.swapTotal - m.value("SwapFree");
     for (const QByteArray &l : readAll(QStringLiteral("/proc/vmstat")).split('\n')) {

@@ -9,6 +9,11 @@
 			<_long>Full path of the theme directory to use. It must contain a theme.toml; see docs/themes/.</_long>
 			<default></default>
 		</option>
+		<option name="title_font_family" type="string">
+			<_short>Title font family</_short>
+			<_long>Overrides the theme's window title font family when non-empty.</_long>
+			<default></default>
+		</option>
 		<option name="button_order" type="string">
 			<_short>Order of window buttons</_short>
 			<_long>Which window buttons to show, from left to right: any of close, minimize, maximize.</_long>

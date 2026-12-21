@@ -186,8 +186,7 @@ FinderWindow::FinderWindow(const QString &path, const WindowOptions &opts, QWidg
     setAttribute(Qt::WA_DeleteOnClose);
     if (!opts.systemTitleBar) {
         setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
-        if (opts.shadow)
-            setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_TranslucentBackground);
     }
     setMouseTracking(true);
     setWindowIcon(FileUtil::themeIcon(QStringLiteral("darwinism-finder"), QStringLiteral("system-file-manager")));
@@ -2607,8 +2606,11 @@ void FinderWindow::changeEvent(QEvent *e)
 {
     QWidget::changeEvent(e);
     if (e->type() == QEvent::ActivationChange) {
-        if (isActiveWindow())
+        if (isActiveWindow()) {
+            if (windowHandle())
+                windowHandle()->setProperty("_darwinism_moving", false);
             registerMenusWithShell();
+        }
         update();
         for (QWidget *w : findChildren<QWidget *>())
             w->update();

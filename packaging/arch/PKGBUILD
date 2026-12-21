@@ -2,7 +2,7 @@
 
 pkgname=darwinism
 _reponame=Darwinism
-pkgver=0.9.6.3
+pkgver=0.9.7
 pkgrel=1
 pkgdesc='A lightweight Wayland desktop session with a classic look'
 arch=('x86_64')

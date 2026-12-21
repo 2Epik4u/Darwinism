@@ -132,17 +132,26 @@ SoundPane::SoundPane(Choices& choices, QWidget* parent) : QWidget(parent)
     // (a computer without a microphone) has its row greyed.
     const auto device_chooser = [this](SoundDevices::Kind kind) {
         auto* chooser = new QComboBox;
-        for (const SoundDevices::Device& device : SoundDevices::all(kind))
-        {
-            chooser->addItem(device.description, device.name);
-            if (device.in_use)
+        const auto fill = [chooser, kind]() {
+            const QSignalBlocker quiet(chooser);
+            chooser->clear();
+            for (const SoundDevices::Device& device : SoundDevices::all(kind))
             {
-                chooser->setCurrentIndex(chooser->count() - 1);
+                chooser->addItem(device.description, device.name);
+                if (device.in_use)
+                {
+                    chooser->setCurrentIndex(chooser->count() - 1);
+                }
             }
-        }
-        chooser->setEnabled(chooser->count() > 0);
-        connect(chooser, &QComboBox::activated, this,
-            [chooser, kind](int index) { SoundDevices::choose(kind, chooser->itemData(index).toString()); });
+            chooser->setEnabled(chooser->count() > 0);
+        };
+        fill();
+        connect(chooser, &QComboBox::activated, this, [chooser, kind, fill](int index) {
+            const QString id = chooser->itemData(index).toString();
+            SoundDevices::choose(kind, id);
+            if (id.startsWith(QLatin1String("profile:")))
+                fill();
+        });
         return chooser;
     };
 

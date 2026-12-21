@@ -413,8 +413,9 @@ cairo_surface_t*decoration_theme_t::render_text(std::string text, int width, int
     // The theme gives the font size in logical pixels, not points.
     const double font_pixels = theme->title_font_size * scale;
 
+    const std::string custom_font = title_font_family;
     PangoFontDescription *font = pango_font_description_from_string(
-        theme->title_font_family.c_str());
+        custom_font.empty() ? theme->title_font_family.c_str() : custom_font.c_str());
     pango_font_description_set_absolute_size(font, font_pixels * PANGO_SCALE);
 
     PangoLayout *layout = pango_cairo_create_layout(cr);

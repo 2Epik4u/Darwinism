@@ -178,9 +178,9 @@ search_field = { color = "#ffffff", radius = 11, border = { color = "#9a9a9a", w
 # How menus go away: on OS X Mavericks, menus appear and disappear instantly.
 # updates.toml carries it to themes imported before.
 MENU_CLOSE_TABLE = """[animation.menu_close]
-kind = "none"
-duration_ms = 0
-blink_ms = 0
+kind = "fade"
+duration_ms = 200
+blink_ms = 70
 """
 
 # Bandstand, the music player, as iTunes 11 draws itself in OS X 10.9.5. Its

@@ -18,6 +18,8 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStyleHints>
+#include <QWidget>
+#include <QWindow>
 
 static QColor g(int v, int a = 255) { return QColor(v, v, v, a); }
 
@@ -592,47 +594,7 @@ Theme &Theme::instance()
 
 Theme::Theme()
 {
-    const QStringList families = QFontDatabase().families();
-    QString sysFont;
-    {
-        QFile plain(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/darwinism/plain.json"));
-        if (plain.open(QIODevice::ReadOnly)) {
-            const QJsonObject root = QJsonDocument::fromJson(plain.readAll()).object();
-            sysFont = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
-        }
-        if (sysFont.isEmpty()) {
-            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
-            QFile cfg(cfgPath);
-            if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
-                const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
-                sysFont = root.value(QStringLiteral("theme")).toObject()
-                              .value(QStringLiteral("fonts")).toObject()
-                              .value(QStringLiteral("interface")).toObject()
-                              .value(QStringLiteral("family")).toString().trimmed();
-            }
-        }
-    }
-    if (!sysFont.isEmpty()) {
-        m_family = sysFont;
-        m_sfFamily = sysFont;
-    } else {
-        const QStringList preferred = {QStringLiteral("Lucida Grande"), QStringLiteral("LucidaGrande"),
-                                       QStringLiteral("Lucida Sans Unicode"), QStringLiteral("Lucida Sans")};
-        for (const QString &f : preferred) {
-            if (families.contains(f, Qt::CaseInsensitive)) {
-                m_family = f;
-                break;
-            }
-        }
-        if (m_family.isEmpty())
-            m_family = QApplication::font().family();
-        for (const QString &f : {QStringLiteral(".SF NS Text"), QStringLiteral("SF Pro Text"), QStringLiteral("SF Pro"), QStringLiteral("San Francisco"),
-                                 QStringLiteral("Inter"), QStringLiteral("Helvetica Neue"), QStringLiteral("Nimbus Sans")})
-            if (m_sfFamily.isEmpty() && families.contains(f, Qt::CaseInsensitive))
-                m_sfFamily = f;
-        if (m_sfFamily.isEmpty())
-            m_sfFamily = m_family;
-    }
+    refreshFont();
 
     const QString saved = QSettings().value(QStringLiteral("Appearance"), QStringLiteral("auto")).toString();
     m_mode = saved == QLatin1String("light") ? Light : saved == QLatin1String("dark") ? Dark : Auto;
@@ -792,10 +754,61 @@ void Theme::setMode(Mode m, bool persist)
     reevaluate();
 }
 
+bool Theme::refreshFont()
+{
+    const QString oldFamily = m_family;
+    const QString oldSf = m_sfFamily;
+    const QStringList families = QFontDatabase().families();
+    QString sysFont;
+    {
+        QFile plain(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/darwinism/plain.json"));
+        if (plain.open(QIODevice::ReadOnly)) {
+            const QJsonObject root = QJsonDocument::fromJson(plain.readAll()).object();
+            sysFont = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
+        }
+        if (sysFont.isEmpty()) {
+            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+            QFile cfg(cfgPath);
+            if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
+                const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
+                sysFont = root.value(QStringLiteral("theme")).toObject()
+                              .value(QStringLiteral("fonts")).toObject()
+                              .value(QStringLiteral("interface")).toObject()
+                              .value(QStringLiteral("family")).toString().trimmed();
+            }
+        }
+    }
+    m_family.clear();
+    m_sfFamily.clear();
+    if (!sysFont.isEmpty()) {
+        m_family = sysFont;
+        m_sfFamily = sysFont;
+    } else {
+        const QStringList preferred = {QStringLiteral("Lucida Grande"), QStringLiteral("LucidaGrande"),
+                                       QStringLiteral("Lucida Sans Unicode"), QStringLiteral("Lucida Sans")};
+        for (const QString &f : preferred) {
+            if (families.contains(f, Qt::CaseInsensitive)) {
+                m_family = f;
+                break;
+            }
+        }
+        if (m_family.isEmpty())
+            m_family = QApplication::font().family();
+        for (const QString &f : {QStringLiteral(".SF NS Text"), QStringLiteral("SF Pro Text"), QStringLiteral("SF Pro"), QStringLiteral("San Francisco"),
+                                 QStringLiteral("Inter"), QStringLiteral("Helvetica Neue"), QStringLiteral("Nimbus Sans")})
+            if (m_sfFamily.isEmpty() && families.contains(f, Qt::CaseInsensitive))
+                m_sfFamily = f;
+        if (m_sfFamily.isEmpty())
+            m_sfFamily = m_family;
+    }
+    return oldFamily != m_family || oldSf != m_sfFamily;
+}
+
 void Theme::reevaluate()
 {
+    const bool fontChanged = refreshFont();
     const bool dark = m_mode == Dark || (m_mode == Auto && systemPrefersDark());
-    apply(dark);
+    apply(dark, fontChanged);
 }
 
 void Theme::apply(bool dark, bool force)
@@ -1007,4 +1020,30 @@ bool Theme::eventFilter(QObject *o, QEvent *e)
     if (o == qApp && e->type() == QEvent::ApplicationPaletteChange && !m_applying && m_mode == Auto)
         reevaluate();
     return QObject::eventFilter(o, e);
+}
+
+bool Theme::isActive(const QWidget *w)
+{
+    if (!w)
+        return false;
+    const QWidget *win = w->window();
+    if (!win)
+        return false;
+    if (win->isActiveWindow())
+        return true;
+    const QWindow *wh = win->windowHandle();
+    return wh && wh->property("_darwinism_moving").toBool();
+}
+
+bool Theme::startSystemMove(QWidget *w)
+{
+    if (!w || !w->window() || !w->window()->windowHandle())
+        return false;
+    QWindow *win = w->window()->windowHandle();
+    win->setProperty("_darwinism_moving", true);
+    if (!win->startSystemMove()) {
+        win->setProperty("_darwinism_moving", false);
+        return false;
+    }
+    return true;
 }

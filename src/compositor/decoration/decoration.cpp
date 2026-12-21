@@ -156,6 +156,7 @@ class wayfire_decoration : public wf::plugin_interface_t
             const bool want_bar = shown && on_current && view->toplevel()->current().fullscreen;
             deco->set_fullscreen_reveal(want_bar, panel_height, duration_ms, curve);
         }
+        broadcast_hover_state();
         return wf::ipc::json_ok();
     };
 

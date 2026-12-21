@@ -89,8 +89,12 @@ ShellRoot {
 
     ApplicationMenu {
         id: applicationMenu
-        service: activeWindow.menuService
-        path: activeWindow.menuPath
+        service: activeWindow.menuService !== ""
+            ? activeWindow.menuService
+            : (ToplevelManager.activeToplevel === null ? "org.darwinism.Finder" : "")
+        path: activeWindow.menuPath !== ""
+            ? activeWindow.menuPath
+            : (ToplevelManager.activeToplevel === null ? "/org/darwinism/Finder/DesktopMenu" : "")
     }
 
     ConfirmDialog {

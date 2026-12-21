@@ -392,8 +392,7 @@ protected:
             update();
             return;
         }
-        if (window()->windowHandle())
-            window()->windowHandle()->startSystemMove();
+        Theme::startSystemMove(this);
     }
     void mouseReleaseEvent(QMouseEvent *e) override
     {

@@ -70,6 +70,16 @@ OVERLAY_BLUR_SURFACES = (
     "desktop-program-switcher",
 )
 
+SIDEBAR_BLUR_SURFACES = (
+    "darwinism-finder",
+    "darwinism-mail",
+    "darwinism-notes",
+    "darwinism-itunes",
+    "darwinism-preview",
+    "darwinism-font-book",
+    "darwinism-ical",
+)
+
 
 def blur_section(config, theme):
     """Opt-in background blur for named shell surfaces, never normal windows."""
@@ -86,6 +96,8 @@ def blur_section(config, theme):
                 if looks.get(key, False) and wanted[key]]
     if looks.get("overlays", False):
         surfaces.extend(OVERLAY_BLUR_SURFACES)
+    if looks.get("sidebars", looks.get("overlays", False)):
+        surfaces.extend(SIDEBAR_BLUR_SURFACES)
     if not surfaces:
         return [], []
     matcher = " | ".join(f'app_id is "{name}"' for name in surfaces)
@@ -147,9 +159,12 @@ def decoration_section(config, theme_dir):
             fail(f"window.joined_tool_bar_apps holds {app_id!r}; it must list program ids as plain strings")
     joined_views = " | ".join(f'app_id is "{app_id}"' for app_id in joined_apps) or "none"
 
+    title_font = str(config.get("fonts", {}).get("family", "")).strip()
+
     return [
         "[themed-decoration]",
         f"theme = {theme_dir}",
+        f"title_font_family = {title_font}",
         f"button_side = {side}",
         f"button_order = {' '.join(order)}",
         f"title_double_click = {double_click}",
@@ -665,6 +680,16 @@ def display_sections(config):
         main = main if main in plugged_in else plugged_in[0]
         placed = tidied({name: (*places[name], *sizes[name]) for name in plugged_in}, main)
         places.update({name: screen[:2] for name, screen in placed.items()})
+        # Keep the entire layout in non-negative coordinates so Xwayland's
+        # root window (origin 0,0) covers every screen; negative y/x breaks
+        # X11 input above y=0 or left of x=0.
+        min_x = min(places[name][0] for name in plugged_in)
+        min_y = min(places[name][1] for name in plugged_in)
+        if min_x < 0 or min_y < 0:
+            shift_x = -min(0, min_x)
+            shift_y = -min(0, min_y)
+            for name in plugged_in:
+                places[name] = (places[name][0] + shift_x, places[name][1] + shift_y)
 
     for name in names:
         if name in off:

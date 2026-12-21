@@ -81,11 +81,7 @@ static bool moveIfDragged(QWidget *w, const QPoint &pressPos, const QPoint &pos,
     if (!armed || (pos - pressPos).manhattanLength() < 3)
         return false;
     armed = false;
-    if (QWindow *win = w->window()->windowHandle()) {
-        win->startSystemMove();
-        return true;
-    }
-    return false;
+    return Theme::startSystemMove(w);
 }
 
 TitleBar::TitleBar(QWidget *parent)
@@ -252,7 +248,7 @@ void TitleBar::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     const Colors &c = Theme::c();
-    const bool active = window()->isActiveWindow();
+    const bool active = Theme::isActive(this);
     const QRectF r = rect();
     const qreal rad = m_square ? 0 : 5;
 
@@ -466,7 +462,7 @@ void BottomBar::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     const Colors &c = Theme::c();
-    const bool active = window()->isActiveWindow();
+    const bool active = Theme::isActive(this);
     const QRectF r = rect();
     if (m_top.isValid() && !c.dark) {
         vgradient(p, r, active ? m_top : m_top.lighter(104), active ? m_bottom : m_top);
@@ -577,8 +573,7 @@ Window::Window(QWidget *parent)
     const QSettings s(QStringLiteral("Darwinism"), QStringLiteral("Apps"));
     m_shadowOn = Paint::ownShadow();
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
-    if (m_shadowOn)
-        setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_TranslucentBackground);
     setMouseTracking(true);
 
     auto *outer = new QVBoxLayout(this);
@@ -802,7 +797,7 @@ void Window::paintEvent(QPaintEvent *)
         p.fillRect(rect(), c.dark ? QColor(10, 10, 10) : QColor(120, 120, 120));
         return;
     }
-    const bool active = isActiveWindow();
+    const bool active = Theme::isActive(this);
     if (m_shadow.isNull() || m_shadowActive != active) {
         m_shadowActive = active;
         m_shadow = makeShadow(active ? (c.dark ? 190 : 120) : (c.dark ? 130 : 70));
@@ -834,6 +829,8 @@ void Window::changeEvent(QEvent *e)
     QWidget::changeEvent(e);
     if (e->type() == QEvent::ActivationChange) {
         if (isActiveWindow()) {
+            if (windowHandle())
+                windowHandle()->setProperty("_darwinism_moving", false);
             releaseTitle();
             registerMenus();
         }

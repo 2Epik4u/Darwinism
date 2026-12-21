@@ -36,7 +36,8 @@ struct SystemSample {
     int processes = 0, threads = 0;
     int cpus = 1;
     QVector<double> perCpuUser, perCpuSystem;
-    qint64 memTotal = 0, memFree = 0, wired = 0, active = 0, inactive = 0, used = 0, cached = 0;
+    qint64 memTotal = 0, memFree = 0, memAvailable = 0, wired = 0, active = 0, inactive = 0, used = 0, cached = 0;
+    qint64 appMem = 0, fileCache = 0, buffers = 0;
     qint64 swapTotal = 0, swapUsed = 0;
     qint64 pageIns = 0, pageOuts = 0, swapIns = 0, swapOuts = 0;
     qint64 readsIn = 0, writesOut = 0, dataRead = 0, dataWritten = 0;

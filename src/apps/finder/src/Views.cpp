@@ -1100,7 +1100,7 @@ QImage CoverFlow::card(const QModelIndex &index, int size)
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
     p.drawImage(QPointF(0, padBottom), top);
     p.save();
-    p.translate(0, 2 * size + padBottom);
+    p.translate(0, 2 * size - padBottom);
     p.scale(1, -1);
     p.setOpacity(0.46);
     p.drawImage(QPointF(0, 0), top);
@@ -1157,11 +1157,11 @@ void CoverFlow::paintEvent(QPaintEvent *)
         return;
 
     const bool scroller = n > 1;
-    const qreal textRoom = 42 + (scroller ? 26 : 0);
-    const int size = int(qBound(56.0, (height() - (scroller ? 38.0 : 22.0)) * 0.72, 340.0));
+    const qreal textRoom = 26 + (scroller ? 26 : 0);
+    const int size = int(qBound(56.0, (height() - textRoom - 18.0) * 0.78, 340.0));
     const int texSize = qMin(size, 220);
     const qreal texReflect = texSize * kReflection;
-    const qreal floorY = qMin(height() - (scroller ? 36.0 : 18.0), qMax(size + 12.0, height() * 0.73));
+    const qreal floorY = qMin(height() - textRoom - 6.0, qMax(size + 12.0, height() * 0.72));
     const qreal cx = width() / 2.0;
     const qreal focal = kFocal * size;
     const int lo = qMax(0, int(std::floor(m_pos)) - 9);
@@ -1206,17 +1206,10 @@ void CoverFlow::paintEvent(QPaintEvent *)
     }
 
     const QModelIndex cur = itemAt(qBound(0, qRound(m_pos), n - 1));
-    const QFileInfo fi(ViewKit::pathOf(cur));
     const int ty = int(height() - textRoom + 4);
     p.setFont(Theme::font(12, true));
     p.setPen(QColor(236, 236, 236));
     ViewKit::elidedName(p, QRect(20, ty, width() - 40, 18), cur.data().toString(), Qt::AlignCenter);
-    p.setFont(Theme::font(11));
-    p.setPen(QColor(150, 150, 152));
-    ViewKit::elidedName(p, QRect(20, ty + 18, width() - 40, 16),
-                        fi.isDir() ? FileUtil::kind(fi)
-                                   : FileUtil::kind(fi) + QStringLiteral(" - ") + FileUtil::sizeString(fi.size()),
-                        Qt::AlignCenter);
 
     if (scroller) {
         const QRectF track = trackRect().adjusted(0.5, 0.5, -0.5, -0.5);

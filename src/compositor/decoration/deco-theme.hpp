@@ -109,6 +109,7 @@ class decoration_theme_t
     // Order matters: `theme` is loaded from `theme_directory`, so that
     // option must be constructed first.
     wf::option_wrapper_t<std::string> theme_directory{"themed-decoration/theme"};
+    wf::option_wrapper_t<std::string> title_font_family{"themed-decoration/title_font_family"};
     wf::option_wrapper_t<int> resize_grip_wish{"themed-decoration/resize_grip"};
     std::shared_ptr<const themed::window_theme_t> theme;
 };

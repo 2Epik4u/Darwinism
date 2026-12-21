@@ -6,6 +6,7 @@
 #include <QString>
 
 class QProcess;
+class QWidget;
 
 namespace Aqua {
 struct Colors {
@@ -87,6 +88,8 @@ public:
     static QString monoFamily();
     static QString helveticaFamily();
     static QFont helvetica(qreal px, bool bold = false);
+    static bool isActive(const QWidget *w);
+    static bool startSystemMove(QWidget *w);
 
     Mode mode() const { return m_mode; }
     void setMode(Mode m, bool persist = true);

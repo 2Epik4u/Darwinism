@@ -54,6 +54,10 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
     void update_title(int width, int height, double scale, bool active,
         double preferred_center)
     {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
         if (auto view = _view.lock())
         {
             wf::dimensions_t target_size = {
@@ -88,6 +92,10 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     void update_titlebar(int width, int height, double scale, bool active, bool square_corners)
     {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
         wf::dimensions_t target_size = {
             static_cast<int32_t>(width * scale),
             static_cast<int32_t>(height * scale)
@@ -294,7 +302,10 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
         update_shadow(activated);
         for (const shadow_piece_t& piece : shadow_textures.pieces)
         {
-            data.pass->add_texture(piece.tex.get_texture(), data.target, piece.box + origin, data.damage);
+            if (auto tex = piece.tex.get_texture())
+            {
+                data.pass->add_texture(tex, data.target, piece.box + origin, data.damage);
+            }
         }
     }
 
@@ -316,6 +327,10 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
     void update_rim_picture(rim_end_t end, int width, int height, double scale, bool active)
     {
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
         rim_picture_t& picture = (end == rim_end_t::TOP) ? rim_top_texture : rim_bottom_texture;
         wf::dimensions_t target_size = {
             static_cast<int32_t>(width * scale),
@@ -347,13 +362,19 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
 
         wf::geometry_t top{origin.x - rim, origin.y - rim, size.width + 2 * rim, rim + corner_height};
         update_rim_picture(rim_end_t::TOP, top.width, top.height, data.target.scale, activated);
-        data.pass->add_texture(rim_top_texture.tex.get_texture(), data.target, top, data.damage);
+        if (auto tex = rim_top_texture.tex.get_texture())
+        {
+            data.pass->add_texture(tex, data.target, top, data.damage);
+        }
 
         const double bottom_corner_height = theme.get_rim_bottom_corner_height();
         wf::geometry_t bottom{origin.x - rim, origin.y + size.height - bottom_corner_height,
             size.width + 2 * rim, bottom_corner_height + rim};
         update_rim_picture(rim_end_t::BOTTOM, bottom.width, bottom.height, data.target.scale, activated);
-        data.pass->add_texture(rim_bottom_texture.tex.get_texture(), data.target, bottom, data.damage);
+        if (auto tex = rim_bottom_texture.tex.get_texture())
+        {
+            data.pass->add_texture(tex, data.target, bottom, data.damage);
+        }
 
         const double sides_top    = origin.y + corner_height;
         const double sides_height = size.height - corner_height - bottom_corner_height;
@@ -660,8 +681,11 @@ class simple_decoration_node_t : public wf::scene::node_t, public wf::pointer_in
             wf::geometry_t titlebar_geometry{origin.x, origin.y,
                 (double)size.width, (double)current_titlebar};
             update_titlebar(size.width, current_titlebar, scale, activated, is_fullscreen);
-            pass_data.pass->add_texture(titlebar_texture.tex.get_texture(), pass_data.target,
-                titlebar_geometry, pass_data.damage);
+            if (auto tex = titlebar_texture.tex.get_texture())
+            {
+                pass_data.pass->add_texture(tex, pass_data.target,
+                    titlebar_geometry, pass_data.damage);
+            }
         }
 
         /* The top part of the frame line belongs to the title bar's picture. */

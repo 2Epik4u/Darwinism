@@ -486,9 +486,8 @@ PanelWindow {
         bottom: true
     }
     exclusionMode: ExclusionMode.Ignore
-    // Above windows but below what the shell raises (the dock); the panel
-    // shares this layer and is concealed meanwhile.
-    WlrLayershell.layer: WlrLayer.Top
+    // Above windows (including fullscreen) and below overlays such as menus.
+    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 

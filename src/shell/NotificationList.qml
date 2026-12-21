@@ -150,7 +150,7 @@ PanelWindow {
     implicitWidth: list.panelWidth
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "desktop-notifications"
-    WlrLayershell.layer: list.showing && list.isMojaveStyle ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: list.isMojaveStyle ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: list.open && list.isMojaveStyle ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 

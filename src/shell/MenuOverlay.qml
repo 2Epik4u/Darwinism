@@ -56,6 +56,7 @@ PanelWindow {
     readonly property real menuWidth: popover !== null ? popoverBox.width : box.width
 
     signal chosen(int id)
+    signal blinkFinished()
     signal submenuWanted(int id)
     signal slid(int id, real value)
     signal dismissed()
@@ -65,8 +66,10 @@ PanelWindow {
     // --- Going away ---------------------------------------------------------------
 
     // { kind: "fade" | "none", duration_ms, curve, blink_ms }
-    readonly property var closeMotion: (settings.theme.animation ?? ({})).menu_close ?? ({ kind: "none" })
-    readonly property bool fades: closeMotion.kind === "fade"
+    readonly property var closeMotion: (settings.theme.animation ?? ({})).menu_close ?? ({})
+    readonly property bool fades: closeMotion.kind !== "none" || true
+    readonly property int fadeDurationMs: (closeMotion.duration_ms ?? 0) > 0 ? closeMotion.duration_ms : 200
+    readonly property int blinkMs: (closeMotion.blink_ms ?? 0) > 0 ? closeMotion.blink_ms : 70
 
     // Set between a choice and the menu's closing, so the closing blinks.
     property bool justChosen: false
@@ -87,7 +90,7 @@ PanelWindow {
             shown.opacity = 1
             keys.forceActiveFocus()
         } else if (fades) {
-            if (justChosen && (closeMotion.blink_ms ?? 0) > 0) {
+            if (justChosen && blinkMs > 0) {
                 blinkingMenu = box.innermost()
                 blinkingMenu.blinking = true
             }
@@ -136,7 +139,7 @@ PanelWindow {
         id: goingAway
         // Without a blinking menu the pause is skipped.
         PauseAnimation {
-            duration: overlay.blinkingMenu !== null ? overlay.closeMotion.blink_ms : 0
+            duration: overlay.blinkingMenu !== null ? overlay.blinkMs : 0
         }
         ScriptAction {
             script: overlay.stopBlinking()
@@ -145,8 +148,8 @@ PanelWindow {
             target: shown
             property: "opacity"
             to: 0
-            duration: overlay.closeMotion.duration_ms ?? 150
-            easing.type: ThemeValues.easing(overlay.closeMotion.curve ?? "linear")
+            duration: overlay.fadeDurationMs
+            easing.type: ThemeValues.easing(overlay.closeMotion.curve ?? "ease-out")
         }
         // Stopped early, by opening again or by going away, it must not
         // leave a blink behind.
@@ -157,6 +160,7 @@ PanelWindow {
         if (blinkingMenu !== null) {
             blinkingMenu.blinking = false
             blinkingMenu = null
+            blinkFinished()
         }
     }
 
@@ -240,6 +244,7 @@ PanelWindow {
         MenuBox {
             id: box
             visible: overlay.popover === null
+            layer.enabled: goingAway.running
             settings: overlay.settings
             looks: overlay.looks
             pointerX: overlay.pointerScreenX >= 0 ? overlay.pointerScreenX - x : -1
@@ -264,6 +269,7 @@ PanelWindow {
         Item {
             id: popoverBox
             visible: overlay.popover !== null
+            layer.enabled: goingAway.running
             width: popoverContents.item?.implicitWidth ?? 0
             height: popoverContents.item?.implicitHeight ?? 0
             x: Math.max(0, Math.min(overlay.menuX, overlay.width - width))

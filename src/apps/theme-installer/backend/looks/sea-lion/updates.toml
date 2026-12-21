@@ -222,9 +222,9 @@ revision = 5
 
 # Menus close instantly as on OS X Mavericks.
 [update.settings."animation.menu_close"]
-kind = "none"
-duration_ms = 0
-blink_ms = 0
+kind = "fade"
+duration_ms = 200
+blink_ms = 70
 
 # Windows open with a pop, from a little smaller, as on OS X, instead of
 # Wayfire's zoom from a third of their size.
@@ -328,24 +328,24 @@ key = "kind"
 was = "pop"
 now = "none"
 
-# Menus appear and disappear instantly when clicked or dismissed.
+# Menus appear instantly, flash once on activation, and fade out.
 [[update.corrections]]
 table = "animation.menu_close"
 key = "kind"
-was = "fade"
-now = "none"
+was = "none"
+now = "fade"
 
 [[update.corrections]]
 table = "animation.menu_close"
 key = "duration_ms"
-was = 130
-now = 0
+was = 0
+now = 200
 
 [[update.corrections]]
 table = "animation.menu_close"
 key = "blink_ms"
-was = 60
-now = 0
+was = 0
+now = 70
 
 # Mavericks' own toolbar pictures for the apps of the App Store's darwinism-apps
 # (a new import cuts them out of the installer; until then they draw stand-ins).

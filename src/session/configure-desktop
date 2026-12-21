@@ -160,6 +160,20 @@ write_program_entry() {
     } > "$entry"
 }
 
+write_shell_action_entry() {
+    local id=$1 action=$2 default_name=$3 default_icon=$4 table=${1//-/_}
+    local entry="$state_dir/share/applications/darwinism-$id.desktop"
+    mkdir -p "$(dirname "$entry")"
+    {
+        echo "[Desktop Entry]"
+        echo "Type=Application"
+        echo "Name=$(setting config "$table" name "$default_name")"
+        echo "Exec=qs -p $shell_dir ipc call shell run $action"
+        echo "Icon=$(setting config "$table" icon "$default_icon")"
+        echo "Categories=Utility;"
+    } > "$entry"
+}
+
 write_program_entries() {
     write_program_entry settings Settings preferences-system "Settings;"
     write_program_entry theme-installer "Theme Installer" system-software-install "System;" \
@@ -167,6 +181,8 @@ write_program_entries() {
     write_program_entry about "About This Computer" computer "System;"
     write_program_entry app-store "App Store" system-software-install "Settings;PackageManager;"
     write_app_grid_entry
+    write_shell_action_entry dashboard dashboard "Dashboard" "com.apple.dashboardlauncher"
+    write_shell_action_entry mission-control window_overview "Mission Control" "com.apple.exposelauncher"
     write_mime_cache "$state_dir/share/applications"
 }
 

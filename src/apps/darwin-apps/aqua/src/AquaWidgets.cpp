@@ -102,7 +102,7 @@ void ToolItem::paintEvent(QPaintEvent *)
     QPainter p(this);
     const Colors &c = Theme::c();
     const bool enabled = isEnabled();
-    const bool active = window()->isActiveWindow();
+    const bool active = Theme::isActive(this);
     const bool labelled = !m_label.isEmpty() || !m_segLabels.isEmpty();
     const int labelTop = height() - 15;
     if (m_control) {
@@ -329,7 +329,7 @@ QSize Segmented::sizeHint() const
 
 void Segmented::paintLeather(QPainter &p)
 {
-    const bool active = window()->isActiveWindow();
+    const bool active = Theme::isActive(this);
     const QRectF all(1.5, 0.5, sizeHint().width() - 3, height() - 2);
     QPainterPath shape;
     shape.addRoundedRect(all, 4, 4);
@@ -424,7 +424,7 @@ void Segmented::paintEvent(QPaintEvent *)
     const QRectF all = m_look == Capsule ? QRectF(1, 0.5, sizeHint().width() - 2, 22)
                                          : QRectF(1, 0.5, sizeHint().width() - 2, height() - 2.5);
     const qreal rad = m_look == Textured ? 3.5 : m_look == Rounded ? all.height() / 2 : 0;
-    const bool active = window()->isActiveWindow();
+    const bool active = Theme::isActive(this);
     for (int i = 0; i < m_segs.size(); ++i) {
         const Seg &s = m_segs[i];
         const QRectF r = segRect(i);
@@ -955,7 +955,14 @@ void SourceList::paintEvent(QPaintEvent *e)
     {
         QPainter p(viewport());
         const Colors &c = Theme::c();
-        p.fillRect(viewport()->rect(), m_bg.isValid() ? m_bg : window()->isActiveWindow() ? c.sideBg : c.sideBgInactive);
+        if (c.mojave && !m_bg.isValid() && Theme::isActive(this)
+            && window()->testAttribute(Qt::WA_TranslucentBackground)) {
+            p.setCompositionMode(QPainter::CompositionMode_Source);
+            p.fillRect(viewport()->rect(), c.dark ? QColor(38, 38, 40, 185) : QColor(236, 236, 236, 185));
+            p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        } else {
+            p.fillRect(viewport()->rect(), m_bg.isValid() ? m_bg : Theme::isActive(this) ? c.sideBg : c.sideBgInactive);
+        }
     }
     QTreeView::paintEvent(e);
 }
@@ -964,7 +971,7 @@ void SourceList::drawRow(QPainter *p, const QStyleOptionViewItem &opt, const QMo
 {
     const Colors &c = Theme::c();
     const QRect r(0, opt.rect.top(), viewport()->width(), opt.rect.height());
-    const bool active = window()->isActiveWindow();
+    const bool active = Theme::isActive(this);
     p->save();
     if (!idx.parent().isValid() && m_selText.isValid()) {
         p->setFont(Theme::font(11, true));

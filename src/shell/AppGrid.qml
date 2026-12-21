@@ -226,7 +226,7 @@ PanelWindow {
         bottom: true
     }
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 
@@ -1223,7 +1223,7 @@ PanelWindow {
                 readonly property int folderRows: Math.max(1, Math.ceil((grid.openFolder?.entries.length ?? 0) / maxCols))
                 readonly property real cellW: grid.isSeaLion
                     ? grid.scaledColumnPitch
-                    : Math.round((Math.min(content.width - 100, Math.round(1120 * grid.gridScale)) - 80) / 7)
+                    : Math.floor((folderPanel.targetW - 80) / 7)
                 readonly property real cellH: grid.isSeaLion
                     ? grid.scaledRowPitch
                     : Math.round(118 * grid.gridScale)
@@ -1394,17 +1394,43 @@ PanelWindow {
                         }
                     }
 
-                    Grid {
-                        id: folderGrid
-                        x: grid.isSeaLion
-                            ? grid.cellXForColumn(0)
-                            : 40
-                        y: grid.isSeaLion
-                            ? folderOverlay.titleH + 22
-                            : Math.round((parent.height - height) / 2) + Math.round(14 * grid.gridScale)
-                        columns: folderOverlay.maxCols
-                        columnSpacing: 0
-                        rowSpacing: 0
+                    Flickable {
+                        id: folderFlick
+                        x: grid.isSeaLion ? grid.cellXForColumn(0) : 40
+                        y: grid.isSeaLion ? folderOverlay.titleH + 22 : 22
+                        width: grid.isSeaLion
+                            ? folderOverlay.maxCols * folderOverlay.cellW
+                            : Math.max(0, parent.width - 80)
+                        height: grid.isSeaLion
+                            ? Math.max(0, parent.height - y - 6)
+                            : Math.max(0, parent.height - 44)
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: contentHeight > height
+                        contentWidth: width
+                        contentHeight: folderGrid.height
+                        onVisibleChanged: {
+                            if (!visible) {
+                                contentY = 0
+                            }
+                        }
+
+                        Connections {
+                            target: grid
+                            function onOpenFolderIdChanged() {
+                                folderFlick.contentY = 0
+                            }
+                        }
+
+                        Grid {
+                            id: folderGrid
+                            x: Math.max(0, Math.round((folderFlick.width - width) / 2))
+                            y: height < folderFlick.height
+                                ? Math.round((folderFlick.height - height) / 2)
+                                : 0
+                            columns: folderOverlay.maxCols
+                            columnSpacing: 0
+                            rowSpacing: 0
 
                         Repeater {
                             model: grid.openFolder?.entries ?? []
@@ -1423,8 +1449,8 @@ PanelWindow {
                                 readonly property int miniRow: Math.floor(index / 3)
                                 readonly property int gridCol: index % folderOverlay.maxCols
                                 readonly property int gridRow: Math.floor(index / folderOverlay.maxCols)
-                                readonly property real miniX: folderPanel.targetW * (0.24 + miniCol * 0.26) - 40
-                                readonly property real miniY: folderPanel.targetH * (0.24 + miniRow * 0.26) - folderGrid.y
+                                readonly property real miniX: folderPanel.targetW * (0.24 + miniCol * 0.26) - folderFlick.x - folderGrid.x
+                                readonly property real miniY: folderPanel.targetH * (0.24 + miniRow * 0.26) - folderFlick.y - folderGrid.y
                                 readonly property real gridX: gridCol * folderOverlay.cellW + folderOverlay.cellW / 2
                                 readonly property real gridY: gridRow * folderOverlay.cellH + iconSz / 2
                                 readonly property real slideX: (!grid.isSeaLion && index < 9)
@@ -1532,6 +1558,7 @@ PanelWindow {
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }

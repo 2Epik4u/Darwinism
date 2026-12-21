@@ -89,7 +89,17 @@ PanelWindow {
     Desktops {
         id: desktops
         screenName: panel.screen?.name ?? ""
-        onChanged: panel.updateFullscreenLatch()
+        onChanged: {
+            panel.updateFullscreenLatch()
+            panel.syncFullscreenTitlebar()
+        }
+    }
+    Connections {
+        target: ToplevelManager
+        function onActiveToplevelChanged() {
+            panel.updateFullscreenLatch()
+            panel.syncFullscreenTitlebar()
+        }
     }
 
     readonly property bool anyActiveFullscreen: ToplevelManager.toplevels.values.some(window =>
@@ -178,20 +188,12 @@ PanelWindow {
             easing.type: ThemeValues.easing(panel.hideMotion.curve ?? "ease-in-out")
         }
     }
-    Binding {
-        target: panel.contentItem
-        property: "y"
-        value: panel.atBottom ? panel.sunk * panel.height : -panel.sunk * panel.height
-    }
-
     Item {
         id: screenEdge
-        readonly property real rows: 2
+        readonly property real rows: 4
         width: parent.width
         height: rows
-        y: panel.atBottom
-            ? parent.height - panel.sunk * panel.height - rows
-            : panel.sunk * panel.height
+        y: panel.atBottom ? parent.height - rows : 0
 
         Rectangle {
             anchors.fill: parent
@@ -211,96 +213,99 @@ PanelWindow {
 
     Item {
         id: panelArea
-        anchors.fill: parent
+        x: 0
+        y: panel.atBottom ? panel.sunk * panel.height : -panel.sunk * panel.height
+        width: parent.width
+        height: parent.height
         z: 1
         HoverHandler {
             id: panelHover
         }
-    }
 
-    Fill {
-        id: background
-        fill: panel.looks.background
-        opacity: panel.translucentMenuBar
-                 ? Math.max(0, Math.min(1, panel.choices?.value("blur", "panel_opacity")
-                    ?? panel.settings.theme.blur?.panel_opacity ?? 1)) : 1
-        themeDirectory: panel.themeDirectory
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? separator.bottom : parent.top
-            bottom: panel.atBottom ? parent.bottom : separator.top
-        }
-    }
-
-    Column {
-        id: separator
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? parent.top : undefined
-            bottom: panel.atBottom ? undefined : parent.bottom
-        }
-
-        Repeater {
-            // Listed from the line next to the desktop; reversed for a top panel,
-            // since a column fills downwards.
-            model: panel.atBottom ? panel.separatorColors
-                                  : panel.separatorColors.slice().reverse()
-            Rectangle {
-                required property string modelData
-                width: separator.width
-                height: 1
-                color: ThemeValues.color(modelData)
+        Fill {
+            id: background
+            fill: panel.looks.background
+            opacity: panel.translucentMenuBar
+                     ? Math.max(0, Math.min(1, panel.choices?.value("blur", "panel_opacity")
+                        ?? panel.settings.theme.blur?.panel_opacity ?? 1)) : 1
+            themeDirectory: panel.themeDirectory
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? separator.bottom : parent.top
+                bottom: panel.atBottom ? parent.bottom : separator.top
             }
         }
-    }
 
-    Column {
-        id: highlight
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: panel.atBottom ? undefined : parent.top
-            bottom: panel.atBottom ? parent.bottom : undefined
-        }
+        Column {
+            id: separator
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? parent.top : undefined
+                bottom: panel.atBottom ? undefined : parent.bottom
+            }
 
-        Repeater {
-            // Listed from the screen's edge; reversed for a bottom panel.
-            model: panel.atBottom ? panel.highlightColors.slice().reverse()
-                                  : panel.highlightColors
-            Rectangle {
-                required property string modelData
-                width: highlight.width
-                height: 1
-                color: ThemeValues.color(modelData)
+            Repeater {
+                // Listed from the line next to the desktop; reversed for a top panel,
+                // since a column fills downwards.
+                model: panel.atBottom ? panel.separatorColors
+                                      : panel.separatorColors.slice().reverse()
+                Rectangle {
+                    required property string modelData
+                    width: separator.width
+                    height: 1
+                    color: ThemeValues.color(modelData)
+                }
             }
         }
-    }
 
-    PanelItems {
-        anchors {
-            left: parent.left
-            leftMargin: panel.looks.edge_padding
-            top: background.top
-            bottom: background.bottom
-        }
-        names: panel.itemsAt("left")
-        panel: panel
-        opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
-    }
+        Column {
+            id: highlight
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: panel.atBottom ? undefined : parent.top
+                bottom: panel.atBottom ? parent.bottom : undefined
+            }
 
-    PanelItems {
-        id: rightItems
-        anchors {
-            right: parent.right
-            rightMargin: panel.looks.edge_padding
-            top: background.top
-            bottom: background.bottom
+            Repeater {
+                // Listed from the screen's edge; reversed for a bottom panel.
+                model: panel.atBottom ? panel.highlightColors.slice().reverse()
+                                      : panel.highlightColors
+                Rectangle {
+                    required property string modelData
+                    width: highlight.width
+                    height: 1
+                    color: ThemeValues.color(modelData)
+                }
+            }
         }
-        names: panel.itemsAt("right")
-        panel: panel
-        opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
+
+        PanelItems {
+            anchors {
+                left: parent.left
+                leftMargin: panel.looks.edge_padding
+                top: background.top
+                bottom: background.bottom
+            }
+            names: panel.itemsAt("left")
+            panel: panel
+            opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
+        }
+
+        PanelItems {
+            id: rightItems
+            anchors {
+                right: parent.right
+                rightMargin: panel.looks.edge_padding
+                top: background.top
+                bottom: background.bottom
+            }
+            names: panel.itemsAt("right")
+            panel: panel
+            opacity: (panel.isActiveDisplay || panel.menuShowing || panel.openTitle !== null) ? 1.0 : 0.45
+        }
     }
 
     Loader {
@@ -324,6 +329,7 @@ PanelWindow {
         if (openTitle !== null) {
             shownTitle = openTitle
         }
+        updateFullscreenLatch()
     }
     readonly property bool menuShowing: titleMenu.visible
 
@@ -461,10 +467,18 @@ PanelWindow {
         passWidth: panel.width
         passHeight: panel.height
 
+        property var pendingAction: null
         onChosen: id => {
             const title = panel.openTitle
+            pendingAction = () => title.chosen(id)
             panel.closeMenu()
-            title.chosen(id)
+        }
+        onBlinkFinished: {
+            if (pendingAction !== null) {
+                const run = pendingAction
+                pendingAction = null
+                run()
+            }
         }
         onSubmenuWanted: id => panel.applicationMenu?.aboutToShow(id)
         onDismissed: panel.closeMenu()

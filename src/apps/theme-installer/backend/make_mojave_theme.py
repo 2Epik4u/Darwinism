@@ -1898,8 +1898,9 @@ Backspace = "\\u232b"
 Escape = "\\u238b"
 
 [animation.menu_close]
-kind = "none"
-duration_ms = 0
+kind = "fade"
+duration_ms = 200
+blink_ms = 70
 
 [dock]
 icon_size = 64

@@ -70,6 +70,8 @@ public:
     static int listTextPx();
     static void setListTextPx(int px);
     static int rowHeight() { return qMax(18, listTextPx() + 6); }
+    static bool isActive(const QWidget *w);
+    static bool startSystemMove(QWidget *w);
 
     Mode mode() const { return m_mode; }
     void setMode(Mode m, bool persist = true);
@@ -87,6 +89,7 @@ private:
     void startWatching();
     void readGSettings();
     void apply(bool dark, bool force = false);
+    bool refreshFont();
     void watchDesign();
     int m_design = 1;
     QString m_sfFamily;
