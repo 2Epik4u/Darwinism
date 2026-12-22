@@ -63,7 +63,7 @@ FOLDER_ICNS: dict[str, str] = {
     "applications": "ApplicationsFolderIcon.icns",
     "desktop": "DesktopFolderIcon.icns",
     "documents": "DocumentsFolderIcon.icns",
-    "downloads": "DownloadsFolderIcon.icns",
+    "downloads": "DownloadsFolder.icns",
     "generic": "GenericFolderIcon.icns",
     "home": "HomeFolderIcon.icns",
     "library": "LibraryFolderIcon.icns",
@@ -72,13 +72,13 @@ FOLDER_ICNS: dict[str, str] = {
     "pictures": "PicturesFolderIcon.icns",
     "public": "PublicFolderIcon.icns",
     "sites": "SitesFolderIcon.icns",
-    "utilities": "UtilitiesFolderIcon.icns",
+    "utilities": "UtilitiesFolder.icns",
 }
 
 SIDEBAR_ICNS: dict[str, str] = {
     "airdrop": "SidebarAirDrop.icns",
     "applications": "SidebarApplicationsFolder.icns",
-    "computer": "SidebarMacBookPro.icns",
+    "computer": "SidebariMac.icns",
     "desktop": "SidebarDesktopFolder.icns",
     "disc": "SidebarOpticalDisk.icns",
     "display": "SidebarDisplay.icns",
