@@ -23,9 +23,12 @@
 #include <wayfire/plugins/common/shared-core-data.hpp>
 #include <wayfire/plugins/ipc/ipc-helpers.hpp>
 #include <wayfire/plugins/ipc/ipc-method-repository.hpp>
+#include <wayfire/render-manager.hpp>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/toplevel-view.hpp>
 #include <wayfire/util.hpp>
+#include <wayfire/util/duration.hpp>
+#include <wayfire/view-transform.hpp>
 #include <wayfire/workspace-set.hpp>
 
 namespace fullscreen_spaces
@@ -53,6 +56,91 @@ class instance_t : public wf::per_output_plugin_instance_t
     // Column awaiting collapse after an animated exit transition; -1 if none.
     int pending_collapse_col = -1;
     wf::wl_timer<false> fit_timer;
+
+    const std::string FS_TRANSFORMER = "fullscreen-spaces-fade-scale";
+    struct fs_anim_t
+    {
+        std::weak_ptr<wf::toplevel_view_interface_t> view;
+        wf::animation::simple_animation_t progress{wf::create_option<wf::animation_description_t>(
+            wf::animation_description_t{320, wf::animation::smoothing::circle, "circle"})};
+        double start_scale = 0.88;
+        double start_alpha = 0.45;
+    };
+    std::vector<std::unique_ptr<fs_anim_t>> active_anims;
+    bool anim_hook_active = false;
+
+    wf::effect_hook_t step_fs_anims = [=] ()
+    {
+        bool any = false;
+        for (auto it = active_anims.begin(); it != active_anims.end(); )
+        {
+            auto view = (*it)->view.lock();
+            if (!view || !view->is_mapped())
+            {
+                it = active_anims.erase(it);
+                continue;
+            }
+            auto tr = view->get_transformed_node()->get_transformer<wf::scene::view_2d_transformer_t>(FS_TRANSFORMER);
+            if (!tr)
+            {
+                it = active_anims.erase(it);
+                continue;
+            }
+            const double t = double((*it)->progress);
+            const double s = (*it)->start_scale + (1.0 - (*it)->start_scale) * t;
+            const double a = (*it)->start_alpha + (1.0 - (*it)->start_alpha) * t;
+            tr->scale_x = float(s);
+            tr->scale_y = float(s);
+            tr->alpha = float(a);
+            view->damage();
+            if ((*it)->progress.running())
+            {
+                any = true;
+                ++it;
+            } else
+            {
+                view->get_transformed_node()->rem_transformer(FS_TRANSFORMER);
+                it = active_anims.erase(it);
+            }
+        }
+        if (any)
+        {
+            output->render->schedule_redraw();
+        } else if (anim_hook_active)
+        {
+            output->render->rem_effect(&step_fs_anims);
+            anim_hook_active = false;
+        }
+    };
+
+    void start_fade_scale(wayfire_toplevel_view view, bool entering)
+    {
+        if (!view || !view->is_mapped())
+        {
+            return;
+        }
+        view->get_transformed_node()->rem_transformer(FS_TRANSFORMER);
+        auto tr = std::make_shared<wf::scene::view_2d_transformer_t>(view);
+        const double start_scale = entering ? 0.88 : 1.05;
+        const double start_alpha = entering ? 0.45 : 0.65;
+        tr->scale_x = float(start_scale);
+        tr->scale_y = float(start_scale);
+        tr->alpha = float(start_alpha);
+        view->get_transformed_node()->add_transformer(tr, wf::TRANSFORMER_HIGHLEVEL, FS_TRANSFORMER);
+
+        auto anim = std::make_unique<fs_anim_t>();
+        anim->view = view->weak_from_this();
+        anim->start_scale = start_scale;
+        anim->start_alpha = start_alpha;
+        anim->progress.animate(0.0, 1.0);
+        active_anims.push_back(std::move(anim));
+        if (!anim_hook_active)
+        {
+            output->render->add_effect(&step_fs_anims, wf::OUTPUT_EFFECT_PRE);
+            anim_hook_active = true;
+        }
+        output->render->schedule_redraw();
+    }
 
     wf::option_wrapper_t<int> columns{"core/vwidth"};
     wf::option_wrapper_t<int> rows{"core/vheight"};
@@ -310,6 +398,7 @@ class instance_t : public wf::per_output_plugin_instance_t
         const wf::point_t target{insert_at, 0};
         wset->move_to_workspace(view, target);
         wset->request_workspace(target);
+        start_fade_scale(view, true);
         notify_changed();
     }
 
@@ -345,6 +434,7 @@ class instance_t : public wf::per_output_plugin_instance_t
         {
             pending_collapse_col = index;
             wset->request_workspace({home_before, 0});
+            start_fade_scale(view, false);
             fit_timer.set_timeout(400, [=] () { finish_collapse(); });
             notify_changed();
         } else

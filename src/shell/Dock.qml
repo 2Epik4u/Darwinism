@@ -1055,17 +1055,30 @@ PanelWindow {
     exclusiveZone: hidesItself ? 0 : (draggedIconSize > 0 ? heldRestingHeight : restingHeight)
 
     // --- Hiding ----------------------------------------------------------------------
-    // With [dock] autohide the dock sinks below the screen's edge until the pointer
-    // reaches it; waits and motion are the theme's [animation.dock_hide].
+    property bool switchingScreen: false
+    property bool wasFullscreen: false
+    onFullscreenApplicationChanged: {
+        wasFullscreen = !fullscreenApplication
+    }
+    // With [dock] autohide or a fullscreen window, the dock sinks below the
+    // screen's edge until the pointer reaches it; waits and motion are the
+    // theme's [animation.dock_hide].
 
     readonly property bool hidesItself: choices.value("dock", "autohide") ?? false
     readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
     // What keeps the dock in view: the pointer, a menu or folder, a drag, a
     // resize, or the shell raising it.
-    readonly property bool keptInView: !hidesItself || pointerInside || atScreenEdge.hovered
-        || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised
+    readonly property bool keptInView: !switchingScreen && ((!hidesItself && !fullscreenApplication)
+        || pointerInside || atScreenEdge.hovered
+        || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised)
     property bool inView: true
     onKeptInViewChanged: {
+        if (switchingScreen || fullscreenApplication || wasFullscreen) {
+            wasFullscreen = false
+            comingOrGoing.stop()
+            dock.inView = dock.keptInView
+            return
+        }
         comingOrGoing.interval = keptInView ? (hideMotion.show_delay_ms ?? 0) : (hideMotion.hide_delay_ms ?? 0)
         comingOrGoing.restart()
     }
