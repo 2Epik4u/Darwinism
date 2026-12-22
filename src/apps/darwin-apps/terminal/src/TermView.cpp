@@ -20,6 +20,7 @@
 #include <QSettings>
 #include <QSocketNotifier>
 #include <QStandardPaths>
+#include <QStyle>
 #include <QTimer>
 #include <QVariantAnimation>
 
@@ -642,7 +643,9 @@ void TermView::applyFont()
 
 QSize TermView::sizeForGrid(int cols, int rows) const
 {
-    return QSize(qCeil(cols * m_cw) + 2 * m_pad + m_bar->sizeHint().width() + 2, rows * m_ch + 2 * m_pad);
+    const bool overlayBar = m_bar->style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr, m_bar) != 0;
+    const int barReserve = overlayBar ? 0 : (m_bar->sizeHint().width() + 2);
+    return QSize(qCeil(cols * m_cw) + 2 * m_pad + barReserve, rows * m_ch + 2 * m_pad);
 }
 
 void TermView::setGrid(int cols, int rows)
@@ -669,7 +672,9 @@ void TermView::resizeGrid()
 {
     const int barW = m_bar->sizeHint().width();
     m_bar->setGeometry(width() - barW, 0, barW, height());
-    const int cols = int((width() - 2 * m_pad - barW - 2) / m_cw);
+    const bool overlayBar = m_bar->style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr, m_bar) != 0;
+    const int barReserve = overlayBar ? 0 : (barW + 2);
+    const int cols = int((width() - 2 * m_pad - barReserve) / m_cw);
     const int rows = (height() - 2 * m_pad) / m_ch;
     if (cols > 1 && rows > 0 && (cols != m_cols || rows != m_rows))
         setGrid(cols, rows);

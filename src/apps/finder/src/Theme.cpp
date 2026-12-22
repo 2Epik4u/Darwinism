@@ -894,6 +894,9 @@ static void adoptIconTheme(const QString &name)
 {
     QStringList paths = QIcon::themeSearchPaths();
     QStringList extra = {QDir::homePath() + QStringLiteral("/.icons")};
+    const QString themeDir = Theme::themeDirectory();
+    if (!themeDir.isEmpty())
+        extra.prepend(themeDir + QStringLiteral("/share/icons"));
     for (const QString &d : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
         extra << d + QStringLiteral("/icons");
     for (int i = extra.size() - 1; i >= 0; --i)
