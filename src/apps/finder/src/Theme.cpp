@@ -751,13 +751,12 @@ QString Theme::styleSheet()
         const QString thumbHover = k.dark ? QStringLiteral("rgba(255,255,255,0.48)") : QStringLiteral("rgba(0,0,0,0.42)");
         const QString thumbPress = k.dark ? QStringLiteral("rgba(255,255,255,0.65)") : QStringLiteral("rgba(0,0,0,0.58)");
         return QStringLiteral(
-                   "QScrollBar:vertical{background:transparent;width:11px;margin:0;border:none;}"
-                   "QScrollBar:horizontal{background:transparent;height:11px;margin:0;border:none;}"
-                   "QScrollBar::handle:vertical{background:transparent;min-height:28px;border-radius:4px;margin:2px;}"
-                   "QScrollBar::handle:horizontal{background:transparent;min-width:28px;border-radius:4px;margin:2px;}"
+                   "QScrollBar:vertical{background:transparent;width:9px;margin:0;border:none;}"
+                   "QScrollBar:horizontal{background:transparent;height:9px;margin:0;border:none;}"
+                   "QScrollBar::handle:vertical{background:transparent;min-height:28px;border-radius:3px;margin:2px;}"
+                   "QScrollBar::handle:horizontal{background:transparent;min-width:28px;border-radius:3px;margin:2px;}"
                    "QScrollBar::handle:vertical:hover,QScrollBar::handle:horizontal:hover{background:%1;}"
                    "QScrollBar::handle:vertical:pressed,QScrollBar::handle:horizontal:pressed{background:%2;}"
-                   "QScrollBar:vertical:hover::handle,QScrollBar:horizontal:hover::handle{background:%1;}"
                    "QScrollBar::add-line,QScrollBar::sub-line{width:0;height:0;border:none;background:none;}"
                    "QScrollBar::add-page,QScrollBar::sub-page{background:none;}")
             .arg(thumbHover, thumbPress);

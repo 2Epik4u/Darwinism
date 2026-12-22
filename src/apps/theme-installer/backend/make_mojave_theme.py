@@ -1951,8 +1951,8 @@ center_height = 4
 
 [dock.separator]
 width = 0.45
-bottom = 8
-top_gap = 6
+bottom = 11
+top_gap = 11
 color = "{palette["dock_separator"]}"
 line_width = 1
 

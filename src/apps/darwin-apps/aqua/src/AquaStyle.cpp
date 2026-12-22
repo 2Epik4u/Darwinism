@@ -271,7 +271,7 @@ int Style::pixelMetric(PixelMetric m, const QStyleOption *opt, const QWidget *w)
 {
     switch (m) {
     case PM_ScrollBarExtent:
-        return 15;
+        return aquaTransientScrollBars() ? 11 : 15;
     case PM_ScrollBarSliderMin:
         return 26;
     case PM_DefaultFrameWidth:
@@ -287,10 +287,11 @@ int Style::pixelMetric(PixelMetric m, const QStyleOption *opt, const QWidget *w)
     case PM_MenuBarVMargin:
     case PM_MenuHMargin:
     case PM_ScrollView_ScrollBarSpacing:
-    case PM_ScrollView_ScrollBarOverlap:
     case PM_TabBarTabOverlap:
     case PM_MenuDesktopFrameWidth:
         return 0;
+    case PM_ScrollView_ScrollBarOverlap:
+        return aquaTransientScrollBars() ? 11 : 0;
     case PM_ButtonMargin:
         return 14;
     case PM_MenuButtonIndicator:
