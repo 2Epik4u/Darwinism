@@ -48,6 +48,21 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
         } else if (name == "output-added" || name == "output-removed")
         {
             refresh();
+        } else if (name == "fullscreen-spaces-swipe")
+        {
+            const QString outName = event.value("output").toString();
+            if (!targetScreenName.isEmpty() && !outName.isEmpty() && outName != targetScreenName)
+            {
+                return;
+            }
+            const bool active = event.value("active").toBool(false);
+            const qreal sunk = event.value("sunk").toDouble(0.0);
+            if (active != m_swipeActive || !qFuzzyCompare(sunk, m_swipeDockSunk))
+            {
+                m_swipeActive = active;
+                m_swipeDockSunk = sunk;
+                emit swipeChanged();
+            }
         } else if (name == "fullscreen-spaces-changed")
         {
             const int id = event.value("output-id").toInt(-1);

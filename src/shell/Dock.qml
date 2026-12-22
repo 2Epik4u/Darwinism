@@ -1090,9 +1090,15 @@ PanelWindow {
         id: comingOrGoing
         onTriggered: dock.inView = dock.keptInView
     }
-    // 0 in view, 1 out of sight.
-    property real sunk: inView ? 0 : 1
+    Desktops {
+        id: dockDesktops
+        screenName: dock.screen?.name ?? ""
+    }
+
+    // 0 in view, 1 out of sight. Tracks trackpad swipes 1:1 with fingers.
+    property real sunk: dockDesktops.swipeActive ? dockDesktops.swipeDockSunk : (inView ? 0 : 1)
     Behavior on sunk {
+        enabled: !dockDesktops.swipeActive
         NumberAnimation {
             duration: (dock.fullscreenApplication || dock.wasFullscreen)
                 ? Math.max(dock.hideMotion.duration_ms ?? 220, 400)

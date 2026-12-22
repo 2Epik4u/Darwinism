@@ -24,12 +24,14 @@
 #include <wayfire/plugins/ipc/ipc-helpers.hpp>
 #include <wayfire/plugins/ipc/ipc-method-repository.hpp>
 #include <wayfire/render-manager.hpp>
+#include <wayfire/seat.hpp>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/toplevel-view.hpp>
 #include <wayfire/util.hpp>
 #include <wayfire/util/duration.hpp>
 #include <wayfire/view-transform.hpp>
 #include <wayfire/workspace-set.hpp>
+#include <wlr/types/wlr_pointer.h>
 
 namespace fullscreen_spaces
 {
@@ -223,6 +225,32 @@ class instance_t : public wf::per_output_plugin_instance_t
         return -1;
     }
 
+  public:
+    bool is_col_fullscreen(int col) const
+    {
+        if (col < 0 || col >= int(slots.size()))
+        {
+            return false;
+        }
+        return slots[col].is_fullscreen();
+    }
+
+    int slot_count() const
+    {
+        return int(slots.size());
+    }
+
+    int current_col() const
+    {
+        return output->wset()->get_current_workspace().x;
+    }
+
+    std::string output_name() const
+    {
+        return output->to_string();
+    }
+
+  private:
     void fit_grid()
     {
         took_over = true;
@@ -783,6 +811,94 @@ class plugin_t : public wf::per_output_plugin_t<instance_t>
         return wf::ipc::json_ok();
     };
 
+    void broadcast_swipe(const std::string& out_name, bool active, double sunk)
+    {
+        if (watchers.empty())
+        {
+            return;
+        }
+        wf::json_t msg;
+        msg["event"] = "fullscreen-spaces-swipe";
+        msg["output"] = out_name;
+        msg["active"] = active;
+        msg["sunk"] = sunk;
+        for (auto *client : watchers)
+        {
+            client->send_json(msg);
+        }
+    }
+
+    wf::output_t *swipe_output = nullptr;
+    int swipe_fingers = 0;
+    double swipe_dx = 0.0;
+    double swipe_dy = 0.0;
+    double last_swipe_sunk = -1.0;
+
+    wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_begin_event>> on_swipe_begin =
+        [=] (wf::input_event_signal<wlr_pointer_swipe_begin_event> *ev)
+    {
+        if (!ev->event || ev->event->fingers < 3)
+        {
+            swipe_fingers = 0;
+            return;
+        }
+        swipe_output = wf::get_core().seat->get_active_output();
+        swipe_fingers = ev->event->fingers;
+        swipe_dx = 0.0;
+        swipe_dy = 0.0;
+        last_swipe_sunk = -1.0;
+    };
+
+    wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_update_event>> on_swipe_update =
+        [=] (wf::input_event_signal<wlr_pointer_swipe_update_event> *ev)
+    {
+        if (!ev->event || swipe_fingers < 3 || !swipe_output || !output_instance.count(swipe_output))
+        {
+            return;
+        }
+        swipe_dx += ev->event->dx;
+        swipe_dy += ev->event->dy;
+        if (std::abs(swipe_dx) < 8.0 || std::abs(swipe_dx) < std::abs(swipe_dy) * 1.15)
+        {
+            return;
+        }
+        auto *inst = output_instance[swipe_output].get();
+        const int cur = inst->current_col();
+        const bool cur_fs = inst->is_col_fullscreen(cur);
+        // Natural/inverted direction: swiping fingers left moves right (cur + 1), right moves left (cur - 1).
+        const int target = swipe_dx < 0 ? cur + 1 : cur - 1;
+        if (target < 0 || target >= inst->slot_count())
+        {
+            return;
+        }
+        const bool target_fs = inst->is_col_fullscreen(target);
+        if (cur_fs == target_fs)
+        {
+            return;
+        }
+        const double p = std::clamp(std::abs(swipe_dx) / 320.0, 0.0, 1.0);
+        const double sunk = cur_fs ? (1.0 - p) : p;
+        if (last_swipe_sunk < 0.0 || std::abs(sunk - last_swipe_sunk) >= 0.008)
+        {
+            last_swipe_sunk = sunk;
+            broadcast_swipe(inst->output_name(), true, sunk);
+        }
+    };
+
+    wf::signal::connection_t<wf::input_event_signal<wlr_pointer_swipe_end_event>> on_swipe_end =
+        [=] (wf::input_event_signal<wlr_pointer_swipe_end_event>*)
+    {
+        if (swipe_output && last_swipe_sunk >= 0.0)
+        {
+            broadcast_swipe(swipe_output->to_string(), false, last_swipe_sunk);
+        }
+        swipe_output = nullptr;
+        swipe_fingers = 0;
+        swipe_dx = 0.0;
+        swipe_dy = 0.0;
+        last_swipe_sunk = -1.0;
+    };
+
     wf::signal::connection_t<wf::ipc::client_disconnected_signal> on_client_disconnected =
         [=] (wf::ipc::client_disconnected_signal *ev)
     {
@@ -807,10 +923,16 @@ class plugin_t : public wf::per_output_plugin_t<instance_t>
         repo->register_method("fullscreen-spaces/move-space", on_move_space);
         repo->register_method("fullscreen-spaces/remove-space", on_remove_space);
         repo->connect(&on_client_disconnected);
+        wf::get_core().connect(&on_swipe_begin);
+        wf::get_core().connect(&on_swipe_update);
+        wf::get_core().connect(&on_swipe_end);
     }
 
     void fini() override
     {
+        on_swipe_end.disconnect();
+        on_swipe_update.disconnect();
+        on_swipe_begin.disconnect();
         on_client_disconnected.disconnect();
         repo->unregister_method("fullscreen-spaces/remove-space");
         repo->unregister_method("fullscreen-spaces/move-space");
