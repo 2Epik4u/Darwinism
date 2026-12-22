@@ -344,16 +344,33 @@ QString Style::assetPath(const QString &relative)
     return QFile::exists(p) ? p : QString();
 }
 
+static bool messagesTransientScrollBars()
+{
+    QFile plain(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                + QStringLiteral("/darwinism/plain.json"));
+    if (plain.open(QIODevice::ReadOnly)) {
+        const QString mode = QJsonDocument::fromJson(plain.readAll()).object()
+                                 .value(QStringLiteral("interface")).toObject()
+                                 .value(QStringLiteral("scroll_bars")).toString();
+        if (mode == QLatin1String("always"))
+            return false;
+    }
+    return true;
+}
+
 QString Style::styleSheet() const
 {
     const Palette &p = m_p;
     const QString fam = m_family;
+    const bool hideBars = messagesTransientScrollBars();
+    const QString handleBg = hideBars ? QStringLiteral("transparent") : QStringLiteral("rgba(%5,0.45)");
     return QStringLiteral(
                "* { font-family: \"%1\"; font-size: 13px; }"
                "QToolTip { color: %2; background: %3; border: 1px solid %4; padding: 2px 4px; }"
                "QScrollBar:vertical { background: transparent; width: 11px; margin: 2px 1px 2px 0; }"
-               "QScrollBar::handle:vertical { background: rgba(%5,0.45); min-height: 24px; border-radius: 4px; margin: 0 1px; }"
+               "QScrollBar::handle:vertical { background: ") + handleBg + QStringLiteral("; min-height: 24px; border-radius: 4px; margin: 0 1px; }"
                "QScrollBar::handle:vertical:hover { background: rgba(%5,0.6); }"
+               "QScrollBar::handle:vertical:pressed { background: rgba(%5,0.75); }"
                "QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }"
                "QScrollBar::add-page, QScrollBar::sub-page { background: none; }"
                "QScrollBar:horizontal { height: 0; }"

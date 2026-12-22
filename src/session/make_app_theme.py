@@ -549,6 +549,7 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         settings["%General"]["check_size"] = str(box[0])
 
     settings.setdefault("%General", {})["iconless_pushbutton"] = "true"
+    settings["%General"]["transient_scrollbar"] = "true" if _scroll_bars_when_scrolling() else "false"
 
     kvantum_directory = output_directory / "share" / "themes" / APP_THEME_NAME / "Kvantum"
     kvantum_directory.mkdir(parents=True, exist_ok=True)
@@ -1064,6 +1065,21 @@ def write_kde_settings(theme, output_directory):
     (settings_directory / "kdeglobals").write_text("\n".join(lines))
 
 
+def _scroll_bars_when_scrolling():
+    """Returns True when user chose auto-hiding overlay scrollbars (default)."""
+    cfg_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    plain_json = Path(cfg_home) / "darwinism" / "plain.json"
+    if plain_json.is_file():
+        try:
+            import json
+            data = json.loads(plain_json.read_text())
+            mode = data.get("interface", {}).get("scroll_bars", "when_scrolling")
+            return mode != "always"
+        except (OSError, ValueError):
+            pass
+    return True
+
+
 def write_gtk_settings(theme, output_directory):
     """Writes GTK's settings.ini (read from every XDG config dir).
 
@@ -1086,6 +1102,7 @@ def write_gtk_settings(theme, output_directory):
     if theme["controls"].get("dark", False):
         # Editors and terminals pick their own colours from this.
         lines.append("gtk-application-prefer-dark-theme=true")
+    lines.append(f"gtk-overlay-scrolling={'1' if _scroll_bars_when_scrolling() else '0'}")
     if len(lines) == 1:
         return
     for version in GTK_BASE_IMPORT:
