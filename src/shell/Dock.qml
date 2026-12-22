@@ -46,7 +46,7 @@ PanelWindow {
     // Lets the compositor tell this surface from the shell's others.
     WlrLayershell.namespace: "darwinism-dock"
 
-    readonly property bool fullscreenApplication: ToplevelManager.toplevels.values.some(window =>
+    readonly property bool fullscreenApplication: dockDesktops.currentHasFullscreen || ToplevelManager.toplevels.values.some(window =>
         window.fullscreen && window.activated && window.screens.some(screen => screen.name === dock.screen?.name))
     visible: keepShown.canShow
     KeepShown {
@@ -1101,7 +1101,7 @@ PanelWindow {
     property real postSwipeSunk: -1
     Timer {
         id: postSwipeHold
-        interval: 650
+        interval: 450
         onTriggered: dock.postSwipeSunk = -1
     }
     Connections {
@@ -1113,12 +1113,6 @@ PanelWindow {
             } else if (dockDesktops.swipeDockSunk >= 0.0) {
                 dock.postSwipeSunk = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
                 postSwipeHold.restart()
-            }
-        }
-        function onChanged() {
-            if (!dockDesktops.swipeActive && dock.postSwipeSunk >= 0) {
-                postSwipeHold.stop()
-                dock.postSwipeSunk = -1
             }
         }
     }
