@@ -19,6 +19,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QSettings>
+#include <QScrollBar>
 #include <QStandardItemModel>
 #include <QStandardPaths>
 #include <QStyledItemDelegate>
@@ -260,6 +261,15 @@ void Sidebar::springAt(const QModelIndex &index)
 void Sidebar::applyTheme()
 {
     ViewKit::styleScrollBars(this);
+    const FinderColors &c = Theme::c();
+    const bool translucent = c.mojave && window()->testAttribute(Qt::WA_TranslucentBackground);
+    const QString bg = translucent
+        ? (c.dark ? QStringLiteral("rgba(38,38,40,185)") : QStringLiteral("rgba(236,236,236,185)"))
+        : c.sidebarTop.name();
+    QString sheet = verticalScrollBar()->styleSheet();
+    sheet.replace(QStringLiteral("QScrollBar:vertical{background:transparent;"),
+                  QStringLiteral("QScrollBar:vertical{background:%1;").arg(bg));
+    verticalScrollBar()->setStyleSheet(sheet);
     if (m_builtDesign != Theme::design())
         rebuild();
     viewport()->update();
