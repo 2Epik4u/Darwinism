@@ -1101,8 +1101,12 @@ PanelWindow {
     property real postSwipeSunk: -1
     Timer {
         id: postSwipeHold
-        interval: 450
-        onTriggered: dock.postSwipeSunk = -1
+        interval: 700
+        onTriggered: {
+            comingOrGoing.stop()
+            dock.inView = dock.keptInView
+            dock.postSwipeSunk = -1
+        }
     }
     Connections {
         target: dockDesktops
@@ -1111,7 +1115,10 @@ PanelWindow {
                 postSwipeHold.stop()
                 dock.postSwipeSunk = -1
             } else if (dockDesktops.swipeDockSunk >= 0.0) {
-                dock.postSwipeSunk = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                const targetSunk = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                dock.postSwipeSunk = targetSunk
+                comingOrGoing.stop()
+                dock.inView = (targetSunk < 0.5)
                 postSwipeHold.restart()
             }
         }
