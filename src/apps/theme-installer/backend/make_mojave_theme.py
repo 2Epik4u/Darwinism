@@ -430,6 +430,14 @@ def find_icon_asset(root, names, size_1x):
                     img = Image.open(out_base.with_suffix(".png")).convert("RGBA")
         elif suffix in (".png", ".tif", ".tiff"):
             img = Image.open(path).convert("RGBA")
+            hidpi_path = path.with_name(f"{path.stem}@2x{path.suffix}")
+            img2 = Image.open(hidpi_path).convert("RGBA") if hidpi_path.is_file() else None
+            if img2 is None:
+                img2 = img.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
+            elif img2.size != (size_1x * 2, size_1x * 2):
+                img2 = img2.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
+            img1 = img if img.size == (size_1x, size_1x) else img.resize((size_1x, size_1x), Image.LANCZOS)
+            return img1, img2
         if img is not None:
             img2 = img.resize((size_1x * 2, size_1x * 2), Image.LANCZOS)
             img1 = img.resize((size_1x, size_1x), Image.LANCZOS)
