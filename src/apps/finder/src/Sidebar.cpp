@@ -215,6 +215,18 @@ Sidebar::Sidebar(QWidget *parent)
     setEditTriggers(NoEditTriggers);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollMode(ScrollPerPixel);
+    auto *sbTimer = new QTimer(this);
+    sbTimer->setSingleShot(true);
+    sbTimer->setInterval(900);
+    connect(sbTimer, &QTimer::timeout, this, [this] {
+        setProperty("_overlay_scrolling", false);
+        viewport()->update();
+    });
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this, sbTimer] {
+        setProperty("_overlay_scrolling", true);
+        viewport()->update();
+        sbTimer->start();
+    });
     setUniformItemSizes(false);
     setAcceptDrops(true);
     viewport()->setAcceptDrops(true);
@@ -261,15 +273,8 @@ void Sidebar::springAt(const QModelIndex &index)
 void Sidebar::applyTheme()
 {
     ViewKit::styleScrollBars(this);
-    const FinderColors &c = Theme::c();
-    const bool translucent = c.mojave && window()->testAttribute(Qt::WA_TranslucentBackground);
-    const QString bg = translucent
-        ? (c.dark ? QStringLiteral("rgba(38,38,40,0.725)") : QStringLiteral("rgba(236,236,236,0.725)"))
-        : c.sidebarTop.name();
-    QString sheet = verticalScrollBar()->styleSheet();
-    sheet.replace(QStringLiteral("QScrollBar:vertical{background:transparent;"),
-                  QStringLiteral("QScrollBar:vertical{background:%1;").arg(bg));
-    verticalScrollBar()->setStyleSheet(sheet);
+    const bool overlay = Theme::styleSheet().contains(QStringLiteral("background:transparent;"));
+    setVerticalScrollBarPolicy(overlay ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
     if (m_builtDesign != Theme::design())
         rebuild();
     viewport()->update();
@@ -587,6 +592,22 @@ void Sidebar::paintEvent(QPaintEvent *e)
         }
     }
     QListView::paintEvent(e);
+    if (verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOff && verticalScrollBar()->maximum() > 0) {
+        const bool hoverNearEdge = underMouse() &&
+                                   viewport()->mapFromGlobal(QCursor::pos()).x() >= viewport()->width() - 16;
+        if (property("_overlay_scrolling").toBool() || hoverNearEdge) {
+            QScrollBar *sb = verticalScrollBar();
+            const qreal range = sb->maximum() + sb->pageStep();
+            const qreal h = qMax<qreal>(28.0, viewport()->height() * (sb->pageStep() / qMax<qreal>(1.0, range)));
+            const qreal maxY = qMax<qreal>(0.0, viewport()->height() - h - 4.0);
+            const qreal y = 2.0 + maxY * (sb->value() / qMax<qreal>(1.0, sb->maximum()));
+            QPainter p(viewport());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setPen(Qt::NoPen);
+            p.setBrush(Theme::c().dark ? QColor(255, 255, 255, 115) : QColor(0, 0, 0, 100));
+            p.drawRoundedRect(QRectF(viewport()->width() - 7.0, y, 4.5, h), 2.25, 2.25);
+        }
+    }
     if (m_dropLine >= 0) {
         QPainter p(viewport());
         p.setRenderHint(QPainter::Antialiasing, true);
