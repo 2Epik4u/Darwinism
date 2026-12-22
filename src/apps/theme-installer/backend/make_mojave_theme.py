@@ -170,7 +170,7 @@ VARIANT_DEFAULTS = {
         "window_rim_top": "#00000059",
         "panel_highlight": "#ffffff18",
         "panel_text": "#ffffff",
-        "menu_bg": "#28282acc",
+        "menu_bg": "#2a2a2ea8",
         "menu_rim": "#ffffff26",
         "menu_sep": "#ffffff1c",
         "menu_arrow": "#cccccc",
@@ -1920,10 +1920,10 @@ blink_ms = 70
 icon_size = 64
 compact_icon_size = 52
 compact_up_to_height = 800
-tile_margin = 2
-headroom = 2
-base = [0.0, 8]
-end_padding = [0.0, 8]
+tile_margin = 1
+headroom = 1
+base = [0.0, 6]
+end_padding = [0.0, 4]
 row_shift = 0
 end_trim = 0
 fit_spare_tiles = 2
@@ -1940,19 +1940,19 @@ tile_appear_scale = 0.1
 [dock.shelf]
 shape = "box"
 flat_bottom = true
-height_above_base = [1.0, 5]
+height_above_base = [1.0, 2]
 background = {dock_shelf_bg}
 
 [dock.indicator]
 fill = {{ color = "{palette["dock_indicator"]}", radius = 2 }}
 width = 4
 height = 4
-center_height = 4
+center_height = 3
 
 [dock.separator]
 width = 0.45
-bottom = 11
-top_gap = 11
+bottom = 7
+top_gap = 7
 color = "{palette["dock_separator"]}"
 line_width = 1
 
