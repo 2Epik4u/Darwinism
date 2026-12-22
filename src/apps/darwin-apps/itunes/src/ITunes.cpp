@@ -1,6 +1,7 @@
 #include "ITunes.h"
 #include "AquaFileDialog.h"
 #include "Cider.h"
+#include "DeviceSync.h"
 #include "Display.h"
 #include "Library.h"
 #include "Lyrics.h"
@@ -789,6 +790,26 @@ ITunesWindow::ITunesWindow()
         mv->addStretch(3);
         m_stack->addWidget(m_matchPage);
     }
+    m_devicePage = new DevicePage;
+    m_stack->addWidget(m_devicePage);
+    connect(m_devicePage, &DevicePage::ejectRequested, this, [this](const QString &id) {
+        DeviceManager::instance().eject(id);
+        if (m_source == QLatin1String("device:") + id) {
+            m_source = QStringLiteral("music");
+            fillSources();
+            showSource();
+        }
+    });
+    connect(&DeviceManager::instance(), &DeviceManager::devicesChanged, this, [this] {
+        fillSources();
+        if (m_source.startsWith(QLatin1String("device:"))) {
+            const QString id = m_source.mid(7);
+            if (DeviceManager::instance().device(id).id.isEmpty()) {
+                m_source = QStringLiteral("music");
+                showSource();
+            }
+        }
+    });
     m_browse = new SourceList;
     if (m_moj)
         m_browse->setFlatSelection(QColor(217, 217, 217));
@@ -851,6 +872,9 @@ ITunesWindow::ITunesWindow()
             menu.addAction(tr("Music"), this, [this] { chooseSource(QStringLiteral("music")); });
             if (Cider::enabled() || Cider::instance().isConnected())
                 menu.addAction(tr("Apple Music"), this, [this] { chooseSource(QStringLiteral("am:songs")); });
+            menu.addSeparator();
+            for (const IDeviceInfo &d : DeviceManager::instance().devices())
+                menu.addAction(d.name, this, [this, id = QStringLiteral("device:") + d.id] { chooseSource(id); });
             menu.addSeparator();
             for (const Playlist &pl : Library::instance().playlists())
                 menu.addAction(pl.name, this, [this, id = pl.id] { chooseSource(id); });
@@ -955,6 +979,10 @@ ITunesWindow::ITunesWindow()
         m_source = id;
         leaveCatalog();
         m_search->edit()->clear();
+        if (id.startsWith(QLatin1String("device:"))) {
+            showSource();
+            return;
+        }
         if (m_moj) {
             const bool list = Library::instance().playlist(id) != nullptr;
             QTimer::singleShot(0, this, [this, list] { setTab(list ? 4 : 0); });
@@ -1870,6 +1898,16 @@ void ITunesWindow::fillSources()
                 current = it;
         }
     }
+    const QList<IDeviceInfo> devs = DeviceManager::instance().devices();
+    if (!devs.isEmpty()) {
+        QStandardItem *devGroup = m_sources->addGroup(tr("Devices"));
+        for (const IDeviceInfo &d : devs) {
+            const QString sid = QStringLiteral("device:") + d.id;
+            QStandardItem *it = m_sources->addItem(devGroup, QIcon(), d.name, sid);
+            if (sid == m_source)
+                current = it;
+        }
+    }
     QStandardItem *pls = m_sources->addGroup(m_moj ? tr("Music Playlists") : tr("Playlists"));
     if (m_moj)
         m_sources->addItem(pls, mojIcon(QStringLiteral("genius")), tr("Genius"), QStringLiteral("genius"));
@@ -1903,6 +1941,15 @@ void ITunesWindow::fillSources()
 
 void ITunesWindow::showSource()
 {
+    if (m_source.startsWith(QLatin1String("device:")) && m_devicePage) {
+        m_devicePage->setDevice(m_source.mid(7));
+        if (m_browse)
+            m_browse->hide();
+        if (m_album)
+            m_album->hide();
+        m_stack->setCurrentWidget(m_devicePage);
+        return;
+    }
     const QVector<int> sel = m_view->selectedIds();
     const int scroll = m_view->verticalScrollBar()->value();
     const Playlist *pl = Library::instance().playlist(m_source);

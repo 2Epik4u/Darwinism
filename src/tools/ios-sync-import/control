@@ -1,0 +1,9 @@
+Package: com.darwinism.iossync
+Name: Darwinism iOS Sync Import
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: Imports music staged by Darwinism iTunes (Media/DarwinismSync/Music/darwinism-sync-manifest.json) into the native Music/Videos app via MImport when installed.
+Maintainer: Darwinism
+Author: Darwinism
+Section: Utilities
+Depends: firmware (>= 5.0), com.julioverne.mimport

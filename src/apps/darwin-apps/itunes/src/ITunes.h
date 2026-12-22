@@ -103,6 +103,7 @@ private:
     QAction *m_searchAll = nullptr;
     QWidget *m_matchPage = nullptr;
     class StorePage *m_storePage = nullptr;
+    class DevicePage *m_devicePage = nullptr;
     void setPage(int page);
     QVector<int> m_history;
     int m_histPos = -1;
