@@ -1095,48 +1095,67 @@ PanelWindow {
         screenName: dock.screen?.name ?? ""
     }
 
-    // Hold the swipe's ending target for a moment after fingers lift so the
-    // dock never bounces back to the old workspace's state while Wayfire's
-    // vswitch finishes committing the switch.
-    property real postSwipeSunk: -1
+    // 0 in view, 1 out of sight. Driven imperatively (never via a toggled
+    // Behavior binding) so it always starts from the exact current position
+    // and can never jump or pop up/down at the end of a swipe.
+    property real sunk: 0
+    property bool holdingSwipeTarget: false
     Timer {
         id: postSwipeHold
-        interval: 700
+        interval: 750
         onTriggered: {
+            dock.holdingSwipeTarget = false
             comingOrGoing.stop()
             dock.inView = dock.keptInView
-            dock.postSwipeSunk = -1
+            dock.animateSunkTo(dock.inView ? 0.0 : 1.0, false)
         }
+    }
+    NumberAnimation {
+        id: sunkAnim
+        target: dock
+        property: "sunk"
+        easing.type: Easing.OutCubic
+    }
+    function animateSunkTo(target, fromSwipe) {
+        if (Math.abs(dock.sunk - target) < 0.002) {
+            sunkAnim.stop()
+            dock.sunk = target
+            return
+        }
+        sunkAnim.stop()
+        sunkAnim.from = dock.sunk
+        sunkAnim.to = target
+        sunkAnim.duration = fromSwipe
+            ? Math.max(dock.hideMotion.duration_ms ?? 220, 260)
+            : ((dock.fullscreenApplication || dock.wasFullscreen)
+                ? Math.max(dock.hideMotion.duration_ms ?? 220, 380)
+                : (dock.hideMotion.duration_ms ?? 220))
+        sunkAnim.easing.type = (fromSwipe || dock.fullscreenApplication || dock.wasFullscreen)
+            ? Easing.OutCubic
+            : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
+        sunkAnim.start()
+    }
+    onInViewChanged: {
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget)
+            return
+        dock.animateSunkTo(inView ? 0.0 : 1.0, false)
     }
     Connections {
         target: dockDesktops
         function onSwipeChanged() {
             if (dockDesktops.swipeActive) {
+                sunkAnim.stop()
                 postSwipeHold.stop()
-                dock.postSwipeSunk = -1
-            } else if (dockDesktops.swipeDockSunk >= 0.0) {
-                const targetSunk = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
-                dock.postSwipeSunk = targetSunk
                 comingOrGoing.stop()
-                dock.inView = (targetSunk < 0.5)
+                dock.holdingSwipeTarget = false
+                dock.sunk = dockDesktops.swipeDockSunk
+            } else if (dockDesktops.swipeDockSunk >= 0.0) {
+                const target = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                dock.holdingSwipeTarget = true
+                dock.inView = (target < 0.5)
+                dock.animateSunkTo(target, true)
                 postSwipeHold.restart()
             }
-        }
-    }
-
-    // 0 in view, 1 out of sight. Tracks trackpad swipes 1:1 with fingers.
-    property real sunk: dockDesktops.swipeActive
-        ? dockDesktops.swipeDockSunk
-        : (postSwipeSunk >= 0 ? postSwipeSunk : (inView ? 0 : 1))
-    Behavior on sunk {
-        enabled: !dockDesktops.swipeActive
-        NumberAnimation {
-            duration: (dock.fullscreenApplication || dock.wasFullscreen || dock.postSwipeSunk >= 0)
-                ? Math.max(dock.hideMotion.duration_ms ?? 220, 320)
-                : (dock.hideMotion.duration_ms ?? 220)
-            easing.type: (dock.fullscreenApplication || dock.wasFullscreen || dock.postSwipeSunk >= 0)
-                ? Easing.OutCubic
-                : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
         }
     }
     // The contents move down, not the window: moving the window by a negative
