@@ -816,7 +816,8 @@ void TermView::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     const QColor pageBg = m_reverse ? m_shown.text : m_shown.background;
-    const int textW = width() - m_bar->width();
+    const bool overlayBar = m_bar->style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr, m_bar) != 0;
+    const int textW = overlayBar ? width() : (width() - m_bar->width());
     p.fillRect(QRect(0, 0, textW, height()), pageBg);
     const bool selActive = hasSelection();
     QColor selColor = m_shown.selection;
