@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QSet>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QTemporaryDir>
@@ -2069,7 +2070,10 @@ DevicePage::DevicePage(QWidget *parent)
     m_transcode->setChecked(true);
     opts->addRow(QString(), m_transcode);
     m_pruneMissing = new QCheckBox(tr("Remove songs on iPod that are not in the sync selection"));
-    m_pruneMissing->setChecked(false);
+    m_pruneMissing->setChecked(QSettings().value(QStringLiteral("DeviceSync/PruneMissing"), true).toBool());
+    connect(m_pruneMissing, &QCheckBox::toggled, this, [](bool on) {
+        QSettings().setValue(QStringLiteral("DeviceSync/PruneMissing"), on);
+    });
     opts->addRow(QString(), m_pruneMissing);
     root->addWidget(optsBox);
 
