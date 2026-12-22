@@ -635,7 +635,10 @@ PanelWindow {
     property bool pulling: false
     property int pullHomePage: 0
     property real pullStartPosition: 0
-    readonly property real pullShareThatTurns: 0.12
+    property bool pullMomentumBlocked: false
+    property bool wheelCooldownActive: false
+    readonly property real pullShareThatTurns: 0.08
+    readonly property real pullSensitivity: 1.6
 
     function pullBy(pixels) {
         if (!pulling) {
@@ -644,7 +647,7 @@ PanelWindow {
             pulling = true
             pullStartPosition = stripPosition
         }
-        const wanted = stripPosition - pixels / content.width
+        const wanted = stripPosition - (pixels * pullSensitivity) / Math.max(1, content.width)
         const least = Math.max(0, pullHomePage - 1)
         const most = Math.min(pageCount - 1, pullHomePage + 1)
         stripPosition = Math.max(least, Math.min(most, wanted))
@@ -660,13 +663,22 @@ PanelWindow {
             slideToPage(pullHomePage)
             return
         }
-        slideToPage(pulled > 0 ? Math.ceil(stripPosition) : Math.floor(stripPosition))
+        slideToPage(pulled > 0 ? Math.min(pageCount - 1, pullHomePage + 1) : Math.max(0, pullHomePage - 1))
     }
 
     Timer {
         id: pullQuiet
-        interval: 150
-        onTriggered: grid.endPull()
+        interval: 180
+        onTriggered: {
+            grid.pullMomentumBlocked = false
+            grid.endPull()
+        }
+    }
+
+    Timer {
+        id: wheelCooldown
+        interval: 280
+        onTriggered: grid.wheelCooldownActive = false
     }
 
     function scrolled(wheel) {
@@ -676,24 +688,46 @@ PanelWindow {
         const notchUnits = 120
         const angle = Math.abs(wheel.angleDelta.x) > Math.abs(wheel.angleDelta.y)
             ? wheel.angleDelta.x : wheel.angleDelta.y
-        const fromWheel = wheel.phase === Qt.NoScrollPhase && Math.abs(angle) >= notchUnits
         const hasDistance = wheel.pixelDelta.x !== 0 || wheel.pixelDelta.y !== 0
-        if (fromWheel || !hasDistance) {
-            if (angle !== 0) {
+        const distance = Math.abs(wheel.pixelDelta.x) > Math.abs(wheel.pixelDelta.y)
+            ? wheel.pixelDelta.x : wheel.pixelDelta.y
+
+        if (wheel.phase === Qt.ScrollBegin) {
+            pullMomentumBlocked = false
+            pullQuiet.stop()
+        }
+
+        // Ignore trailing trackpad momentum after a swipe ends so one flick
+        // turns one page instead of cascading across several pages.
+        if (wheel.phase === Qt.ScrollMomentum && pullMomentumBlocked) {
+            pullQuiet.restart()
+            return
+        }
+
+        if (wheel.phase === Qt.ScrollEnd) {
+            pullQuiet.stop()
+            if (pulling) {
+                endPull()
+            }
+            pullMomentumBlocked = true
+            pullQuiet.restart()
+            return
+        }
+
+        // Discrete mouse wheel notches or Wayland devices reporting NoScrollPhase
+        // with large angle deltas: turn at most one page per cooldown window.
+        const fromWheel = !hasDistance || (wheel.phase === Qt.NoScrollPhase && Math.abs(angle) >= notchUnits)
+        if (fromWheel) {
+            if (angle !== 0 && !wheelCooldownActive && !slide.running) {
+                wheelCooldownActive = true
+                wheelCooldown.restart()
                 turnPage(angle < 0 ? 1 : -1)
             }
             return
         }
 
-        const distance = Math.abs(wheel.pixelDelta.x) > Math.abs(wheel.pixelDelta.y)
-            ? wheel.pixelDelta.x : wheel.pixelDelta.y
         pullBy(distance)
-        if (wheel.phase === Qt.ScrollEnd) {
-            pullQuiet.stop()
-            endPull()
-        } else {
-            pullQuiet.restart()
-        }
+        pullQuiet.restart()
     }
 
     // Reusable folder miniature icon component (3x3 mini-grid).

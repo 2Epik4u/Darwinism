@@ -64,8 +64,12 @@ public:
     QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &opt, const QModelIndex &index) const override;
     void setEditorData(QWidget *editor, const QModelIndex &index) const override;
     void updateEditorGeometry(QWidget *editor, const QStyleOptionViewItem &opt, const QModelIndex &index) const override;
+    void destroyEditor(QWidget *editor, const QModelIndex &index) const override;
 
     bool columnMode = false;
+
+private:
+    mutable QPersistentModelIndex m_editing;
 };
 
 class FinderListView : public QTreeView {
@@ -95,7 +99,11 @@ public:
     QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &opt, const QModelIndex &index) const override;
     void setEditorData(QWidget *editor, const QModelIndex &index) const override;
     void updateEditorGeometry(QWidget *editor, const QStyleOptionViewItem &opt, const QModelIndex &index) const override;
+    void destroyEditor(QWidget *editor, const QModelIndex &index) const override;
     int iconSize = 64;
+
+private:
+    mutable QPersistentModelIndex m_editing;
 };
 
 class FinderIconView : public QListView {

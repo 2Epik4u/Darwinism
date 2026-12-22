@@ -309,6 +309,8 @@ void ListDelegate::paint(QPainter *p, const QStyleOptionViewItem &opt, const QMo
     switch (index.column()) {
     case Col::Name: {
         index.data(Qt::DecorationRole).value<QIcon>().paint(p, QRect(r.x() + 6, r.y() + (r.height() - 16) / 2, 16, 16));
+        if (m_editing == index)
+            break;
         const QStringList tags = index.data(Roles::Tags).toStringList();
         const int tagWidth = tags.isEmpty() ? 0 : 6 + 9 + (tags.size() - 1) * 4;
         const QRect tr(r.x() + 28, r.y(), qMax(0, r.width() - 32 - tagWidth), r.height());
@@ -358,10 +360,18 @@ static QLineEdit *makeEditor(QWidget *parent, Qt::Alignment align)
     auto *le = new QLineEdit(parent);
     le->setFont(Theme::font(Theme::listTextPx()));
     le->setAlignment(align);
+    le->setAutoFillBackground(true);
+    const FinderColors &c = Theme::c();
     QPalette pal = le->palette();
-    pal.setColor(QPalette::Base, Theme::c().listBase);
-    pal.setColor(QPalette::Text, Theme::c().listText);
+    pal.setColor(QPalette::Base, c.listBase);
+    pal.setColor(QPalette::Text, c.listText);
+    pal.setColor(QPalette::Highlight, c.listSel);
+    pal.setColor(QPalette::HighlightedText, c.listSelText);
     le->setPalette(pal);
+    le->setStyleSheet(
+        QStringLiteral("QLineEdit{background:%1;color:%2;border:1px solid %3;padding:0px 2px;"
+                       "selection-background-color:%4;selection-color:%5;}")
+            .arg(c.listBase.name(), c.listText.name(), c.focusRing.name(), c.listSel.name(), c.listSelText.name()));
     return le;
 }
 
@@ -377,9 +387,19 @@ static void selectStem(QLineEdit *le, bool dir)
     });
 }
 
-QWidget *ListDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &) const
+QWidget *ListDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &index) const
 {
+    m_editing = index;
+    if (parent)
+        parent->update();
     return makeEditor(parent, Qt::AlignLeft | Qt::AlignVCenter);
+}
+
+void ListDelegate::destroyEditor(QWidget *editor, const QModelIndex &index) const
+{
+    if (m_editing == index)
+        m_editing = QPersistentModelIndex();
+    QStyledItemDelegate::destroyEditor(editor, index);
 }
 
 void ListDelegate::setEditorData(QWidget *editor, const QModelIndex &index) const
@@ -608,6 +628,11 @@ void IconDelegate::paint(QPainter *p, const QStyleOptionViewItem &opt, const QMo
     else
         p->drawPixmap(iconRect, iconPixmap(index.data(Qt::DecorationRole).value<QIcon>(), s, opt.widget));
 
+    if (m_editing == index) {
+        p->restore();
+        return;
+    }
+
     const QFont font = Theme::font(Theme::listTextPx());
     p->setFont(font);
     const QFontMetrics fm(font);
@@ -639,9 +664,19 @@ QSize IconDelegate::sizeHint(const QStyleOptionViewItem &, const QModelIndex &) 
     return QSize(qMax(iconSize + 44, 100), iconSize + 50);
 }
 
-QWidget *IconDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &) const
+QWidget *IconDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &index) const
 {
+    m_editing = index;
+    if (parent)
+        parent->update();
     return makeEditor(parent, Qt::AlignCenter);
+}
+
+void IconDelegate::destroyEditor(QWidget *editor, const QModelIndex &index) const
+{
+    if (m_editing == index)
+        m_editing = QPersistentModelIndex();
+    QStyledItemDelegate::destroyEditor(editor, index);
 }
 
 void IconDelegate::setEditorData(QWidget *editor, const QModelIndex &index) const
