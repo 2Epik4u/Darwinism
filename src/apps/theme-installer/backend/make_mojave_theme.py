@@ -174,8 +174,8 @@ VARIANT_DEFAULTS = {
         "menu_rim": "#ffffff26",
         "menu_sep": "#ffffff1c",
         "menu_arrow": "#cccccc",
-        "dock_bg": "#1e1e20a8",
-        "dock_border": "#ffffff29",
+        "dock_bg": "#2a2a2e9e",
+        "dock_border": "#ffffff38",
         "dock_indicator": "#ffffffd9",
         "dock_separator": "#ffffff40",
         "dock_grid_bg": "#262629cc",
@@ -1483,15 +1483,15 @@ blur_radius_inactive = 14
 offset_inactive = [0, 6]
 
 [panel]
-height = 24
+height = 22
 background = {{ image = "images/panel-background.png" }}
 separator = ["{palette["panel_separator"]}"]
 highlight = ["{palette["panel_highlight"]}"]
 logo = "images/panel-logo.png"
 text_color = "{panel_text}"
-edge_padding = 16
-logo_spacing = 16
-item_spacing = 18
+edge_padding = 18
+logo_spacing = 18
+item_spacing = 20
 app_name_bold = true
 shadow = {{ color = "#00000060", blur = 12 }}
 title_highlight = {{ image = "images/panel-title-highlight.png" }}
@@ -1500,7 +1500,7 @@ logo_highlighted = "images/panel-logo-highlighted.png"
 logo_highlight_overhang = 7
 
 [panel.status]
-spacing = 14
+spacing = 18
 text_gap = 4
 
 [panel.status.gaps]
@@ -1920,10 +1920,10 @@ blink_ms = 70
 icon_size = 64
 compact_icon_size = 52
 compact_up_to_height = 800
-tile_margin = 1
-headroom = 1
-base = [0.0, 5]
-end_padding = [0.0, 3]
+tile_margin = 2
+headroom = 2
+base = [0.0, 8]
+end_padding = [0.0, 8]
 row_shift = 0
 end_trim = 0
 fit_spare_tiles = 2
@@ -1940,19 +1940,19 @@ tile_appear_scale = 0.1
 [dock.shelf]
 shape = "box"
 flat_bottom = true
-height_above_base = [1.0, 1]
+height_above_base = [1.0, 5]
 background = {dock_shelf_bg}
 
 [dock.indicator]
 fill = {{ color = "{palette["dock_indicator"]}", radius = 2 }}
 width = 4
 height = 4
-center_height = 3
+center_height = 4
 
 [dock.separator]
-width = 0.5
-bottom = 5
-top_gap = 4
+width = 0.45
+bottom = 8
+top_gap = 6
 color = "{palette["dock_separator"]}"
 line_width = 1
 
