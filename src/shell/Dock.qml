@@ -1095,15 +1095,45 @@ PanelWindow {
         screenName: dock.screen?.name ?? ""
     }
 
+    // Hold the swipe's ending target for a moment after fingers lift so the
+    // dock never bounces back to the old workspace's state while Wayfire's
+    // vswitch finishes committing the switch.
+    property real postSwipeSunk: -1
+    Timer {
+        id: postSwipeHold
+        interval: 650
+        onTriggered: dock.postSwipeSunk = -1
+    }
+    Connections {
+        target: dockDesktops
+        function onSwipeChanged() {
+            if (dockDesktops.swipeActive) {
+                postSwipeHold.stop()
+                dock.postSwipeSunk = -1
+            } else if (dockDesktops.swipeDockSunk >= 0.0) {
+                dock.postSwipeSunk = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                postSwipeHold.restart()
+            }
+        }
+        function onChanged() {
+            if (!dockDesktops.swipeActive && dock.postSwipeSunk >= 0) {
+                postSwipeHold.stop()
+                dock.postSwipeSunk = -1
+            }
+        }
+    }
+
     // 0 in view, 1 out of sight. Tracks trackpad swipes 1:1 with fingers.
-    property real sunk: dockDesktops.swipeActive ? dockDesktops.swipeDockSunk : (inView ? 0 : 1)
+    property real sunk: dockDesktops.swipeActive
+        ? dockDesktops.swipeDockSunk
+        : (postSwipeSunk >= 0 ? postSwipeSunk : (inView ? 0 : 1))
     Behavior on sunk {
         enabled: !dockDesktops.swipeActive
         NumberAnimation {
-            duration: (dock.fullscreenApplication || dock.wasFullscreen)
-                ? Math.max(dock.hideMotion.duration_ms ?? 220, 400)
+            duration: (dock.fullscreenApplication || dock.wasFullscreen || dock.postSwipeSunk >= 0)
+                ? Math.max(dock.hideMotion.duration_ms ?? 220, 320)
                 : (dock.hideMotion.duration_ms ?? 220)
-            easing.type: (dock.fullscreenApplication || dock.wasFullscreen)
+            easing.type: (dock.fullscreenApplication || dock.wasFullscreen || dock.postSwipeSunk >= 0)
                 ? Easing.OutCubic
                 : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
         }
