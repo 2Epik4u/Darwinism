@@ -8,6 +8,8 @@
 #import <Foundation/Foundation.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import <UIKit/UIKit.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 #include <notify.h>
 
 static NSString *const kManifestPath = @"/var/mobile/Media/DarwinismSync/Music/darwinism-sync-manifest.json";
@@ -96,16 +98,29 @@ static NSInteger pruneMissingTracks(NSArray<NSDictionary *> *wantedTracks) {
             id lib = [libCls respondsToSelector:sharedSel] ? [libCls performSelector:sharedSel] : nil;
             SEL delSel = NSSelectorFromString(@"deleteTracksWithPersistentIDs:");
             if (lib && [lib respondsToSelector:delSel]) {
-                [lib performSelector:delSel withObject:toDeletePids];
-                removed = toDeletePids.count;
+                BOOL (*delFn)(id, SEL, id) = (BOOL (*)(id, SEL, id))objc_msgSend;
+                if (delFn(lib, delSel, toDeletePids)) {
+                    removed = toDeletePids.count;
+                }
             }
         }
         if (removed == 0) {
             MPMediaLibrary *mpLib = [MPMediaLibrary defaultMediaLibrary];
-            SEL removeSel = NSSelectorFromString(@"removeItems:");
-            if ([mpLib respondsToSelector:removeSel]) {
-                [mpLib performSelector:removeSel withObject:toDeleteItems];
+            SEL remSel = NSSelectorFromString(@"removeItems:completionBlock:");
+            if ([mpLib respondsToSelector:remSel]) {
+                void (*fn)(id, SEL, id, void (^)(BOOL, NSError *)) = (void (*)(id, SEL, id, void (^)(BOOL, NSError *)))objc_msgSend;
+                fn(mpLib, remSel, toDeleteItems, ^(BOOL ok, NSError *err) {
+                    (void)ok;
+                    (void)err;
+                });
                 removed = toDeleteItems.count;
+            } else {
+                SEL removeSel = NSSelectorFromString(@"removeItems:");
+                if ([mpLib respondsToSelector:removeSel]) {
+                    void (*remFn)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+                    remFn(mpLib, removeSel, toDeleteItems);
+                    removed = toDeleteItems.count;
+                }
             }
         }
 #pragma clang diagnostic pop
