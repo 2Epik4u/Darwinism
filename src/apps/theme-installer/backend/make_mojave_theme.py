@@ -950,19 +950,25 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
     return status_icons, dialog_icons, has_volume_pictures
 
 
-def extract_dock_assets(root, catalogs, palette, images_dir):
+def extract_dock_assets(root, catalogs, palette, images_dir, variant="light"):
     """Writes Dock trash, poof strip, and Mojave grid box assets."""
     dock_dir = root / DOCK_RESOURCES
-    empty_pair = find_icon_asset(
-        root,
-        [f"{DOCK_RESOURCES}/trashempty.png", f"{CORETYPES_RESOURCES}/TrashIcon.icns"],
-        128,
-    )
-    full_pair = find_icon_asset(
-        root,
-        [f"{DOCK_RESOURCES}/trashfull.png", f"{CORETYPES_RESOURCES}/FullTrashIcon.icns"],
-        128,
-    )
+    if variant == "dark":
+        empty_candidates = [
+            f"{DOCK_RESOURCES}/trashempty2.png",
+            f"{DOCK_RESOURCES}/trashempty.png",
+            f"{CORETYPES_RESOURCES}/TrashIcon.icns",
+        ]
+        full_candidates = [
+            f"{DOCK_RESOURCES}/trashfull2.png",
+            f"{DOCK_RESOURCES}/trashfull.png",
+            f"{CORETYPES_RESOURCES}/FullTrashIcon.icns",
+        ]
+    else:
+        empty_candidates = [f"{DOCK_RESOURCES}/trashempty.png", f"{CORETYPES_RESOURCES}/TrashIcon.icns"]
+        full_candidates = [f"{DOCK_RESOURCES}/trashfull.png", f"{CORETYPES_RESOURCES}/FullTrashIcon.icns"]
+    empty_pair = find_icon_asset(root, empty_candidates, 128)
+    full_pair = find_icon_asset(root, full_candidates, 128)
     if empty_pair:
         save_pair(empty_pair[0], empty_pair[1], images_dir / "dock-trash-empty")
     if full_pair:
@@ -2367,7 +2373,7 @@ def main():
     button_size = extract_traffic_lights(catalogs, palette, images_dir)
     extract_panel_assets(root, catalogs, palette, images_dir)
     status_icons, dialog_icons, has_volume_pictures = extract_status_and_dialog_icons(root, catalogs, palette, images_dir)
-    extract_dock_assets(root, catalogs, palette, images_dir)
+    extract_dock_assets(root, catalogs, palette, images_dir, variant=variant)
     extract_controls(catalogs, palette, images_dir)
     has_app_store_assets = extract_app_store_assets(catalogs, palette, images_dir)
     extract_notification_center_assets(catalogs, images_dir)
