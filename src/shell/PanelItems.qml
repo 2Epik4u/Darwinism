@@ -56,7 +56,8 @@ Row {
     // The active window's application name, from its desktop entry if any.
     readonly property string activeApplicationName: {
         if (showsDesktopMenus) {
-            return panel.shell?.desktopName || desktopMenus?.name || (showsFinderDesktopMenus ? "Finder" : "")
+            const themeFinder = panel.settings?.theme?.apps?.names?.["darwinism-finder"]
+            return panel.shell?.desktopName || desktopMenus?.name || (showsFinderDesktopMenus ? (themeFinder || "Files") : "")
         }
         const window = ToplevelManager.activeToplevel
         if (window === null) {
