@@ -1110,6 +1110,39 @@ def write_gtk_settings(theme, output_directory):
         settings_directory.mkdir(parents=True, exist_ok=True)
         (settings_directory / "settings.ini").write_text("\n".join(lines) + "\n")
 
+    write_fontconfig_isolation(theme, output_directory)
+
+
+def write_fontconfig_isolation(theme, output_directory):
+    """Prevents inactive macOS theme fonts (e.g. sea-lion's LucidaGrande.ttc)
+    from colliding with the active theme's 'System Font' family (SFNSText/SFNSDisplay)."""
+    fonts_root = Path(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")) / "fonts"
+    theme_name = str(theme.get("theme", {}).get("name", "")).lower()
+    active_family = ""
+    if "mojave" in theme_name:
+        active_family = "mojave"
+    elif "sea lion" in theme_name or "sea-lion" in theme_name or "mavericks" in theme_name:
+        active_family = "sea-lion"
+    reject_dirs = [fonts_root / name for name in ("mojave", "sea-lion") if name != active_family]
+    if active_family == "mojave":
+        reject_dirs.append(fonts_root / "lucida-grande")
+    globs = "\n".join(f"      <glob>{d}/*</glob>" for d in reject_dirs if d.exists())
+    if not globs:
+        return
+    conf = f"""<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <selectfont>
+    <rejectfont>
+{globs}
+    </rejectfont>
+  </selectfont>
+</fontconfig>
+"""
+    conf_dir = output_directory / "xdg" / "fontconfig" / "conf.d"
+    conf_dir.mkdir(parents=True, exist_ok=True)
+    (conf_dir / "99-darwinism-fonts.conf").write_text(conf)
+
 
 def write_gtk_themes(theme, theme_directory, output_directory):
     for version in GTK_BASE_IMPORT:
