@@ -2457,6 +2457,13 @@ def main():
     copy_notification_list_pictures(root, images_dir)
     make_login_pictures(root, images_dir)
     copy_user_pictures(root, arguments.output)
+    import make_app_assets
+    app_asset_count = make_app_assets.populate_app_assets(
+        root, images_dir, arguments.output,
+        design_prefix="sl",
+        is_dark=False,
+    )
+    print(f"wrote {app_asset_count} app-assets into {arguments.output / 'app-assets'}")
     status_icons["preferences-system-notifications"] = "images/notifications/list-status.png"
     theme_text = build_theme_text(colors, picture_size, status_icons, dialog_icons, banner_backgrounds)
     if "[apps.names]" not in theme_text:

@@ -2407,6 +2407,14 @@ def main():
 
     extract_login_assets(root, output, images_dir, wallpaper_name)
     copy_user_pictures(root, output)
+    import make_app_assets
+    app_asset_count = make_app_assets.populate_app_assets(
+        root, images_dir, output,
+        design_prefix="moj",
+        is_dark=(variant == "dark"),
+        extract_icns_fn=extract_icns_image,
+    )
+    print(f"wrote {app_asset_count} app-assets into {output / 'app-assets'}")
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
         has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,
