@@ -62,7 +62,7 @@ class instance_t : public wf::per_output_plugin_instance_t
     {
         std::weak_ptr<wf::toplevel_view_interface_t> view;
         wf::animation::simple_animation_t progress{wf::create_option<wf::animation_description_t>(
-            wf::animation_description_t{320, wf::animation::smoothing::circle, "circle"})};
+            wf::animation_description_t{600, wf::animation::smoothing::circle, "circle"})};
         double start_scale = 0.88;
         double start_alpha = 0.45;
     };
