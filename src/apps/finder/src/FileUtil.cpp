@@ -23,6 +23,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -777,16 +778,54 @@ bool isImage(const QString &path)
     return mimeFor(QFileInfo(path)).name().startsWith(QLatin1String("image/"));
 }
 
+static QString darwinismUserChoicesPath()
+{
+    const QString settingsPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    if (!settingsPath.isEmpty()) {
+        QFile f(settingsPath);
+        if (f.open(QIODevice::ReadOnly)) {
+            const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+            const QString p = obj.value(QStringLiteral("user_choices_file")).toString();
+            if (!p.isEmpty())
+                return p;
+        }
+    }
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+           + QStringLiteral("/darwinism/plain.json");
+}
+
 bool setDesktopPicture(const QString &path)
 {
+    bool ok = false;
+
+    const QString choicesPath = darwinismUserChoicesPath();
+    if (!choicesPath.isEmpty()) {
+        QJsonObject held;
+        QFile existing(choicesPath);
+        if (existing.open(QIODevice::ReadOnly))
+            held = QJsonDocument::fromJson(existing.readAll()).object();
+        QJsonObject desktop = held.value(QStringLiteral("desktop")).toObject();
+        desktop.insert(QStringLiteral("picture"), path);
+        held.insert(QStringLiteral("desktop"), desktop);
+
+        QDir().mkpath(QFileInfo(choicesPath).absolutePath());
+        QSaveFile out(choicesPath);
+        if (out.open(QIODevice::WriteOnly)
+            && out.write(QJsonDocument(held).toJson()) >= 0
+            && out.commit()) {
+            ok = true;
+        }
+    }
+
     const QString gs = QStandardPaths::findExecutable(QStringLiteral("gsettings"));
-    if (gs.isEmpty())
-        return false;
-    const QString uri = QUrl::fromLocalFile(path).toString();
-    bool ok = QProcess::execute(gs, {QStringLiteral("set"), QStringLiteral("org.gnome.desktop.background"),
-                                     QStringLiteral("picture-uri"), uri}) == 0;
-    QProcess::execute(gs, {QStringLiteral("set"), QStringLiteral("org.gnome.desktop.background"),
-                           QStringLiteral("picture-uri-dark"), uri});
+    if (!gs.isEmpty()) {
+        const QString uri = QUrl::fromLocalFile(path).toString();
+        const bool gsOk = QProcess::execute(gs, {QStringLiteral("set"), QStringLiteral("org.gnome.desktop.background"),
+                                                 QStringLiteral("picture-uri"), uri}) == 0;
+        QProcess::execute(gs, {QStringLiteral("set"), QStringLiteral("org.gnome.desktop.background"),
+                               QStringLiteral("picture-uri-dark"), uri});
+        ok = ok || gsOk;
+    }
     return ok;
 }
 

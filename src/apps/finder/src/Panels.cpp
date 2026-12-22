@@ -312,6 +312,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent)
                }));
     gf->addRow(tr("Macintosh HD icon:"), hardDiskIconRow(general));
     gf->addRow(QString(), settingBox(tr("Open folders in tabs instead of new windows"), QStringLiteral("General/OpenInTabs"), true, general));
+    gf->addRow(QString(), settingBox(tr("Show status bar"), QStringLiteral("View/ShowStatusBar"), true, general));
 
     auto *spring = new QWidget(general);
     auto *sl = new QHBoxLayout(spring);

@@ -1223,6 +1223,11 @@ void FinderWindow::reloadPrefs()
     const bool hidden = s.value(QStringLiteral("View/ShowHidden"), false).toBool();
     if (hidden != m_model->showHidden())
         m_model->setShowHidden(hidden);
+    const bool showStatus = s.value(QStringLiteral("View/ShowStatusBar"), true).toBool();
+    if (showStatus != m_showStatusBar) {
+        m_showStatusBar = showStatus;
+        m_status->setVisible(m_showStatusBar);
+    }
     m_iconSize = qBound(16, s.value(QStringLiteral("View/IconSize"), m_iconSize).toInt(), 256);
     m_icons->setIconPixels(m_iconSize);
     m_status->setSliderValue(m_iconSize);
