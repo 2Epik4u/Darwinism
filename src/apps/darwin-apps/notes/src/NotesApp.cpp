@@ -86,7 +86,8 @@ static QPixmap paperTile()
 {
     const bool dark = Theme::dark();
     if (!dark && !mojave()) {
-        QPixmap art(QStringLiteral(":/art/%1-paper@2x.png").arg(lion() ? QStringLiteral("ml") : QStringLiteral("mav")));
+        const QString p = Theme::assetPath(QStringLiteral("aqua/art/%1-paper@2x.png").arg(lion() ? QStringLiteral("ml") : QStringLiteral("mav")));
+        QPixmap art = p.isEmpty() ? QPixmap() : QPixmap(p);
         if (!art.isNull()) {
             art.setDevicePixelRatio(2);
             return art;
@@ -351,7 +352,8 @@ void NotePaper::paintEvent(QPaintEvent *)
             p.drawLine(QPointF(0, py), QPointF(width(), py));
     }
     static const QPixmap torn = [] {
-        QPixmap pm(QStringLiteral(":/notes/ml-torn@2x.png"));
+        const QString tp = Theme::assetPath(QStringLiteral("notes/ml-torn@2x.png"));
+        QPixmap pm = tp.isEmpty() ? QPixmap() : QPixmap(tp);
         pm.setDevicePixelRatio(2);
         return pm;
     }();
@@ -388,7 +390,8 @@ NotesWindow::NotesWindow()
         titleBar()->setBackground(
             [](QPainter &p, const QRectF &r, bool active) {
                 static const QPixmap hide = [] {
-                    QPixmap pm(QStringLiteral(":/notes/ml-leather@2x.png"));
+                    const QString lp = Theme::assetPath(QStringLiteral("notes/ml-leather@2x.png"));
+                    QPixmap pm = lp.isEmpty() ? QPixmap() : QPixmap(lp);
                     pm.setDevicePixelRatio(2);
                     return pm;
                 }();

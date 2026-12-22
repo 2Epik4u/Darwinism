@@ -48,7 +48,7 @@ void paint(QPainter &p, Id id, const QRectF &box, const QColor &c)
         p.drawPath(path);
     };
 
-    if (Theme::mojave()) {
+    if (Theme::mojave() || Theme::plain()) {
         QPen thin(c, 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
         const bool solid = Theme::dark();
         auto cell = [&](qreal x, qreal y, qreal w, qreal h) {
@@ -608,7 +608,8 @@ static QImage sidebarImage(const QString &name, int state)
     if (it != cache.constEnd())
         return *it;
     if (moj) {
-        QImage t(QStringLiteral(":/sidebar/moj-%1@2x.png").arg(name));
+        const QString mp = Theme::assetPath(QStringLiteral("finder/sidebar/moj-%1@2x.png").arg(name));
+        QImage t = mp.isEmpty() ? QImage() : QImage(mp);
         if (!t.isNull()) {
             t = t.convertToFormat(QImage::Format_ARGB32);
             t.setDevicePixelRatio(1);
@@ -623,7 +624,8 @@ static QImage sidebarImage(const QString &name, int state)
             return t;
         }
     }
-    QImage src(QStringLiteral(":/sidebar/%1@2x.png").arg(name));
+    const QString sp = Theme::assetPath(QStringLiteral("finder/sidebar/%1@2x.png").arg(name));
+    QImage src = sp.isEmpty() ? QImage() : QImage(sp);
     if (src.isNull())
         return QImage();
     src = src.convertToFormat(QImage::Format_ARGB32);
@@ -740,26 +742,36 @@ void fullscreenButton(QPainter &p, const QRectF &r, bool dark)
     static QIcon icons[2];
     QIcon &icon = icons[dark ? 1 : 0];
     if (icon.isNull()) {
-        for (const auto &f : {qMakePair(QStringLiteral(":/caption/fullscreen.png"), QSize(15, 16)),
-                              qMakePair(QStringLiteral(":/caption/fullscreen@2x.png"), QSize(30, 32))}) {
-            QString file = f.first;
-            if (dark)
-                file.replace(QStringLiteral(":/caption/"), QStringLiteral(":/caption/dark/"));
-            QImage img(file);
-            if (img.isNull() && dark)
-                img = darkVersion(QImage(f.first));
-            icon.addPixmap(QPixmap::fromImage(img));
+        for (const QString &rel : {QStringLiteral("finder/caption/fullscreen.png"),
+                                   QStringLiteral("finder/caption/fullscreen@2x.png")}) {
+            QString chosen = dark ? Theme::assetPath(QString(rel).replace(QStringLiteral("finder/caption/"), QStringLiteral("finder/caption/dark/")))
+                                  : Theme::assetPath(rel);
+            QImage img = chosen.isEmpty() ? QImage() : QImage(chosen);
+            if (img.isNull() && dark) {
+                const QString lp = Theme::assetPath(rel);
+                if (!lp.isEmpty())
+                    img = darkVersion(QImage(lp));
+            }
+            if (!img.isNull())
+                icon.addPixmap(QPixmap::fromImage(img));
         }
     }
     p.save();
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    icon.paint(&p, QRect(qRound(r.x()), qRound(r.y()), 15, 16));
+    if (!icon.isNull())
+        icon.paint(&p, QRect(qRound(r.x()), qRound(r.y()), 15, 16));
+    else {
+        p.setPen(QPen(dark ? QColor(200, 200, 200) : QColor(80, 80, 80), 1.3));
+        p.drawLine(r.center() + QPointF(-3, 3), r.center() + QPointF(3, -3));
+        p.drawLine(r.center() + QPointF(0, -3), r.center() + QPointF(3, -3));
+        p.drawLine(r.center() + QPointF(3, -3), r.center() + QPointF(3, 0));
+    }
     p.restore();
 }
 
 void trafficLight(QPainter &p, const QRectF &r, Light which, bool active, bool symbol, bool pressed, bool disabled)
 {
-    if (Theme::mojave()) {
+    if (Theme::mojave() || Theme::plain()) {
         static const QColor fills[3] = {QColor(255, 95, 87), QColor(254, 188, 46), QColor(40, 200, 64)};
         p.save();
         p.setRenderHint(QPainter::Antialiasing, true);
@@ -798,8 +810,12 @@ void trafficLight(QPainter &p, const QRectF &r, Light which, bool active, bool s
     auto it = cache.constFind(file);
     if (it == cache.constEnd()) {
         QIcon icon;
-        icon.addFile(QStringLiteral(":/caption/%1.png").arg(file), QSize(16, 16));
-        icon.addFile(QStringLiteral(":/caption/%1@2x.png").arg(file), QSize(32, 32));
+        const QString p1 = Theme::assetPath(QStringLiteral("finder/caption/%1.png").arg(file));
+        const QString p2 = Theme::assetPath(QStringLiteral("finder/caption/%1@2x.png").arg(file));
+        if (!p1.isEmpty())
+            icon.addFile(p1, QSize(16, 16));
+        if (!p2.isEmpty())
+            icon.addFile(p2, QSize(32, 32));
         it = cache.insert(file, icon);
     }
     const qreal scale = r.width() / 12.0;

@@ -307,6 +307,43 @@ QString Style::menuStyleSheet() const
              p.dark ? QStringLiteral("#6a6a6a") : QStringLiteral("#a8a8a8"), p.dark ? QStringLiteral("#4a4a4a") : QStringLiteral("#dcdcdc"));
 }
 
+static QJsonObject messagesShellSettings()
+{
+    const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    if (cfgPath.isEmpty())
+        return {};
+    QFile f(cfgPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+
+QString Style::themeDirectory()
+{
+    return messagesShellSettings().value(QStringLiteral("theme_directory")).toString();
+}
+
+bool Style::plain()
+{
+    const QJsonObject root = messagesShellSettings();
+    const QString name = root.value(QStringLiteral("config")).toObject().value(QStringLiteral("theme")).toString();
+    if (name == QLatin1String("plain"))
+        return true;
+    const QString dir = root.value(QStringLiteral("theme_directory")).toString();
+    return dir.isEmpty() || dir.endsWith(QLatin1String("/plain"));
+}
+
+QString Style::assetPath(const QString &relative)
+{
+    if (plain())
+        return QString();
+    const QString dir = themeDirectory();
+    if (dir.isEmpty())
+        return QString();
+    const QString p = dir + QStringLiteral("/app-assets/") + relative;
+    return QFile::exists(p) ? p : QString();
+}
+
 QString Style::styleSheet() const
 {
     const Palette &p = m_p;

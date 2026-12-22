@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=iTunes
+Name=Music
 GenericName=Music Player
-Comment=Play and organise your music, and Apple Music through Cider
+Comment=Play and organize your music library
 Exec=darwinism-itunes %F
 Icon=multimedia-audio-player
 Terminal=false
@@ -13,5 +13,5 @@ StartupWMClass=iTunes
 Actions=AppleMusic;
 
 [Desktop Action AppleMusic]
-Name=Apple Music (Cider)
+Name=Streaming Music (Cider)
 Exec=darwinism-itunes --cider

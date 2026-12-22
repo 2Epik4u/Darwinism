@@ -99,7 +99,8 @@ static void roundButton(QPainter &p, const QRectF &r, bool pressed, bool active)
 
 QImage itunesTemplate(const QString &name, const QColor &color)
 {
-    QImage img(QStringLiteral(":/itunes-art/moj-%1.png").arg(name));
+    const QString ip = Theme::assetPath(QStringLiteral("itunes/moj-%1.png").arg(name));
+    QImage img = ip.isEmpty() ? QImage() : QImage(ip);
     if (img.isNull())
         return img;
     img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -113,9 +114,9 @@ QImage itunesTemplate(const QString &name, const QColor &color)
 
 static const QImage &sheet(int i)
 {
-    static const QImage sheets[3] = {QImage(QStringLiteral(":/itunes-art/transport-back.png")),
-                                     QImage(QStringLiteral(":/itunes-art/transport-play.png")),
-                                     QImage(QStringLiteral(":/itunes-art/transport-forward.png"))};
+    static const QImage sheets[3] = {QImage(Theme::assetPath(QStringLiteral("itunes/transport-back.png"))),
+                                     QImage(Theme::assetPath(QStringLiteral("itunes/transport-play.png"))),
+                                     QImage(Theme::assetPath(QStringLiteral("itunes/transport-forward.png")))};
     return sheets[i];
 }
 
@@ -147,9 +148,9 @@ void Transport::paintEvent(QPaintEvent *)
         }
         return;
     }
-    static const QImage mavArt[3] = {QImage(QStringLiteral(":/itunes-art/mav-back.png")),
-                                     QImage(QStringLiteral(":/itunes-art/mav-play.png")),
-                                     QImage(QStringLiteral(":/itunes-art/mav-forward.png"))};
+    static const QImage mavArt[3] = {QImage(Theme::assetPath(QStringLiteral("itunes/mav-back.png"))),
+                                     QImage(Theme::assetPath(QStringLiteral("itunes/mav-play.png"))),
+                                     QImage(Theme::assetPath(QStringLiteral("itunes/mav-forward.png")))};
     if (mav && !Theme::mojave() && !Theme::dark() && !mavArt[0].isNull()) {
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         for (int i = 0; i < 3; ++i) {
@@ -554,7 +555,8 @@ void Lcd::setMessage(const QString &text)
 static void drawAppleArt(QPainter &p, const QString &name, const QPointF &c, qreal height, bool firstHalf = false,
                          qreal glassEdge = -1, const QColor &tint = QColor())
 {
-    QImage img(QStringLiteral(":/itunes-art/%1.png").arg(name));
+    const QString ip = Theme::assetPath(QStringLiteral("itunes/%1.png").arg(name));
+    QImage img = ip.isEmpty() ? QImage() : QImage(ip);
     if (img.isNull())
         return;
     if (tint.isValid()) {

@@ -445,8 +445,11 @@ static QIcon artFolderIcon(const QString &path)
     auto it = cache.find(key);
     if (it == cache.end()) {
         QIcon icon;
-        const QString base = QStringLiteral(":/art/%1-folder-%2").arg(design, name);
-        for (const QString &file : {base + QStringLiteral(".png"), base + QStringLiteral("@2x.png")}) {
+        const QString base = QStringLiteral("finder/art/%1-folder-%2").arg(design, name);
+        for (const QString &rel : {base + QStringLiteral(".png"), base + QStringLiteral("@2x.png")}) {
+            const QString file = Theme::assetPath(rel);
+            if (file.isEmpty())
+                continue;
             QImage im(file);
             if (im.isNull())
                 continue;

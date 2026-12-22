@@ -13,9 +13,6 @@ if(QT_VERSION_MAJOR EQUAL 5 AND Qt5Widgets_VERSION VERSION_LESS 5.15)
 endif()
 
 add_executable(darwinism-finder
-    data/caption.qrc
-    data/sidebar.qrc
-    data/art.qrc
     src/main.cpp
     src/Theme.cpp
     src/Glyphs.cpp

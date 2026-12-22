@@ -6,6 +6,19 @@ name = "Plain"
 description = "A flat, neutral desktop with no artwork."
 format = 0
 
+
+[apps.names]
+darwinism-finder = "Files"
+darwinism-itunes = "Music"
+darwinism-ical = "Calendar"
+darwinism-quicktime = "Media Player"
+darwinism-textedit = "Text Editor"
+darwinism-activity-monitor = "System Monitor"
+darwinism-font-book = "Fonts"
+darwinism-messages = "Chat"
+darwinism-preview = "Viewer"
+startup_disk = "Startup Disk"
+
 [fonts]
 # A family most Linux systems have.
 interface    = { family = "DejaVu Sans", size = 13 }
@@ -481,6 +494,7 @@ title_color = "#202020"
 text_color = "#404040"
 
 [app_grid]
+title = "App Grid"
 # The grid of all applications that covers the screen.
 background_blur = 16
 background_veil = "#00000060"

@@ -33,6 +33,9 @@ public:
     static Style &instance();
     static const Palette &c() { return instance().m_p; }
     static bool dark() { return instance().m_p.dark; }
+    static bool plain();
+    static QString themeDirectory();
+    static QString assetPath(const QString &relative);
     static QFont font(qreal px, bool bold = false);
     static QString family() { return instance().m_family; }
     static QString timeText(const QTime &t);

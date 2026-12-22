@@ -2,8 +2,7 @@ find_package(Qt6 REQUIRED COMPONENTS PrintSupport)
 add_executable(darwinism-font-book
     src/main.cpp
     src/FontStore.cpp
-    src/FontBook.cpp
-    data/art.qrc)
+    src/FontBook.cpp)
 darwinism_app(darwinism-font-book)
 target_link_libraries(darwinism-font-book PRIVATE Qt6::PrintSupport)
 if(TARGET Qt6::DBus)

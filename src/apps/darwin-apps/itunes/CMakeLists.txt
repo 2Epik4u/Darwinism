@@ -10,8 +10,7 @@ add_executable(darwinism-itunes
     src/Views.cpp
     src/StorePage.cpp
     src/DeviceSync.cpp
-    src/ITunes.cpp
-    data/art.qrc)
+    src/ITunes.cpp)
 darwinism_app(darwinism-itunes)
 target_link_libraries(darwinism-itunes PRIVATE Qt6::Multimedia Qt6::Network)
 if(PkgConfig_FOUND)

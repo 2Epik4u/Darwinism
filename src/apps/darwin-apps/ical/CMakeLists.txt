@@ -4,8 +4,7 @@ add_executable(darwinism-ical
     src/Store.cpp
     src/Icon.cpp
     src/Views.cpp
-    src/ICal.cpp
-    data/ical.qrc)
+    src/ICal.cpp)
 darwinism_app(darwinism-ical)
 target_link_libraries(darwinism-ical PRIVATE Qt6::PrintSupport Qt6::Network)
 if(TARGET Qt6::DBus)

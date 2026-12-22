@@ -1022,6 +1022,53 @@ bool Theme::eventFilter(QObject *o, QEvent *e)
     return QObject::eventFilter(o, e);
 }
 
+static QJsonObject finderShellSettings()
+{
+    const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    if (cfgPath.isEmpty())
+        return {};
+    QFile f(cfgPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+
+QString Theme::themeDirectory()
+{
+    return finderShellSettings().value(QStringLiteral("theme_directory")).toString();
+}
+
+bool Theme::plain()
+{
+    const QJsonObject root = finderShellSettings();
+    const QString name = root.value(QStringLiteral("config")).toObject().value(QStringLiteral("theme")).toString();
+    if (name == QLatin1String("plain"))
+        return true;
+    const QString dir = root.value(QStringLiteral("theme_directory")).toString();
+    return dir.isEmpty() || dir.endsWith(QLatin1String("/plain"));
+}
+
+QString Theme::assetPath(const QString &relative)
+{
+    if (plain())
+        return QString();
+    const QString dir = themeDirectory();
+    if (dir.isEmpty())
+        return QString();
+    const QString p = dir + QStringLiteral("/app-assets/") + relative;
+    return QFile::exists(p) ? p : QString();
+}
+
+QString Theme::appDisplayName(const QString &appId, const QString &plainFallback)
+{
+    const QJsonObject names = finderShellSettings()
+                                  .value(QStringLiteral("theme")).toObject()
+                                  .value(QStringLiteral("apps")).toObject()
+                                  .value(QStringLiteral("names")).toObject();
+    const QString overrideName = names.value(appId).toString();
+    return overrideName.isEmpty() ? plainFallback : overrideName;
+}
+
 bool Theme::isActive(const QWidget *w)
 {
     if (!w)

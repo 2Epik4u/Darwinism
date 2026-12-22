@@ -1517,7 +1517,14 @@ PanelWindow {
                 ? dock.largestIconSize : 0
             restingIconSize: dock.tileSize - 2 * dock.tileMargin
             maxIconSize: dock.magnifies ? dock.largestIconSize : 0
-            name: place.isTrash ? (dock.config.trash_label ?? "") : (custom?.name ?? "")
+            name: {
+                if (place.isTrash) return dock.config.trash_label ?? ""
+                if (custom !== null) return custom.name ?? ""
+                const names = dock.settings.theme.apps?.names ?? ({})
+                const id = place.entry?.id ?? ""
+                if (id !== "" && names[id] !== undefined) return names[id]
+                return ""
+            }
             command: place.isTrash ? (dock.config.trash_command ?? []) : (custom?.command ?? [])
             shellAction: custom?.shell ?? ""
             onShellActionWanted: action => dock.shell?.run(action)

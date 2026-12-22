@@ -2458,8 +2458,23 @@ def main():
     make_login_pictures(root, images_dir)
     copy_user_pictures(root, arguments.output)
     status_icons["preferences-system-notifications"] = "images/notifications/list-status.png"
-    (arguments.output / "theme.toml").write_text(
-        build_theme_text(colors, picture_size, status_icons, dialog_icons, banner_backgrounds))
+    theme_text = build_theme_text(colors, picture_size, status_icons, dialog_icons, banner_backgrounds)
+    if "[apps.names]" not in theme_text:
+        theme_text = theme_text.rstrip() + """
+
+[apps.names]
+darwinism-finder = "Finder"
+darwinism-itunes = "iTunes"
+darwinism-ical = "iCal"
+darwinism-quicktime = "QuickTime Player"
+darwinism-textedit = "TextEdit"
+darwinism-activity-monitor = "Activity Monitor"
+darwinism-font-book = "Font Book"
+darwinism-messages = "Messages"
+darwinism-preview = "Preview"
+startup_disk = "Macintosh HD"
+"""
+    (arguments.output / "theme.toml").write_text(theme_text)
 
     picture_count = len(list(images_dir.glob("**/*.png")))
     print(f"wrote {arguments.output}/theme.toml and {picture_count} pictures")

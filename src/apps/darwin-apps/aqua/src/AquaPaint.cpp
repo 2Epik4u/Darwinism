@@ -248,8 +248,11 @@ static QIcon captionIcon(const QString &name)
     auto it = cache.constFind(name);
     if (it == cache.constEnd()) {
         QIcon icon;
-        const QString base = QStringLiteral(":/aqua/caption/") + name;
-        QImage one(base + QStringLiteral(".png")), two(base + QStringLiteral("@2x.png"));
+        const QString base = QStringLiteral("aqua/caption/") + name;
+        const QString p1 = Theme::assetPath(base + QStringLiteral(".png"));
+        const QString p2 = Theme::assetPath(base + QStringLiteral("@2x.png"));
+        QImage one = p1.isEmpty() ? QImage() : QImage(p1);
+        QImage two = p2.isEmpty() ? QImage() : QImage(p2);
         if (!one.isNull())
             icon.addPixmap(QPixmap::fromImage(one));
         if (!two.isNull()) {

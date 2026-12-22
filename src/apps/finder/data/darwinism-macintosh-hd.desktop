@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Macintosh HD
+Name=Startup Disk
 Comment=The startup disk
 Icon=drive-harddisk
 Exec=darwinism-finder /

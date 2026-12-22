@@ -10,7 +10,7 @@ Item {
     readonly property var looks: extension?.looks ?? ({})
     readonly property var chosen: extension?.settings ?? ({})
     readonly property var words: extension?.manifest?.words ?? ({})
-    readonly property string images: extension ? "file://" + extension.directory + "/classic-images/" : ""
+    readonly property string images: extension?.classicImagesDir ? "file://" + extension.classicImagesDir + "/" : ""
     readonly property var banners: list?.banners ?? null
     function picture(name) {
         return images !== "" ? images + name : ""

@@ -1746,7 +1746,7 @@ PanelWindow {
         }
         items.push({ id: 0, label: "", enabled: false, separator: true,
                      checkable: false, checked: false, shortcut: [], children: [] })
-        items.push({ id: hideId, label: words.hide_label ?? "Hide from the App Grid", enabled: true,
+        items.push({ id: hideId, label: words.hide_label ?? ("Hide from " + (settings.theme.app_grid?.title ?? "the App Grid")), enabled: true,
                      separator: false, checkable: false, checked: false, shortcut: [], children: [] })
         programMenu.items = items
         programMenu.open = true

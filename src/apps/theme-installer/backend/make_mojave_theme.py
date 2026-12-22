@@ -2412,6 +2412,20 @@ def main():
         has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,
         has_app_store_assets=has_app_store_assets,
     )
+    if "[apps.names]" not in theme_text:
+        theme_text = theme_text.rstrip() + "\n" + """
+[apps.names]
+darwinism-finder = "Finder"
+darwinism-itunes = "iTunes"
+darwinism-ical = "iCal"
+darwinism-quicktime = "QuickTime Player"
+darwinism-textedit = "TextEdit"
+darwinism-activity-monitor = "Activity Monitor"
+darwinism-font-book = "Font Book"
+darwinism-messages = "Messages"
+darwinism-preview = "Preview"
+startup_disk = "Macintosh HD"
+"""
     (output / "theme.toml").write_text(theme_text)
     print(f"wrote Mojave {variant} theme into {output}")
 

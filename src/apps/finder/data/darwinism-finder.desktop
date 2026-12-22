@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Finder
+Name=Files
 GenericName=File Manager
-Comment=Browse files the Mavericks way
+Comment=Browse and manage files
 Exec=darwinism-finder %U
 Icon=system-file-manager
 Terminal=false
@@ -14,5 +14,5 @@ StartupNotify=true
 Actions=new-window;
 
 [Desktop Action new-window]
-Name=New Finder Window
+Name=New Window
 Exec=darwinism-finder

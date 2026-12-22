@@ -61,6 +61,10 @@ public:
     static bool snowLeopard() { return instance().m_colors.snowLeopard; }
     static bool mountainLion();
     static bool mojave() { return instance().m_colors.mojave; }
+    static bool plain();
+    static QString themeDirectory();
+    static QString assetPath(const QString &relative);
+    static QString appDisplayName(const QString &appId, const QString &plainFallback);
     static int design() { return instance().m_design; }
     static QFont font(qreal px, bool bold = false);
     static QString styleSheet();

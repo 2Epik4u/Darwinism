@@ -1,5 +1,24 @@
 # Settings, the Theme Installer, About This Computer and the App Store
 
+## Application display names
+
+Themes imported from a user-provided installer can override display names shown in the dock and apps; the plain theme uses neutral names.
+
+```toml
+[apps.names]
+# desktop-id = "Display Name"
+darwinism-finder = "Files"
+darwinism-itunes = "Music"
+darwinism-ical = "Calendar"
+darwinism-quicktime = "Media Player"
+darwinism-textedit = "Text Editor"
+darwinism-activity-monitor = "System Monitor"
+darwinism-font-book = "Fonts"
+darwinism-messages = "Chat"
+darwinism-preview = "Viewer"
+startup_disk = "Startup Disk"
+```
+
 ## Settings window
 
 The settings window (`src/apps/settings/`) is built from the toolkit's controls, so your theme's `[controls]` table dresses it. Its first page is its own, though. It shows the panes as icons with their names, in groups stacked as stripes one under the other. The config says which panes go in which group.

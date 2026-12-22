@@ -191,6 +191,7 @@ The pages sit side by side in a strip that follows a swipe on a touchpad or a dr
 
 ```toml
 [app_grid]
+title = "App Grid"             # optional: display name for the grid (e.g. "Launchpad")
 background_blur = 16           # behind the grid is the desktop's background, blurred by about this many pixels (0: not at all)
 background_veil = "#00000060"  # optional: a colour laid over that
 columns = 6

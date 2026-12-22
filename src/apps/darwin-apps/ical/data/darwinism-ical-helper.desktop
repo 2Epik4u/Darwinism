@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=iCal Helper
-Comment=iCal's alarms, and today's date on its icon
+Name=Calendar Helper
+Comment=Calendar alarms and today's date icon
 Exec=darwinism-ical --helper
 Icon=office-calendar
 Terminal=false

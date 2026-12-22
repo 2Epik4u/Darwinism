@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=TextEdit
+Name=Text Editor
 GenericName=Text Editor
 Comment=Write and edit rich text, Word and plain text documents
 Exec=darwinism-textedit %F
