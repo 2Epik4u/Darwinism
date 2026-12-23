@@ -406,7 +406,7 @@ void QuickLook::showPath(const QString &path, const QRect &sourceIconRect, const
 
     const QFileInfo fi(path);
     const QMimeType mime = QMimeDatabase().mimeTypeForFile(fi);
-    QSize want(640, 340);
+    QSize want(680, 340);
     const QRect bounds = availableBounds();
     const QSize limit = bounds.size();
 #ifdef HAVE_MULTIMEDIA
@@ -552,12 +552,19 @@ void QuickLook::paintPanel(QPainter &p, const QRect &panel, bool drawTextSnap, c
         // Close button in top-left corner (matching Apple's compact Quick Look card).
         Glyph::trafficLight(p, QRectF(panel.left() + 10, panel.top() + 10, 12, 12), Glyph::CloseLight, true, m_closePressed, m_closePressed);
 
-        // Large icon on the left.
+        // Large icon on the left (draw full pixmap so Qt doesn't cap @2x 256px icons to 128 logical px).
         const QRect ir = iconPreviewRect(panel);
-        FileUtil::icon(fi).paint(&p, ir);
+        const QIcon ic = FileUtil::icon(fi);
+        const QPixmap pm = ic.pixmap(QSize(512, 512));
+        if (!pm.isNull()) {
+            p.save();
+            p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            p.drawPixmap(ir, pm, pm.rect());
+            p.restore();
+        }
 
         // File metadata on the right.
-        const int textLeft = ir.right() + 28;
+        const int textLeft = ir.right() + 26;
         const int textW = qMax(40, panel.right() - textLeft - 26);
         const int textTop = panel.center().y() - 54;
 
@@ -682,10 +689,13 @@ void QuickLook::paintEvent(QPaintEvent *)
             p.save();
             // Cross-fade smoothly into the panel's rendered icon so it lands seamlessly.
             p.setOpacity(qBound(0.0, 1.0 - t * 0.85, 1.0));
-            if (!m_sourceIcon.isNull())
+            if (!m_sourceIcon.isNull()) {
                 p.drawPixmap(ir, m_sourceIcon, m_sourceIcon.rect());
-            else
-                FileUtil::icon(QFileInfo(m_path)).paint(&p, ir.toAlignedRect());
+            } else {
+                const QPixmap pm = FileUtil::icon(QFileInfo(m_path)).pixmap(QSize(512, 512));
+                if (!pm.isNull())
+                    p.drawPixmap(ir, pm, pm.rect());
+            }
             p.restore();
         }
         return;
