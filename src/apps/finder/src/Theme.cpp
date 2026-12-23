@@ -782,6 +782,8 @@ void Theme::setMode(Mode m, bool persist)
     reevaluate();
 }
 
+static QString finderShellSettingsPath();
+
 bool Theme::refreshFont()
 {
     const QString oldFamily = m_family;
@@ -795,7 +797,7 @@ bool Theme::refreshFont()
             sysFont = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
         }
         if (sysFont.isEmpty()) {
-            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+            const QString cfgPath = finderShellSettingsPath();
             QFile cfg(cfgPath);
             if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
                 const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
@@ -1053,9 +1055,20 @@ bool Theme::eventFilter(QObject *o, QEvent *e)
     return QObject::eventFilter(o, e);
 }
 
+static QString finderShellSettingsPath()
+{
+    QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    if (cfgPath.isEmpty()) {
+        const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        if (!runtimeDir.isEmpty())
+            cfgPath = runtimeDir + QStringLiteral("/darwinism/shell.json");
+    }
+    return cfgPath;
+}
+
 static QJsonObject finderShellSettings()
 {
-    const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    const QString cfgPath = finderShellSettingsPath();
     if (cfgPath.isEmpty())
         return {};
     QFile f(cfgPath);
