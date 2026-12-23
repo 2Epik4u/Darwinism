@@ -75,33 +75,34 @@ class instance_t : public wf::per_output_plugin_instance_t
         {}
     };
     std::vector<std::unique_ptr<fs_anim_t>> active_anims;
-    std::vector<std::pair<wf::toplevel_view_interface_t*, wf::geometry_t>> last_geometries;
+    std::vector<std::pair<wf::toplevel_view_interface_t*, wf::geometry_t>> pending_zooms;
     bool anim_hook_active = false;
 
-    void remember_geometry(wayfire_toplevel_view view)
+    void set_pending_zoom(wf::toplevel_view_interface_t *ptr, const wf::geometry_t& g)
     {
-        if (!view)
-            return;
-        const wf::geometry_t g = view->get_geometry();
-        for (auto& [ptr, geom] : last_geometries)
+        for (auto& [p, geom] : pending_zooms)
         {
-            if (ptr == view.get())
+            if (p == ptr)
             {
                 geom = g;
                 return;
             }
         }
-        last_geometries.push_back({view.get(), g});
+        pending_zooms.push_back({ptr, g});
     }
 
-    wf::geometry_t recall_geometry(wayfire_toplevel_view view) const
+    bool take_pending_zoom(wf::toplevel_view_interface_t *ptr, wf::geometry_t& out)
     {
-        for (const auto& [ptr, geom] : last_geometries)
+        for (auto it = pending_zooms.begin(); it != pending_zooms.end(); ++it)
         {
-            if (ptr == view.get())
-                return geom;
+            if (it->first == ptr)
+            {
+                out = it->second;
+                pending_zooms.erase(it);
+                return true;
+            }
         }
-        return {0, 0, 0, 0};
+        return false;
     }
 
     wf::effect_hook_t step_fs_anims = [=] ()
@@ -230,9 +231,18 @@ class instance_t : public wf::per_output_plugin_instance_t
     wf::signal::connection_t<wf::view_geometry_changed_signal> on_geom_changed =
         [=] (wf::view_geometry_changed_signal *ev)
     {
-        if (ev->view && ev->view->get_output() == output)
+        if (!ev->view || ev->view->get_output() != output)
+            return;
+        wf::geometry_t old_g;
+        if (take_pending_zoom(ev->view.get(), old_g))
         {
-            remember_geometry(ev->view);
+            const wf::geometry_t new_g = ev->view->get_geometry();
+            const wf::geometry_t from_g = (old_g.width > 0 && old_g.height > 0 && old_g != new_g)
+                ? old_g : ev->old_geometry;
+            if (from_g.width > 0 && from_g.height > 0 && from_g != new_g)
+            {
+                start_zoom_rect(ev->view, from_g, new_g);
+            }
         }
     };
 
@@ -243,19 +253,7 @@ class instance_t : public wf::per_output_plugin_instance_t
             return;
         if (ev->old_edges == ev->new_edges)
             return;
-        const wf::geometry_t old_g = recall_geometry(ev->view);
-        // Defer one tick so Wayfire applies the target tiled/restored geometry.
-        auto weak = ev->view->weak_from_this();
-        wf::wl_idle_call *idle = new wf::wl_idle_call();
-        idle->run_once([this, weak, old_g, idle] () {
-            if (auto v = weak.lock())
-            {
-                const wf::geometry_t new_g = v->get_geometry();
-                start_zoom_rect(v, old_g, new_g);
-                remember_geometry(v);
-            }
-            delete idle;
-        });
+        set_pending_zoom(ev->view.get(), ev->view->get_geometry());
     };
 
     wf::option_wrapper_t<int> columns{"core/vwidth"};
