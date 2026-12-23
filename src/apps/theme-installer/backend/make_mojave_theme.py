@@ -1515,18 +1515,18 @@ title_bar = true
 background = "{palette["window_bg"]}"
 text_color = "{palette["text"]}"
 icon_size = 64
-icon_inset = [14, 14]
-text_left = 94
-text_width = 308
-title_top = 20
+icon_inset = [20, 20]
+text_left = 104
+text_width = 296
+title_top = 24
 title_line_height = 17
 text_gap = 6
 text_line_height = 14
-button_gap_above = 10
-button_inset = [14, 14]
+button_gap_above = 16
+button_inset = [20, 18]
 button_padding = 18
-button_min_width = 88
-button_height = 26
+button_min_width = 78
+button_height = 22
 button = {{ image = "images/controls/button.png", slice = [5, 5, 5, 5] }}
 button_pressed = {{ image = "images/controls/button-pressed.png", slice = [5, 5, 5, 5] }}
 button_default = {{ image = "images/controls/button-default.png", slice = [5, 5, 5, 5] }}
@@ -1836,7 +1836,6 @@ color = "#ffffff"
 other_color = "#ffffff38"
 
 [app_grid.folder]
-icon_background = {{ image = "images/app_grid/folder-icon.png" }}
 
 [window_overview]
 drawn_by = "shell"

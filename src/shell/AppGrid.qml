@@ -753,11 +753,11 @@ PanelWindow {
             anchors.fill: parent
             radius: mini.cornerRadius
             gradient: grid.isSeaLion ? seaLionGrad : null
-            color: grid.isSeaLion ? "transparent" : ThemeValues.color("#ffffff2e")
-            border.width: 1
+            color: grid.isSeaLion ? "transparent" : ThemeValues.color("#c8c8cc62")
+            border.width: grid.isSeaLion ? 1 : (mini.highlighted ? 1 : 0)
             border.color: mini.highlighted
                 ? ThemeValues.color("#ffffffcc")
-                : ThemeValues.color(grid.isSeaLion ? "#00000090" : "#ffffff4d")
+                : ThemeValues.color(grid.isSeaLion ? "#00000090" : "#ffffff24")
 
             Gradient {
                 id: seaLionGrad
