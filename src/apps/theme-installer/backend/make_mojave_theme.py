@@ -1420,7 +1420,7 @@ app_store_text    = {{ family = "{font_family}", size = 12 }}
 app_store_small   = {{ family = "{font_family}", size = 10 }}
 app_store_button  = {{ family = "{font_family}", size = 9, bold = true }}
 program_switcher = {{ family = "{font_family}", size = 12, bold = true }}
-desktop_icon = {{ family = "{font_family}", size = 12, bold = true }}
+desktop_icon = {{ family = "{font_family}", size = 12, bold = false }}
 banner_title = {{ family = "{font_family}", size = 13, bold = true }}
 banner_text  = {{ family = "{font_family}", size = 11 }}
 app_grid_label = {{ family = "{font_family}", size = 13, bold = false }}
@@ -2265,7 +2265,7 @@ edge_to_icon_middle = 62
 bottom_room = 110
 picked = {{ color = "#0000004f", radius = 5, border = {{ color = "#ffffff3b", width = 2 }} }}
 picked_reach = 4
-name = {{ color = "#ffffff", shadow_color = "#000000a0", height = 18, padding = 7, gap = 5, most_width = 110, picked_background = {{ color = "{accent}", radius = 9 }} }}
+name = {{ color = "#ffffff", shadow_color = "#000000a0", height = 18, padding = 6, gap = 5, most_width = 110, picked_background = {{ color = "{accent}", radius = 4 }} }}
 preview_frame = {{ color = "#ffffff", width = 3, share = 0.86, shadow_color = "#00000080", shadow_blur = 4, shadow_drop = 1 }}
 band = {{ color = "#ffffff26", border_color = "#ffffff91", border_width = 1 }}
 """
