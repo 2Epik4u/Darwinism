@@ -81,6 +81,9 @@ class instance_t : public wf::per_output_plugin_instance_t
         wf::toplevel_view_interface_t *view;
         wf::geometry_t geom;
         std::chrono::steady_clock::time_point armed_at;
+        int duration_ms = 260;
+        double start_alpha = 1.0;
+        bool linear = true;
     };
     std::vector<std::unique_ptr<fs_anim_t>> active_anims;
     std::vector<pending_zoom_t> pending_zooms;
@@ -94,7 +97,8 @@ class instance_t : public wf::per_output_plugin_instance_t
             pending_zooms.end());
     }
 
-    void set_pending_zoom(wf::toplevel_view_interface_t *ptr, const wf::geometry_t& g)
+    void set_pending_zoom(wf::toplevel_view_interface_t *ptr, const wf::geometry_t& g,
+                          int duration_ms = 260, double start_alpha = 1.0, bool linear = true)
     {
         const auto now = std::chrono::steady_clock::now();
         for (auto& p : pending_zooms)
@@ -103,22 +107,25 @@ class instance_t : public wf::per_output_plugin_instance_t
             {
                 p.geom = g;
                 p.armed_at = now;
+                p.duration_ms = duration_ms;
+                p.start_alpha = start_alpha;
+                p.linear = linear;
                 return;
             }
         }
-        pending_zooms.push_back({ptr, g, now});
+        pending_zooms.push_back({ptr, g, now, duration_ms, start_alpha, linear});
     }
 
     // Pops and returns a pending zoom only once the view's size actually changes,
-    // ignoring position-only moves and expiring stale entries after 450 ms.
+    // ignoring position-only moves and expiring stale entries after 650 ms.
     bool take_pending_zoom_if_resized(wf::toplevel_view_interface_t *ptr,
                                       const wf::geometry_t& new_g,
-                                      wf::geometry_t& out)
+                                      pending_zoom_t& out)
     {
         const auto now = std::chrono::steady_clock::now();
         for (auto it = pending_zooms.begin(); it != pending_zooms.end(); )
         {
-            if (now - it->armed_at > std::chrono::milliseconds(450))
+            if (now - it->armed_at > std::chrono::milliseconds(650))
             {
                 it = pending_zooms.erase(it);
                 continue;
@@ -127,7 +134,7 @@ class instance_t : public wf::per_output_plugin_instance_t
             {
                 if (new_g.width != it->geom.width || new_g.height != it->geom.height)
                 {
-                    out = it->geom;
+                    out = *it;
                     pending_zooms.erase(it);
                     return true;
                 }
@@ -187,7 +194,8 @@ class instance_t : public wf::per_output_plugin_instance_t
         }
     };
 
-    void start_zoom_rect(wayfire_toplevel_view view, const wf::geometry_t& old_g, const wf::geometry_t& new_g)
+    void start_zoom_rect(wayfire_toplevel_view view, const wf::geometry_t& old_g, const wf::geometry_t& new_g,
+                         int duration_ms = 260, double start_alpha = 1.0, bool linear = true)
     {
         if (!view || !view->is_mapped() || old_g.width <= 0 || old_g.height <= 0 ||
             new_g.width <= 0 || new_g.height <= 0)
@@ -211,16 +219,19 @@ class instance_t : public wf::per_output_plugin_instance_t
         tr->scale_y = float(sy);
         tr->translation_x = float(tx);
         tr->translation_y = float(ty);
-        tr->alpha = 1.0f;
+        tr->alpha = float(start_alpha);
         view->get_transformed_node()->add_transformer(tr, wf::TRANSFORMER_HIGHLEVEL, FS_TRANSFORMER);
 
-        auto anim = std::make_unique<fs_anim_t>(260, wf::animation::smoothing::linear, "linear");
+        auto anim = std::make_unique<fs_anim_t>(
+            duration_ms,
+            linear ? wf::animation::smoothing::linear : wf::animation::smoothing::circle,
+            linear ? "linear" : "circle");
         anim->view = view->weak_from_this();
         anim->start_scale_x = sx;
         anim->start_scale_y = sy;
         anim->start_tx = tx;
         anim->start_ty = ty;
-        anim->start_alpha = 1.0;
+        anim->start_alpha = start_alpha;
         anim->progress.animate(0.0, 1.0);
         active_anims.push_back(std::move(anim));
         if (!anim_hook_active)
@@ -267,12 +278,12 @@ class instance_t : public wf::per_output_plugin_instance_t
         if (!ev->view || ev->view->get_output() != output)
             return;
         const wf::geometry_t new_g = ev->view->get_geometry();
-        wf::geometry_t old_g;
-        if (take_pending_zoom_if_resized(ev->view.get(), new_g, old_g))
+        pending_zoom_t pz;
+        if (take_pending_zoom_if_resized(ev->view.get(), new_g, pz))
         {
-            if (old_g.width > 0 && old_g.height > 0 && new_g.width > 0 && new_g.height > 0)
+            if (pz.geom.width > 0 && pz.geom.height > 0 && new_g.width > 0 && new_g.height > 0)
             {
-                start_zoom_rect(ev->view, old_g, new_g);
+                start_zoom_rect(ev->view, pz.geom, new_g, pz.duration_ms, pz.start_alpha, pz.linear);
             }
         }
     };
@@ -566,10 +577,11 @@ class instance_t : public wf::per_output_plugin_instance_t
             }
         }
 
+        const wf::geometry_t pre_fs_g = view->get_geometry();
         const wf::point_t target{insert_at, 0};
         wset->move_to_workspace(view, target);
         wset->request_workspace(target);
-        start_fade_scale(view, true);
+        set_pending_zoom(view.get(), pre_fs_g, 550, 0.55, false);
         notify_changed();
     }
 
@@ -594,6 +606,7 @@ class instance_t : public wf::per_output_plugin_instance_t
         }
 
         const bool was_there = (wset->get_current_workspace().x == index);
+        const wf::geometry_t fs_g = view ? view->get_geometry() : wf::geometry_t{0, 0, 0, 0};
         if (view && (home_before >= 0))
         {
             wset->move_to_workspace(view, {home_before, 0});
@@ -605,8 +618,11 @@ class instance_t : public wf::per_output_plugin_instance_t
         {
             pending_collapse_col = index;
             wset->request_workspace({home_before, 0});
-            start_fade_scale(view, false);
-            fit_timer.set_timeout(400, [=] () { finish_collapse(); });
+            if (view)
+            {
+                set_pending_zoom(view.get(), fs_g, 500, 0.7, false);
+            }
+            fit_timer.set_timeout(550, [=] () { finish_collapse(); });
             notify_changed();
         } else
         {
