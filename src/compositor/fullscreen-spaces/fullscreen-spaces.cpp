@@ -116,9 +116,11 @@ class instance_t : public wf::per_output_plugin_instance_t
         pending_zooms.push_back({ptr, g, now, duration_ms, start_alpha, linear});
     }
 
-    // Pops and returns a pending zoom only once the view's size actually changes,
-    // ignoring position-only moves and expiring stale entries after 650 ms.
+    // Pops and returns a pending zoom only once the view's size actually changes
+    // (relative to either the armed geometry or ev->old_geometry), ignoring
+    // position-only moves and expiring stale entries after 650 ms.
     bool take_pending_zoom_if_resized(wf::toplevel_view_interface_t *ptr,
+                                      const wf::geometry_t& ev_old,
                                       const wf::geometry_t& new_g,
                                       pending_zoom_t& out)
     {
@@ -132,9 +134,14 @@ class instance_t : public wf::per_output_plugin_instance_t
             }
             if (it->view == ptr)
             {
-                if (new_g.width != it->geom.width || new_g.height != it->geom.height)
+                const bool changed_from_armed = (it->geom.width > 0 && it->geom.height > 0 &&
+                    (new_g.width != it->geom.width || new_g.height != it->geom.height));
+                const bool changed_from_ev = (ev_old.width > 0 && ev_old.height > 0 &&
+                    (new_g.width != ev_old.width || new_g.height != ev_old.height));
+                if (changed_from_armed || changed_from_ev)
                 {
                     out = *it;
+                    out.geom = changed_from_armed ? it->geom : ev_old;
                     pending_zooms.erase(it);
                     return true;
                 }
@@ -279,7 +286,7 @@ class instance_t : public wf::per_output_plugin_instance_t
             return;
         const wf::geometry_t new_g = ev->view->get_geometry();
         pending_zoom_t pz;
-        if (take_pending_zoom_if_resized(ev->view.get(), new_g, pz))
+        if (take_pending_zoom_if_resized(ev->view.get(), ev->old_geometry, new_g, pz))
         {
             if (pz.geom.width > 0 && pz.geom.height > 0 && new_g.width > 0 && new_g.height > 0)
             {
