@@ -570,7 +570,8 @@ void FinderWindow::watchView(QAbstractItemView *v)
     v->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(v, &QWidget::customContextMenuRequested, this, [this, v](const QPoint &pos) { showContextMenu(v, pos); });
     connect(v, &QAbstractItemView::doubleClicked, this, [this, v](const QModelIndex &i) {
-        playIconLaunchEffect(i, v);
+        if (!ViewKit::isDir(i))
+            playIconLaunchEffect(i, v);
         openPaths({ViewKit::pathOf(i)}, QApplication::keyboardModifiers() & Qt::ControlModifier);
     });
     auto *drops = new DropHandler(v, [this] { return currentDir(); });
@@ -1835,7 +1836,7 @@ public:
         , m_pixmap(pixmap)
     {
         setAttribute(Qt::WA_TransparentForMouseEvents, true);
-        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAutoFillBackground(false);
         setAttribute(Qt::WA_DeleteOnClose, true);
         const qreal maxScale = 1.9;
         const int w = int(std::ceil(baseRect.width() * maxScale)) + 8;

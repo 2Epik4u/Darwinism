@@ -58,7 +58,7 @@ static QRectF lerpRect(const QRectF &a, const QRectF &b, qreal t)
                   a.height() + (b.height() - a.height()) * t);
 }
 
-static void paintSoftShadow(QPainter &p, const QRectF &r)
+static void paintSoftShadow(QPainter &p, const QRectF &r, qreal radius = 6.0)
 {
     p.save();
     p.setPen(Qt::NoPen);
@@ -67,9 +67,26 @@ static void paintSoftShadow(QPainter &p, const QRectF &r)
         const int alpha = (7 - i) * 7;
         p.setBrush(QColor(0, 0, 0, alpha));
         p.drawRoundedRect(r.adjusted(-spread * 0.7, -spread * 0.4 + 2, spread * 0.7, spread * 0.8 + 3),
-                          6 + spread * 0.3, 6 + spread * 0.3);
+                          radius + spread * 0.3, radius + spread * 0.3);
     }
     p.restore();
+}
+
+static QImage blurQuickLookBackdrop(const QImage &src)
+{
+    if (src.isNull() || src.width() < 4 || src.height() < 4)
+        return QImage();
+    // Fast smooth frosted vibrancy approximation via multi-stage downscale/upscale.
+    QImage img = src.convertToFormat(QImage::Format_RGB32);
+    const QSize targetSize = img.size();
+    img = img.scaled(qMax(1, targetSize.width() / 6), qMax(1, targetSize.height() / 6),
+                     Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    img = img.scaled(qMax(1, img.width() / 3), qMax(1, img.height() / 3),
+                     Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    img = img.scaled(qMax(1, img.width() * 2), qMax(1, img.height() * 2),
+                     Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    img = img.scaled(targetSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    return img;
 }
 
 QuickLook::QuickLook(QWidget *parent)
@@ -81,7 +98,7 @@ QuickLook::QuickLook(QWidget *parent)
     m_text->setFrameShape(QFrame::NoFrame);
     m_text->hide();
     setFocusPolicy(Qt::StrongFocus);
-    setAttribute(Qt::WA_NoSystemBackground, true);
+    setAutoFillBackground(false);
     setMouseTracking(true);
     if (parent)
         setGeometry(parent->rect());
@@ -104,11 +121,16 @@ QuickLook::QuickLook(QWidget *parent)
         m_animMode = Idle;
         m_animProgress = 1.0;
         if (finishedMode == Closing) {
+            const QRect dirty = m_lastMaskRect;
+            m_lastMaskRect = QRect();
             m_panelSnap = QPixmap();
             m_textSnap = QPixmap();
+            m_backdrop = QImage();
             hide();
-            if (parentWidget())
+            if (parentWidget()) {
+                parentWidget()->update(dirty);
                 parentWidget()->window()->activateWindow();
+            }
             return;
         }
         m_panelRect = m_animTo.toAlignedRect();
@@ -177,14 +199,49 @@ QRect QuickLook::fitPanelRect(const QSize &want, const QPoint &preferredCenter, 
     return QRect(x, y, s.width(), s.height());
 }
 
+void QuickLook::captureBackdrop()
+{
+    m_backdrop = QImage();
+    if (!Theme::mojave() || !parentWidget())
+        return;
+    const bool wasVis = isVisible();
+    if (wasVis)
+        hide();
+    const QPixmap shot = parentWidget()->grab();
+    if (wasVis)
+        show();
+    if (!shot.isNull())
+        m_backdrop = blurQuickLookBackdrop(shot.toImage());
+}
+
 void QuickLook::updateMaskFor(const QRectF &r)
 {
+    const QRect prev = m_lastMaskRect;
     if (r.isEmpty()) {
+        m_lastMaskRect = QRect();
         clearMask();
-        return;
+    } else {
+        const QRect padded = r.toAlignedRect().adjusted(-kShadowPad, -kShadowPad, kShadowPad, kShadowPad).intersected(rect());
+        m_lastMaskRect = padded;
+        setMask(QRegion(padded));
     }
-    const QRect padded = r.toAlignedRect().adjusted(-kShadowPad, -kShadowPad, kShadowPad, kShadowPad);
-    setMask(QRegion(padded.intersected(rect())));
+    // Always repaint the area that just became uncovered in the underlying Finder view.
+    if (parentWidget() && !prev.isEmpty()) {
+        const QRegion exposed = QRegion(prev).subtracted(QRegion(m_lastMaskRect));
+        if (!exposed.isEmpty()) {
+            for (const QRect &er : exposed)
+                parentWidget()->update(er);
+            // Also force child viewports (icon/list/column) to repaint cleanly.
+            const QRect eb = exposed.boundingRect();
+            for (QWidget *child : parentWidget()->findChildren<QWidget *>()) {
+                if (child == this || isAncestorOf(child) || !child->isVisible())
+                    continue;
+                const QRect childLocal = QRect(child->mapFrom(parentWidget(), eb.topLeft()), eb.size());
+                if (child->rect().intersects(childLocal))
+                    child->update(child->rect().intersected(childLocal));
+            }
+        }
+    }
 }
 
 void QuickLook::updateTextGeometry()
@@ -202,9 +259,8 @@ QRectF QuickLook::controlsRect(const QRect &panel) const
 
 QRect QuickLook::iconPreviewRect(const QRect &panel) const
 {
-    const QRect area = contentRect(panel);
-    const int s = qMax(32, qMin(256, qMin(area.width(), area.height()) - 120));
-    return QRect(area.center().x() - s / 2, area.y() + (area.height() - s - 70) / 2, s, s);
+    const int s = qMax(64, qMin(196, panel.height() - 56));
+    return QRect(panel.left() + 34, panel.center().y() - s / 2, s, s);
 }
 
 bool QuickLook::isIconOnlyPreview() const
@@ -247,6 +303,18 @@ void QuickLook::hideEvent(QHideEvent *e)
     m_animMode = Idle;
     m_panelSnap = QPixmap();
     m_textSnap = QPixmap();
+    if (parentWidget() && !m_lastMaskRect.isEmpty()) {
+        const QRect dirty = m_lastMaskRect;
+        m_lastMaskRect = QRect();
+        parentWidget()->update(dirty);
+        for (QWidget *child : parentWidget()->findChildren<QWidget *>()) {
+            if (child == this || isAncestorOf(child) || !child->isVisible())
+                continue;
+            const QRect cl = QRect(child->mapFrom(parentWidget(), dirty.topLeft()), dirty.size());
+            if (child->rect().intersects(cl))
+                child->update(child->rect().intersected(cl));
+        }
+    }
 #ifdef HAVE_MULTIMEDIA
     if (m_media)
         m_media->setSource(QString());
@@ -295,7 +363,7 @@ QPixmap QuickLook::renderPanelSnapshot(const QRect &panel)
     pm.setDevicePixelRatio(dpr);
     pm.fill(Qt::transparent);
     QPainter p(&pm);
-    paintPanel(p, QRect(QPoint(0, 0), panel.size()), true);
+    paintPanel(p, QRect(QPoint(0, 0), panel.size()), true, panel.topLeft());
     return pm;
 }
 
@@ -338,7 +406,7 @@ void QuickLook::showPath(const QString &path, const QRect &sourceIconRect, const
 
     const QFileInfo fi(path);
     const QMimeType mime = QMimeDatabase().mimeTypeForFile(fi);
-    QSize want(640, 480);
+    QSize want(520, 276);
     const QRect bounds = availableBounds();
     const QSize limit = bounds.size();
 #ifdef HAVE_MULTIMEDIA
@@ -405,6 +473,7 @@ void QuickLook::showPath(const QString &path, const QRect &sourceIconRect, const
 
     const QRect targetRect = fitPanelRect(want, wasOpen ? m_panelRect.center() : bounds.center(), wasOpen);
     if (!wasOpen) {
+        captureBackdrop();
         m_panelRect = targetRect;
         updateTextGeometry();
         if (m_hasText) {
@@ -448,10 +517,66 @@ void QuickLook::resizeEvent(QResizeEvent *)
     updateTextGeometry();
 }
 
-void QuickLook::paintPanel(QPainter &p, const QRect &panel, bool drawTextSnap)
+void QuickLook::paintPanel(QPainter &p, const QRect &panel, bool drawTextSnap, const QPoint &backdropOrigin)
 {
     const FinderColors &c = Theme::c();
     const bool active = window() ? window()->isActiveWindow() : true;
+    const QFileInfo fi(m_path);
+    const bool iconOnly = isIconOnlyPreview();
+
+    if (iconOnly) {
+        // Horizontal macOS info-card Quick Look (no title bar, no Open button).
+        const qreal radius = Theme::mojave() ? 8.0 : 5.0;
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        QPainterPath clip;
+        clip.addRoundedRect(QRectF(panel).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+        p.setClipPath(clip);
+
+        if (Theme::mojave() && !m_backdrop.isNull()) {
+            const qreal dpr = m_backdrop.devicePixelRatio();
+            const QPoint bgOrigin = backdropOrigin.x() >= 0 ? backdropOrigin : panel.topLeft();
+            const QRectF src(bgOrigin.x() * dpr, bgOrigin.y() * dpr, panel.width() * dpr, panel.height() * dpr);
+            p.drawImage(panel, m_backdrop, src.intersected(m_backdrop.rect()));
+            p.fillRect(panel, c.dark ? QColor(42, 42, 46, 192) : QColor(232, 232, 238, 178));
+        } else {
+            p.fillRect(panel, c.dark ? QColor(44, 44, 48) : QColor(232, 232, 234));
+        }
+        p.setClipping(false);
+
+        p.setPen(QPen(c.dark ? QColor(255, 255, 255, 42) : QColor(0, 0, 0, 48), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(QRectF(panel).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+        p.restore();
+
+        // Close button in top-left corner (matching Apple's compact Quick Look card).
+        Glyph::trafficLight(p, QRectF(panel.left() + 10, panel.top() + 10, 12, 12), Glyph::CloseLight, true, m_closePressed, m_closePressed);
+
+        // Large icon on the left.
+        const QRect ir = iconPreviewRect(panel);
+        FileUtil::icon(fi).paint(&p, ir);
+
+        // File metadata on the right.
+        const int textLeft = ir.right() + 26;
+        const int textW = qMax(40, panel.right() - textLeft - 24);
+        const int textTop = panel.top() + 62;
+
+        p.setFont(Theme::font(18, true));
+        p.setPen(c.listText);
+        const QString name = p.fontMetrics().elidedText(FileUtil::displayName(fi), Qt::ElideMiddle, textW);
+        p.drawText(QRect(textLeft, textTop, textW, 28), Qt::AlignLeft | Qt::AlignVCenter, name);
+
+        p.setFont(Theme::font(13));
+        p.setPen(c.listSecondary);
+        const QString sizeOrKind = fi.isDir() ? FileUtil::kind(fi) : FileUtil::sizeString(fi.size());
+        p.drawText(QRect(textLeft, textTop + 30, textW, 20), Qt::AlignLeft | Qt::AlignVCenter, sizeOrKind);
+
+        const QString modified = tr("Last modified %1").arg(FileUtil::dateString(fi.lastModified()));
+        p.drawText(QRect(textLeft, textTop + 58, textW, 20), Qt::AlignLeft | Qt::AlignVCenter,
+                   p.fontMetrics().elidedText(modified, Qt::ElideRight, textW));
+        return;
+    }
+
     p.fillRect(panel, c.listBase);
     QLinearGradient g(0, panel.top(), 0, panel.top() + kTitleHeight);
     g.setColorAt(0, active ? c.toolbarTop : c.toolbarTopInactive);
@@ -463,7 +588,6 @@ void QuickLook::paintPanel(QPainter &p, const QRect &panel, bool drawTextSnap)
     p.drawRect(panel.adjusted(0, 0, -1, -1));
     Glyph::trafficLight(p, QRectF(panel.left() + 8, panel.top() + 5, 12, 12), Glyph::CloseLight, true, m_closePressed, m_closePressed);
 
-    const QFileInfo fi(m_path);
     p.setFont(Theme::font(13));
     p.setPen(c.titleText);
     const int titleW = qMax(0, panel.width() - 240);
@@ -534,33 +658,20 @@ void QuickLook::paintPanel(QPainter &p, const QRect &panel, bool drawTextSnap)
     } else if (m_hasText) {
         if (drawTextSnap && !m_textSnap.isNull())
             p.drawPixmap(area.adjusted(8, 4, -2, -2), m_textSnap);
-    } else {
-        const QRect ir = iconPreviewRect(panel);
-        FileUtil::icon(fi).paint(&p, ir);
-        p.setFont(Theme::font(15, true));
-        p.setPen(c.listText);
-        p.drawText(QRect(area.x() + 20, ir.bottom() + 12, area.width() - 40, 22), Qt::AlignCenter,
-                   p.fontMetrics().elidedText(FileUtil::displayName(fi), Qt::ElideMiddle, area.width() - 40));
-        p.setFont(Theme::font(12));
-        p.setPen(c.listSecondary);
-        const QString info = fi.isDir() ? FileUtil::kind(fi)
-                                        : FileUtil::kind(fi) + QStringLiteral(" - ") + FileUtil::sizeString(fi.size());
-        p.drawText(QRect(area.x() + 20, ir.bottom() + 36, area.width() - 40, 18), Qt::AlignCenter, info);
-        p.drawText(QRect(area.x() + 20, ir.bottom() + 54, area.width() - 40, 18), Qt::AlignCenter,
-                   tr("Modified %1").arg(FileUtil::dateString(fi.lastModified())));
     }
 }
 
 void QuickLook::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
+    const qreal radius = (isIconOnlyPreview() && Theme::mojave()) ? 8.0 : (isIconOnlyPreview() ? 5.0 : 6.0);
     if ((m_animMode == Opening || m_animMode == Closing) && !m_panelSnap.isNull()) {
         const qreal t = m_animMode == Opening ? m_animProgress : (1.0 - m_animProgress);
         const QRectF drawRect = lerpRect(m_animFrom, m_animTo, m_animProgress);
         p.setRenderHint(QPainter::SmoothPixmapTransform, true);
         p.save();
         p.setOpacity(qBound(0.0, t, 1.0));
-        paintSoftShadow(p, drawRect);
+        paintSoftShadow(p, drawRect, radius);
         p.drawPixmap(drawRect, m_panelSnap, m_panelSnap.rect());
         p.restore();
         if (isIconOnlyPreview() && !m_sourceRect.isEmpty()) {
@@ -579,7 +690,7 @@ void QuickLook::paintEvent(QPaintEvent *)
         }
         return;
     }
-    paintSoftShadow(p, m_panelRect);
+    paintSoftShadow(p, m_panelRect, radius);
     paintPanel(p, m_panelRect, false);
 }
 
@@ -603,12 +714,16 @@ void QuickLook::mousePressEvent(QMouseEvent *e)
 {
     if (m_animMode == Opening || m_animMode == Closing)
         return;
-    if (QRectF(m_panelRect.left() + 6, m_panelRect.top() + 3, 16, 16).contains(e->pos())) {
+    const bool iconOnly = isIconOnlyPreview();
+    const QRectF closeHit = iconOnly
+        ? QRectF(m_panelRect.left() + 8, m_panelRect.top() + 8, 16, 16)
+        : QRectF(m_panelRect.left() + 6, m_panelRect.top() + 3, 16, 16);
+    if (closeHit.contains(e->pos())) {
         m_closePressed = true;
         update();
         return;
     }
-    if (openRect(m_panelRect).contains(e->pos())) {
+    if (!iconOnly && openRect(m_panelRect).contains(e->pos())) {
         FileUtil::open(m_path);
         closeAnimated();
         return;
@@ -644,8 +759,8 @@ void QuickLook::mousePressEvent(QMouseEvent *e)
         }
     }
 #endif
-    if (e->pos().y() >= m_panelRect.top() && e->pos().y() < m_panelRect.top() + kTitleHeight &&
-        e->pos().x() >= m_panelRect.left() && e->pos().x() <= m_panelRect.right()) {
+    if ((iconOnly || e->pos().y() < m_panelRect.top() + kTitleHeight) &&
+        m_panelRect.contains(e->pos())) {
         m_pressPos = e->pos();
         m_dragPanelOrigin = m_panelRect.topLeft();
         m_dragArmed = true;
@@ -689,7 +804,10 @@ void QuickLook::mouseReleaseEvent(QMouseEvent *e)
     if (m_closePressed) {
         m_closePressed = false;
         update();
-        if (QRectF(m_panelRect.left() + 6, m_panelRect.top() + 3, 16, 16).contains(e->pos()))
+        const QRectF closeHit = isIconOnlyPreview()
+            ? QRectF(m_panelRect.left() + 8, m_panelRect.top() + 8, 16, 16)
+            : QRectF(m_panelRect.left() + 6, m_panelRect.top() + 3, 16, 16);
+        if (closeHit.contains(e->pos()))
             closeAnimated();
     }
 }
