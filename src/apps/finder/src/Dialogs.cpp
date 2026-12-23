@@ -259,8 +259,8 @@ QRectF QuickLook::controlsRect(const QRect &panel) const
 
 QRect QuickLook::iconPreviewRect(const QRect &panel) const
 {
-    const int s = qMax(64, qMin(196, panel.height() - 56));
-    return QRect(panel.left() + 34, panel.center().y() - s / 2, s, s);
+    const int s = qMax(64, qMin(276, panel.height() - 36));
+    return QRect(panel.left() + 26, panel.center().y() - s / 2, s, s);
 }
 
 bool QuickLook::isIconOnlyPreview() const
@@ -406,7 +406,7 @@ void QuickLook::showPath(const QString &path, const QRect &sourceIconRect, const
 
     const QFileInfo fi(path);
     const QMimeType mime = QMimeDatabase().mimeTypeForFile(fi);
-    QSize want(520, 276);
+    QSize want(640, 340);
     const QRect bounds = availableBounds();
     const QSize limit = bounds.size();
 #ifdef HAVE_MULTIMEDIA
@@ -557,22 +557,22 @@ void QuickLook::paintPanel(QPainter &p, const QRect &panel, bool drawTextSnap, c
         FileUtil::icon(fi).paint(&p, ir);
 
         // File metadata on the right.
-        const int textLeft = ir.right() + 26;
-        const int textW = qMax(40, panel.right() - textLeft - 24);
-        const int textTop = panel.top() + 62;
+        const int textLeft = ir.right() + 28;
+        const int textW = qMax(40, panel.right() - textLeft - 26);
+        const int textTop = panel.center().y() - 54;
 
-        p.setFont(Theme::font(18, true));
+        p.setFont(Theme::font(20, true));
         p.setPen(c.listText);
         const QString name = p.fontMetrics().elidedText(FileUtil::displayName(fi), Qt::ElideMiddle, textW);
-        p.drawText(QRect(textLeft, textTop, textW, 28), Qt::AlignLeft | Qt::AlignVCenter, name);
+        p.drawText(QRect(textLeft, textTop, textW, 30), Qt::AlignLeft | Qt::AlignVCenter, name);
 
-        p.setFont(Theme::font(13));
+        p.setFont(Theme::font(14));
         p.setPen(c.listSecondary);
         const QString sizeOrKind = fi.isDir() ? FileUtil::kind(fi) : FileUtil::sizeString(fi.size());
-        p.drawText(QRect(textLeft, textTop + 30, textW, 20), Qt::AlignLeft | Qt::AlignVCenter, sizeOrKind);
+        p.drawText(QRect(textLeft, textTop + 34, textW, 22), Qt::AlignLeft | Qt::AlignVCenter, sizeOrKind);
 
         const QString modified = tr("Last modified %1").arg(FileUtil::dateString(fi.lastModified()));
-        p.drawText(QRect(textLeft, textTop + 58, textW, 20), Qt::AlignLeft | Qt::AlignVCenter,
+        p.drawText(QRect(textLeft, textTop + 62, textW, 22), Qt::AlignLeft | Qt::AlignVCenter,
                    p.fontMetrics().elidedText(modified, Qt::ElideRight, textW));
         return;
     }
