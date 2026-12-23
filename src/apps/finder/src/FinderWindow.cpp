@@ -54,10 +54,12 @@
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QUrl>
+#include <QVariantAnimation>
 #include <QVBoxLayout>
 #include <QWidgetAction>
 #include <QWindow>
 
+#include <cmath>
 #include <unistd.h>
 
 namespace {
@@ -360,9 +362,11 @@ void FinderWindow::buildUi()
         col->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(col, &QWidget::customContextMenuRequested, this,
                 [this, col](const QPoint &pos) { showContextMenu(col, pos); });
-        connect(col, &QAbstractItemView::doubleClicked, this, [this](const QModelIndex &i) {
-            if (!ViewKit::isDir(i))
+        connect(col, &QAbstractItemView::doubleClicked, this, [this, col](const QModelIndex &i) {
+            if (!ViewKit::isDir(i)) {
+                playIconLaunchEffect(i, col);
                 openPaths({ViewKit::pathOf(i)}, false);
+            }
         });
         auto *drops = new DropHandler(col, [col] { return ViewKit::pathOf(col->rootIndex()); });
         connect(drops, &DropHandler::dropped, this,
@@ -565,7 +569,8 @@ void FinderWindow::watchView(QAbstractItemView *v)
     v->installEventFilter(this);
     v->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(v, &QWidget::customContextMenuRequested, this, [this, v](const QPoint &pos) { showContextMenu(v, pos); });
-    connect(v, &QAbstractItemView::doubleClicked, this, [this](const QModelIndex &i) {
+    connect(v, &QAbstractItemView::doubleClicked, this, [this, v](const QModelIndex &i) {
+        playIconLaunchEffect(i, v);
         openPaths({ViewKit::pathOf(i)}, QApplication::keyboardModifiers() & Qt::ControlModifier);
     });
     auto *drops = new DropHandler(v, [this] { return currentDir(); });
@@ -1546,8 +1551,11 @@ void FinderWindow::updateStatus()
     m_toolbar->share->setSegmentEnabled(0, !sel.isEmpty());
     m_toolbar->tags->setSegmentEnabled(0, !sel.isEmpty());
     m_toolbar->quickLook->setSegmentEnabled(0, !sel.isEmpty());
-    if (m_quickLook && m_quickLook->isVisible() && !sel.isEmpty() && m_quickLook->path() != sel.first())
-        m_quickLook->showPath(sel.first());
+    if (m_quickLook && m_quickLook->isOpen() && !sel.isEmpty() && m_quickLook->path() != sel.first()) {
+        QPixmap iconPix;
+        const QRect iconRect = selectedIconRectInWindow(&iconPix);
+        m_quickLook->showPath(sel.first(), iconRect, iconPix);
+    }
     if (!m_busyText.isEmpty()) {
         m_status->setText(m_busyText);
         return;
@@ -1818,10 +1826,112 @@ void FinderWindow::deleteSelection()
     FileOps::deleteNow(this, paths);
 }
 
+namespace {
+class IconLaunchOverlay : public QWidget {
+public:
+    IconLaunchOverlay(QWidget *parent, const QRect &baseRect, const QPixmap &pixmap)
+        : QWidget(parent)
+        , m_base(baseRect)
+        , m_pixmap(pixmap)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAttribute(Qt::WA_DeleteOnClose, true);
+        const qreal maxScale = 1.9;
+        const int w = int(std::ceil(baseRect.width() * maxScale)) + 8;
+        const int h = int(std::ceil(baseRect.height() * maxScale)) + 8;
+        setGeometry(baseRect.center().x() - w / 2, baseRect.center().y() - h / 2, w, h);
+        show();
+        raise();
+
+        auto *anim = new QVariantAnimation(this);
+        anim->setDuration(280);
+        anim->setStartValue(0.0);
+        anim->setEndValue(1.0);
+        anim->setEasingCurve(QEasingCurve::OutCubic);
+        connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+            m_t = v.toReal();
+            update();
+        });
+        connect(anim, &QVariantAnimation::finished, this, &QWidget::close);
+        anim->start(QAbstractAnimation::DeleteWhenStopped);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (m_pixmap.isNull())
+            return;
+        QPainter p(this);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        const qreal scale = 1.0 + 0.9 * m_t;
+        const qreal alpha = qBound(0.0, 0.85 * (1.0 - m_t), 1.0);
+        p.setOpacity(alpha);
+        const qreal dw = m_base.width() * scale;
+        const qreal dh = m_base.height() * scale;
+        const QRectF dst((width() - dw) / 2.0, (height() - dh) / 2.0, dw, dh);
+        p.drawPixmap(dst, m_pixmap, m_pixmap.rect());
+    }
+
+private:
+    QRect m_base;
+    QPixmap m_pixmap;
+    qreal m_t = 0.0;
+};
+}
+
+QRect FinderWindow::itemIconRectInWindow(const QModelIndex &idx, QAbstractItemView *view, QPixmap *outIcon) const
+{
+    if (!idx.isValid() || !view || !view->viewport())
+        return QRect();
+    const QModelIndex nameIdx = idx.column() == 0 ? idx : idx.sibling(idx.row(), 0);
+    const QRect vr = view->visualRect(nameIdx);
+    if (!vr.isValid() || vr.isEmpty() || !view->viewport()->rect().intersects(vr))
+        return QRect();
+    QRect local;
+    int iconPx = 16;
+    if (view == m_icons) {
+        iconPx = m_icons->iconPixels();
+        local = QRect(vr.x() + (vr.width() - iconPx) / 2, vr.y() + 6, iconPx, iconPx);
+    } else if (m_stack->currentIndex() == Columns) {
+        local = QRect(vr.x() + 7, vr.y() + (vr.height() - 16) / 2, 16, 16);
+    } else {
+        local = QRect(vr.x() + 6, vr.y() + (vr.height() - 16) / 2, 16, 16);
+    }
+    if (outIcon) {
+        const QIcon ic = nameIdx.data(Qt::DecorationRole).value<QIcon>();
+        if (!ic.isNull())
+            *outIcon = ic.pixmap(QSize(iconPx, iconPx), devicePixelRatioF());
+    }
+    const QPoint tl = view->viewport()->mapTo(const_cast<FinderWindow *>(this), local.topLeft());
+    return QRect(tl, local.size());
+}
+
+QRect FinderWindow::selectedIconRectInWindow(QPixmap *outIcon) const
+{
+    QAbstractItemView *v = activeView();
+    if (!v || !v->selectionModel())
+        return QRect();
+    for (const QModelIndex &i : v->selectionModel()->selectedIndexes()) {
+        if (i.column() == 0)
+            return itemIconRectInWindow(i, v, outIcon);
+    }
+    return QRect();
+}
+
+void FinderWindow::playIconLaunchEffect(const QModelIndex &idx, QAbstractItemView *view)
+{
+    QPixmap pix;
+    const QRect r = itemIconRectInWindow(idx, view, &pix);
+    if (r.isEmpty() || pix.isNull())
+        return;
+    new IconLaunchOverlay(this, r, pix);
+}
+
 void FinderWindow::toggleQuickLook()
 {
-    if (m_quickLook && m_quickLook->isVisible()) {
-        m_quickLook->hide();
+    if (m_quickLook && m_quickLook->isOpen()) {
+        m_quickLook->closeAnimated(selectedIconRectInWindow());
         return;
     }
     const QStringList paths = selectedPaths();
@@ -1829,7 +1939,9 @@ void FinderWindow::toggleQuickLook()
         return;
     if (!m_quickLook)
         m_quickLook = new QuickLook(this);
-    m_quickLook->showPath(paths.first());
+    QPixmap iconPix;
+    const QRect iconRect = selectedIconRectInWindow(&iconPix);
+    m_quickLook->showPath(paths.first(), iconRect, iconPix);
 }
 
 void FinderWindow::showInfo()
@@ -2483,8 +2595,8 @@ bool FinderWindow::eventFilter(QObject *o, QEvent *e)
         toggleQuickLook();
         return true;
     }
-    if (key == Qt::Key_Escape && m_quickLook && m_quickLook->isVisible()) {
-        m_quickLook->hide();
+    if (key == Qt::Key_Escape && m_quickLook && m_quickLook->isOpen()) {
+        m_quickLook->closeAnimated(selectedIconRectInWindow());
         return true;
     }
     if (mods == Qt::ControlModifier && (key == Qt::Key_Down || key == Qt::Key_O)) {
@@ -2605,6 +2717,8 @@ void FinderWindow::paintEvent(QPaintEvent *)
 void FinderWindow::resizeEvent(QResizeEvent *e)
 {
     QWidget::resizeEvent(e);
+    if (m_quickLook)
+        m_quickLook->syncToParent();
 }
 
 void FinderWindow::changeEvent(QEvent *e)

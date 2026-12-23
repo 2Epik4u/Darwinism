@@ -138,6 +138,9 @@ private:
     void trashSelection();
     void deleteSelection();
     void toggleQuickLook();
+    QRect itemIconRectInWindow(const QModelIndex &idx, QAbstractItemView *view, QPixmap *outIcon = nullptr) const;
+    QRect selectedIconRectInWindow(QPixmap *outIcon = nullptr) const;
+    void playIconLaunchEffect(const QModelIndex &idx, QAbstractItemView *view);
     void showInfo();
     void selectAll();
     void selectPathsSoon(const QStringList &paths, bool rename);

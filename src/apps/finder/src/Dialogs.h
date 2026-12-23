@@ -4,17 +4,23 @@
 
 #include <QDialog>
 #include <QImage>
+#include <QPixmap>
+#include <QRectF>
 #include <QWidget>
 
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
+class QVariantAnimation;
 
 class QuickLook : public QWidget {
     Q_OBJECT
 public:
     explicit QuickLook(QWidget *parent);
-    void showPath(const QString &path);
+    void showPath(const QString &path, const QRect &sourceIconRect = QRect(), const QPixmap &sourceIcon = QPixmap());
+    void closeAnimated(const QRect &targetIconRect = QRect());
+    void syncToParent();
+    bool isOpen() const { return isVisible() && m_animMode != Closing; }
     QString path() const { return m_path; }
 
 protected:
@@ -29,10 +35,22 @@ protected:
     void wheelEvent(QWheelEvent *e) override;
 
 private:
-    QRect contentRect() const;
-    QRect openRect() const;
-    QRectF controlsRect() const;
+    enum AnimMode { Idle, Opening, Closing, Resizing };
+
+    QRect availableBounds() const;
+    QRect fitPanelRect(const QSize &want, const QPoint &preferredCenter, bool usePreferred) const;
+    QRect contentRect(const QRect &panel) const;
+    QRect openRect(const QRect &panel) const;
+    QRectF controlsRect(const QRect &panel) const;
+    QRect iconPreviewRect(const QRect &panel) const;
+    bool isIconOnlyPreview() const;
     bool showsControls() const;
+    void updateMaskFor(const QRectF &r);
+    void updateTextGeometry();
+    void startAnim(AnimMode mode, int durationMs, bool easeIn);
+    void paintPanel(QPainter &p, const QRect &panel, bool drawTextSnap);
+    QPixmap renderPanelSnapshot(const QRect &panel);
+
     QString m_path;
     QImage m_image;
     class MediaPreview *m_media = nullptr;
@@ -44,9 +62,22 @@ private:
     bool m_volumeDragging = false;
     bool m_hover = false;
     QPlainTextEdit *m_text;
+    bool m_hasText = false;
     bool m_closePressed = false;
     QPoint m_pressPos;
+    QPoint m_dragPanelOrigin;
     bool m_dragArmed = false;
+
+    QRect m_panelRect;
+    QRectF m_animFrom;
+    QRectF m_animTo;
+    QRect m_sourceRect;
+    QPixmap m_sourceIcon;
+    QPixmap m_panelSnap;
+    QPixmap m_textSnap;
+    qreal m_animProgress = 1.0;
+    AnimMode m_animMode = Idle;
+    QVariantAnimation *m_anim = nullptr;
 };
 
 class InfoDialog : public MacDialog {

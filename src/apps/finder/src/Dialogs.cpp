@@ -38,6 +38,7 @@
 #include <QScreen>
 #include <QSettings>
 #include <QThreadPool>
+#include <QVariantAnimation>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 
@@ -47,25 +48,176 @@
 #include <unistd.h>
 
 static const int kTitleHeight = 22;
+static const int kShadowPad = 14;
+
+static QRectF lerpRect(const QRectF &a, const QRectF &b, qreal t)
+{
+    return QRectF(a.x() + (b.x() - a.x()) * t,
+                  a.y() + (b.y() - a.y()) * t,
+                  a.width() + (b.width() - a.width()) * t,
+                  a.height() + (b.height() - a.height()) * t);
+}
+
+static void paintSoftShadow(QPainter &p, const QRectF &r)
+{
+    p.save();
+    p.setPen(Qt::NoPen);
+    for (int i = 6; i >= 1; --i) {
+        const qreal spread = i * 2.0;
+        const int alpha = (7 - i) * 7;
+        p.setBrush(QColor(0, 0, 0, alpha));
+        p.drawRoundedRect(r.adjusted(-spread * 0.7, -spread * 0.4 + 2, spread * 0.7, spread * 0.8 + 3),
+                          6 + spread * 0.3, 6 + spread * 0.3);
+    }
+    p.restore();
+}
 
 QuickLook::QuickLook(QWidget *parent)
-    : QWidget(parent, Qt::Tool | Qt::FramelessWindowHint)
+    : QWidget(parent)
     , m_text(new QPlainTextEdit(this))
+    , m_anim(new QVariantAnimation(this))
 {
     m_text->setReadOnly(true);
     m_text->setFrameShape(QFrame::NoFrame);
     m_text->hide();
     setFocusPolicy(Qt::StrongFocus);
-    setAttribute(Qt::WA_ShowWithoutActivating);
+    setAttribute(Qt::WA_NoSystemBackground, true);
     setMouseTracking(true);
-    resize(640, 480);
+    if (parent)
+        setGeometry(parent->rect());
+    hide();
+
+    connect(m_anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+        m_animProgress = v.toReal();
+        if (m_animMode == Resizing) {
+            m_panelRect = lerpRect(m_animFrom, m_animTo, m_animProgress).toAlignedRect();
+            updateTextGeometry();
+            updateMaskFor(m_panelRect);
+        } else {
+            const QRectF cur = lerpRect(m_animFrom, m_animTo, m_animProgress);
+            updateMaskFor(isIconOnlyPreview() ? cur.united(m_sourceRect) : cur);
+        }
+        update();
+    });
+    connect(m_anim, &QVariantAnimation::finished, this, [this]() {
+        const AnimMode finishedMode = m_animMode;
+        m_animMode = Idle;
+        m_animProgress = 1.0;
+        if (finishedMode == Closing) {
+            m_panelSnap = QPixmap();
+            m_textSnap = QPixmap();
+            hide();
+            if (parentWidget())
+                parentWidget()->window()->activateWindow();
+            return;
+        }
+        m_panelRect = m_animTo.toAlignedRect();
+        m_panelSnap = QPixmap();
+        if (m_hasText)
+            m_text->show();
+        updateTextGeometry();
+        updateMaskFor(m_panelRect);
+        update();
+    });
 }
 
-QRectF QuickLook::controlsRect() const
+void QuickLook::syncToParent()
 {
-    const QRect area = contentRect();
+    if (!parentWidget())
+        return;
+    setGeometry(parentWidget()->rect());
+    if (!isVisible())
+        return;
+    if (!m_panelRect.isEmpty()) {
+        const QRect bounds = availableBounds();
+        const QRect fitted = fitPanelRect(m_panelRect.size(), m_panelRect.center(), true);
+        if (fitted != m_panelRect) {
+            m_panelRect = fitted;
+            if (m_animMode == Resizing)
+                m_animTo = fitted;
+            updateTextGeometry();
+            updateMaskFor(m_panelRect);
+            update();
+        }
+        Q_UNUSED(bounds);
+    }
+}
+
+QRect QuickLook::availableBounds() const
+{
+    const QRect local = parentWidget() ? parentWidget()->rect() : rect();
+    QRect b = local.adjusted(16, 16, -16, -16);
+    if (const QScreen *scr = screen()) {
+        const QSize avail = scr->availableSize();
+        if (avail.isValid() && (b.width() > avail.width() - 32 || b.height() > avail.height() - 32)) {
+            const int w = qMin(b.width(), avail.width() - 32);
+            const int h = qMin(b.height(), avail.height() - 32);
+            b = QRect(b.center().x() - w / 2, b.center().y() - h / 2, w, h);
+        }
+    }
+    if (b.width() < 120)
+        b.setWidth(qMax(120, local.width() - 8));
+    if (b.height() < 120)
+        b.setHeight(qMax(120, local.height() - 8));
+    return b;
+}
+
+QRect QuickLook::fitPanelRect(const QSize &want, const QPoint &preferredCenter, bool usePreferred) const
+{
+    const QRect bounds = availableBounds();
+    QSize s = want;
+    if (s.width() > bounds.width() || s.height() > bounds.height())
+        s = s.scaled(bounds.size(), Qt::KeepAspectRatio);
+    s = s.expandedTo(QSize(qMin(240, bounds.width()), qMin(180, bounds.height())));
+    const QPoint c = usePreferred ? preferredCenter : bounds.center();
+    int x = c.x() - s.width() / 2;
+    int y = c.y() - s.height() / 2;
+    x = qBound(bounds.left(), x, bounds.right() - s.width() + 1);
+    y = qBound(bounds.top(), y, bounds.bottom() - s.height() + 1);
+    return QRect(x, y, s.width(), s.height());
+}
+
+void QuickLook::updateMaskFor(const QRectF &r)
+{
+    if (r.isEmpty()) {
+        clearMask();
+        return;
+    }
+    const QRect padded = r.toAlignedRect().adjusted(-kShadowPad, -kShadowPad, kShadowPad, kShadowPad);
+    setMask(QRegion(padded.intersected(rect())));
+}
+
+void QuickLook::updateTextGeometry()
+{
+    if (m_hasText && !m_panelRect.isEmpty())
+        m_text->setGeometry(contentRect(m_panelRect).adjusted(8, 4, -2, -2));
+}
+
+QRectF QuickLook::controlsRect(const QRect &panel) const
+{
+    const QRect area = contentRect(panel);
     const qreal w = qMin<qreal>(area.width() - 40, 540);
     return QRectF(area.center().x() - w / 2, area.bottom() - 16 - 30, w, 30);
+}
+
+QRect QuickLook::iconPreviewRect(const QRect &panel) const
+{
+    const QRect area = contentRect(panel);
+    const int s = qMax(32, qMin(256, qMin(area.width(), area.height()) - 120));
+    return QRect(area.center().x() - s / 2, area.y() + (area.height() - s - 70) / 2, s, s);
+}
+
+bool QuickLook::isIconOnlyPreview() const
+{
+    if (m_hasText || !m_image.isNull())
+        return false;
+#ifdef HAVE_MULTIMEDIA
+    if (m_isVideo)
+        return false;
+    if (m_isMedia && !m_art.isNull())
+        return false;
+#endif
+    return true;
 }
 
 bool QuickLook::showsControls() const
@@ -77,8 +229,24 @@ bool QuickLook::showsControls() const
 #endif
 }
 
+void QuickLook::startAnim(AnimMode mode, int durationMs, bool easeIn)
+{
+    m_anim->stop();
+    m_animMode = mode;
+    m_animProgress = 0.0;
+    m_anim->setDuration(durationMs);
+    m_anim->setStartValue(0.0);
+    m_anim->setEndValue(1.0);
+    m_anim->setEasingCurve(easeIn ? QEasingCurve::InCubic : QEasingCurve::OutCubic);
+    m_anim->start();
+}
+
 void QuickLook::hideEvent(QHideEvent *e)
 {
+    m_anim->stop();
+    m_animMode = Idle;
+    m_panelSnap = QPixmap();
+    m_textSnap = QPixmap();
 #ifdef HAVE_MULTIMEDIA
     if (m_media)
         m_media->setSource(QString());
@@ -110,26 +278,69 @@ void QuickLook::leaveEvent(QEvent *e)
     QWidget::leaveEvent(e);
 }
 
-QRect QuickLook::contentRect() const
+QRect QuickLook::contentRect(const QRect &panel) const
 {
-    return rect().adjusted(1, kTitleHeight + 1, -1, -1);
+    return panel.adjusted(1, kTitleHeight + 1, -1, -1);
 }
 
-QRect QuickLook::openRect() const
+QRect QuickLook::openRect(const QRect &panel) const
 {
-    return QRect(width() - 110, 2, 102, 18);
+    return QRect(panel.right() - 109, panel.top() + 2, 102, 18);
 }
 
-void QuickLook::showPath(const QString &path)
+QPixmap QuickLook::renderPanelSnapshot(const QRect &panel)
 {
+    const qreal dpr = devicePixelRatioF();
+    QPixmap pm(panel.size() * dpr);
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    paintPanel(p, QRect(QPoint(0, 0), panel.size()), true);
+    return pm;
+}
+
+void QuickLook::closeAnimated(const QRect &targetIconRect)
+{
+    if (!isVisible() || m_animMode == Closing)
+        return;
+    if (!targetIconRect.isEmpty())
+        m_sourceRect = targetIconRect;
+    const QRect target = m_sourceRect.isEmpty()
+        ? QRect(m_panelRect.center().x() - m_panelRect.width() / 4,
+                m_panelRect.center().y() - m_panelRect.height() / 4,
+                m_panelRect.width() / 2, m_panelRect.height() / 2)
+        : m_sourceRect;
+    if (m_hasText && m_text->isVisible())
+        m_textSnap = m_text->grab();
+    m_text->hide();
+    m_panelSnap = renderPanelSnapshot(m_panelRect);
+    m_animFrom = m_panelRect;
+    m_animTo = target;
+    startAnim(Closing, 200, true);
+}
+
+void QuickLook::showPath(const QString &path, const QRect &sourceIconRect, const QPixmap &sourceIcon)
+{
+    if (parentWidget())
+        setGeometry(parentWidget()->rect());
+
+    const bool wasOpen = isVisible() && m_animMode != Closing;
     m_path = path;
     m_image = QImage();
     m_art = QImage();
+    m_hasText = false;
+    m_textSnap = QPixmap();
     m_text->hide();
+    if (!sourceIconRect.isEmpty())
+        m_sourceRect = sourceIconRect;
+    if (!sourceIcon.isNull())
+        m_sourceIcon = sourceIcon;
+
     const QFileInfo fi(path);
     const QMimeType mime = QMimeDatabase().mimeTypeForFile(fi);
     QSize want(640, 480);
-    const QSize screen = (this->screen() ? this->screen()->availableSize() : QSize(1280, 800)) * 0.75;
+    const QRect bounds = availableBounds();
+    const QSize limit = bounds.size();
 #ifdef HAVE_MULTIMEDIA
     m_isVideo = MediaPreview::isVideo(path);
     m_isMedia = m_isVideo || MediaPreview::isAudio(path);
@@ -142,11 +353,14 @@ void QuickLook::showPath(const QString &path)
                 if (!m_isVideo || m_sizedToVideo || size.isEmpty())
                     return;
                 m_sizedToVideo = true;
-                const QSize limit = (this->screen() ? this->screen()->availableSize() : QSize(1280, 800)) * 0.75;
-                const QSize fit = size.scaled(limit.boundedTo(size.expandedTo(QSize(480, 270))), Qt::KeepAspectRatio);
-                const QPoint centre = geometry().center();
-                resize(fit + QSize(2, kTitleHeight + 2));
-                move(centre - QPoint(width() / 2, height() / 2));
+                const QSize lim = availableBounds().size();
+                const QSize fit = size.scaled(lim.boundedTo(size.expandedTo(QSize(480, 270))), Qt::KeepAspectRatio);
+                const QRect next = fitPanelRect(fit + QSize(2, kTitleHeight + 2), m_panelRect.center(), true);
+                if (next != m_panelRect && isVisible() && m_animMode != Closing) {
+                    m_animFrom = m_panelRect;
+                    m_animTo = next;
+                    startAnim(Resizing, 200, false);
+                }
             });
         }
         m_media->setSource(path);
@@ -169,7 +383,7 @@ void QuickLook::showPath(const QString &path)
             reader.setScaledSize(s.scaled(2400, 2400, Qt::KeepAspectRatio));
         m_image = reader.read();
         if (!m_image.isNull())
-            want = m_image.size().scaled(screen.boundedTo(m_image.size().expandedTo(QSize(320, 240))), Qt::KeepAspectRatio) +
+            want = m_image.size().scaled(limit.boundedTo(m_image.size().expandedTo(QSize(320, 240))), Qt::KeepAspectRatio) +
                    QSize(2, kTitleHeight + 2);
     } else if (fi.isFile() && (mime.inherits(QStringLiteral("text/plain")) || mime.name().startsWith(QLatin1String("text/"))) &&
                fi.size() < 4 * 1024 * 1024) {
@@ -179,7 +393,7 @@ void QuickLook::showPath(const QString &path)
             QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
             mono.setPixelSize(12);
             m_text->setFont(mono);
-            m_text->show();
+            m_hasText = true;
             want = QSize(720, 560);
         }
     }
@@ -187,49 +401,78 @@ void QuickLook::showPath(const QString &path)
     pal.setColor(QPalette::Base, Theme::c().listBase);
     pal.setColor(QPalette::Text, Theme::c().listText);
     m_text->setPalette(pal);
-    if (!isVisible() && parentWidget()) {
-        const QRect pw = parentWidget()->window()->geometry();
-        resize(want);
-        move(pw.center() - QPoint(width() / 2, height() / 2));
-    } else {
-        resize(want);
-    }
     setWindowTitle(fi.fileName());
-    m_text->setGeometry(contentRect().adjusted(8, 4, -2, -2));
-    show();
-    raise();
-    update();
+
+    const QRect targetRect = fitPanelRect(want, wasOpen ? m_panelRect.center() : bounds.center(), wasOpen);
+    if (!wasOpen) {
+        m_panelRect = targetRect;
+        updateTextGeometry();
+        if (m_hasText) {
+            m_text->show();
+            m_textSnap = m_text->grab();
+            m_text->hide();
+        }
+        m_panelSnap = renderPanelSnapshot(targetRect);
+        const QRect startRect = m_sourceRect.isEmpty()
+            ? QRect(targetRect.center().x() - targetRect.width() * 3 / 8,
+                    targetRect.center().y() - targetRect.height() * 3 / 8,
+                    targetRect.width() * 3 / 4, targetRect.height() * 3 / 4)
+            : m_sourceRect;
+        m_animFrom = startRect;
+        m_animTo = targetRect;
+        show();
+        raise();
+        updateMaskFor(isIconOnlyPreview() ? startRect.united(m_sourceRect) : startRect);
+        startAnim(Opening, 230, false);
+    } else if (targetRect != m_panelRect) {
+        m_animFrom = m_panelRect;
+        m_animTo = targetRect;
+        if (m_hasText)
+            m_text->show();
+        updateTextGeometry();
+        raise();
+        startAnim(Resizing, 180, false);
+    } else {
+        m_panelRect = targetRect;
+        if (m_hasText)
+            m_text->show();
+        updateTextGeometry();
+        updateMaskFor(m_panelRect);
+        raise();
+        update();
+    }
 }
 
 void QuickLook::resizeEvent(QResizeEvent *)
 {
-    m_text->setGeometry(contentRect().adjusted(8, 4, -2, -2));
+    updateTextGeometry();
 }
 
-void QuickLook::paintEvent(QPaintEvent *)
+void QuickLook::paintPanel(QPainter &p, const QRect &panel, bool drawTextSnap)
 {
-    QPainter p(this);
     const FinderColors &c = Theme::c();
-    const bool active = isActiveWindow();
-    p.fillRect(rect(), c.listBase);
-    QLinearGradient g(0, 0, 0, kTitleHeight);
+    const bool active = window() ? window()->isActiveWindow() : true;
+    p.fillRect(panel, c.listBase);
+    QLinearGradient g(0, panel.top(), 0, panel.top() + kTitleHeight);
     g.setColorAt(0, active ? c.toolbarTop : c.toolbarTopInactive);
     g.setColorAt(1, active ? c.toolbarTop.darker(110) : c.toolbarBottomInactive);
-    p.fillRect(QRect(0, 0, width(), kTitleHeight), g);
-    p.fillRect(QRect(0, 0, width(), 1), c.toolbarHighlight);
-    p.fillRect(QRect(0, kTitleHeight, width(), 1), c.toolbarLine);
+    p.fillRect(QRect(panel.left(), panel.top(), panel.width(), kTitleHeight), g);
+    p.fillRect(QRect(panel.left(), panel.top(), panel.width(), 1), c.toolbarHighlight);
+    p.fillRect(QRect(panel.left(), panel.top() + kTitleHeight, panel.width(), 1), c.toolbarLine);
     p.setPen(c.windowHairline);
-    p.drawRect(rect().adjusted(0, 0, -1, -1));
-    Glyph::trafficLight(p, QRectF(8, 5, 12, 12), Glyph::CloseLight, true, m_closePressed, m_closePressed);
+    p.drawRect(panel.adjusted(0, 0, -1, -1));
+    Glyph::trafficLight(p, QRectF(panel.left() + 8, panel.top() + 5, 12, 12), Glyph::CloseLight, true, m_closePressed, m_closePressed);
 
     const QFileInfo fi(m_path);
     p.setFont(Theme::font(13));
     p.setPen(c.titleText);
-    p.drawText(QRect(120, 0, width() - 240, kTitleHeight), Qt::AlignCenter,
-               p.fontMetrics().elidedText(FileUtil::displayName(fi), Qt::ElideMiddle, width() - 240));
+    const int titleW = qMax(0, panel.width() - 240);
+    p.drawText(QRect(panel.left() + 120, panel.top(), titleW, kTitleHeight), Qt::AlignCenter,
+               p.fontMetrics().elidedText(FileUtil::displayName(fi), Qt::ElideMiddle, titleW));
 
     p.setRenderHint(QPainter::Antialiasing, true);
-    const QRectF ob = QRectF(openRect()).adjusted(0.5, 0.5, -0.5, -0.5);
+    const QRect obRect = openRect(panel);
+    const QRectF ob = QRectF(obRect).adjusted(0.5, 0.5, -0.5, -0.5);
     QLinearGradient bg(0, ob.top(), 0, ob.bottom());
     bg.setColorAt(0, c.btnTop);
     bg.setColorAt(1, c.btnBottom);
@@ -238,10 +481,10 @@ void QuickLook::paintEvent(QPaintEvent *)
     p.drawRoundedRect(ob, 3, 3);
     p.setFont(Theme::font(11));
     p.setPen(c.glyph);
-    p.drawText(openRect(), Qt::AlignCenter, tr("Open"));
+    p.drawText(obRect, Qt::AlignCenter, tr("Open"));
     p.setRenderHint(QPainter::Antialiasing, false);
 
-    const QRect area = contentRect();
+    const QRect area = contentRect(panel);
 #ifdef HAVE_MULTIMEDIA
     if (m_isMedia && m_media) {
         p.setRenderHint(QPainter::SmoothPixmapTransform, true);
@@ -253,7 +496,7 @@ void QuickLook::paintEvent(QPaintEvent *)
                 p.drawImage(QRect(area.center().x() - s.width() / 2, area.center().y() - s.height() / 2, s.width(), s.height()), frame);
             }
         } else {
-            const int s = qMin(320, qMin(area.width() - 80, area.height() - 150));
+            const int s = qMax(32, qMin(320, qMin(area.width() - 80, area.height() - 150)));
             const QRect ir(area.center().x() - s / 2, area.y() + 28, s, s);
             if (!m_art.isNull()) {
                 const QSize as = m_art.size().scaled(ir.size(), Qt::KeepAspectRatio);
@@ -277,7 +520,7 @@ void QuickLook::paintEvent(QPaintEvent *)
                        tr("This file can’t be played: %1").arg(m_media->error()));
         }
         if (showsControls())
-            MediaControls::paintBar(p, controlsRect(), *m_media);
+            MediaControls::paintBar(p, controlsRect(panel), *m_media);
         return;
     }
 #endif
@@ -288,9 +531,11 @@ void QuickLook::paintEvent(QPaintEvent *)
             s = m_image.size();
         p.drawImage(QRect(area.center().x() - s.width() / 2, area.center().y() - s.height() / 2, s.width(), s.height()),
                     m_image);
-    } else if (!m_text->isVisible()) {
-        const int s = qMin(256, qMin(area.width(), area.height()) - 120);
-        const QRect ir(area.center().x() - s / 2, area.y() + (area.height() - s - 70) / 2, s, s);
+    } else if (m_hasText) {
+        if (drawTextSnap && !m_textSnap.isNull())
+            p.drawPixmap(area.adjusted(8, 4, -2, -2), m_textSnap);
+    } else {
+        const QRect ir = iconPreviewRect(panel);
         FileUtil::icon(fi).paint(&p, ir);
         p.setFont(Theme::font(15, true));
         p.setPen(c.listText);
@@ -306,12 +551,42 @@ void QuickLook::paintEvent(QPaintEvent *)
     }
 }
 
+void QuickLook::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    if ((m_animMode == Opening || m_animMode == Closing) && !m_panelSnap.isNull()) {
+        const qreal t = m_animMode == Opening ? m_animProgress : (1.0 - m_animProgress);
+        const QRectF drawRect = lerpRect(m_animFrom, m_animTo, m_animProgress);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        p.save();
+        p.setOpacity(qBound(0.0, t, 1.0));
+        paintSoftShadow(p, drawRect);
+        p.drawPixmap(drawRect, m_panelSnap, m_panelSnap.rect());
+        p.restore();
+        if (isIconOnlyPreview() && !m_sourceRect.isEmpty()) {
+            const QRect targetIcon = iconPreviewRect(m_panelRect);
+            const QRectF ir = m_animMode == Opening
+                ? lerpRect(m_sourceRect, targetIcon, m_animProgress)
+                : lerpRect(targetIcon, m_sourceRect, m_animProgress);
+            p.save();
+            // Cross-fade smoothly into the panel's rendered icon so it lands seamlessly.
+            p.setOpacity(qBound(0.0, 1.0 - t * 0.85, 1.0));
+            if (!m_sourceIcon.isNull())
+                p.drawPixmap(ir, m_sourceIcon, m_sourceIcon.rect());
+            else
+                FileUtil::icon(QFileInfo(m_path)).paint(&p, ir.toAlignedRect());
+            p.restore();
+        }
+        return;
+    }
+    paintSoftShadow(p, m_panelRect);
+    paintPanel(p, m_panelRect, false);
+}
+
 void QuickLook::keyPressEvent(QKeyEvent *e)
 {
     if (e->key() == Qt::Key_Space || e->key() == Qt::Key_Escape) {
-        hide();
-        if (parentWidget())
-            parentWidget()->window()->activateWindow();
+        closeAnimated();
         return;
     }
     if (parentWidget() && QApplication::focusWidget() != m_text) {
@@ -326,20 +601,23 @@ void QuickLook::keyPressEvent(QKeyEvent *e)
 
 void QuickLook::mousePressEvent(QMouseEvent *e)
 {
-    if (QRectF(6, 3, 16, 16).contains(e->pos())) {
+    if (m_animMode == Opening || m_animMode == Closing)
+        return;
+    if (QRectF(m_panelRect.left() + 6, m_panelRect.top() + 3, 16, 16).contains(e->pos())) {
         m_closePressed = true;
         update();
         return;
     }
-    if (openRect().contains(e->pos())) {
+    if (openRect(m_panelRect).contains(e->pos())) {
         FileUtil::open(m_path);
-        hide();
+        closeAnimated();
         return;
     }
 #ifdef HAVE_MULTIMEDIA
     if (m_media && m_isMedia && e->button() == Qt::LeftButton) {
         qreal f = 0;
-        const auto hit = showsControls() ? MediaControls::hitBar(controlsRect(), e->pos(), &f) : MediaControls::Nothing;
+        const QRectF ctrl = controlsRect(m_panelRect);
+        const auto hit = showsControls() ? MediaControls::hitBar(ctrl, e->pos(), &f) : MediaControls::Nothing;
         if (hit == MediaControls::PlayPause) {
             m_media->toggle();
             return;
@@ -358,16 +636,18 @@ void QuickLook::mousePressEvent(QMouseEvent *e)
             m_media->setVolume(f);
             return;
         }
-        if (controlsRect().contains(e->pos()))
+        if (ctrl.contains(e->pos()))
             return;
-        if (m_isVideo && contentRect().contains(e->pos())) {
+        if (m_isVideo && contentRect(m_panelRect).contains(e->pos())) {
             m_media->toggle();
             return;
         }
     }
 #endif
-    if (e->pos().y() < kTitleHeight) {
+    if (e->pos().y() >= m_panelRect.top() && e->pos().y() < m_panelRect.top() + kTitleHeight &&
+        e->pos().x() >= m_panelRect.left() && e->pos().x() <= m_panelRect.right()) {
         m_pressPos = e->pos();
+        m_dragPanelOrigin = m_panelRect.topLeft();
         m_dragArmed = true;
     }
 }
@@ -376,21 +656,29 @@ void QuickLook::mouseMoveEvent(QMouseEvent *e)
 {
 #ifdef HAVE_MULTIMEDIA
     if (m_volumeDragging && m_media) {
-        m_media->setVolume(MediaControls::volumeFraction(controlsRect(), e->pos().x()));
+        m_media->setVolume(MediaControls::volumeFraction(controlsRect(m_panelRect), e->pos().x()));
         return;
     }
     if (m_scrubbing && m_media) {
-        m_media->seek(qint64(MediaControls::scrubFraction(controlsRect(), e->pos().x()) * m_media->duration()));
+        m_media->seek(qint64(MediaControls::scrubFraction(controlsRect(m_panelRect), e->pos().x()) * m_media->duration()));
         return;
     }
-    const bool hover = contentRect().contains(e->pos());
+    const bool hover = contentRect(m_panelRect).contains(e->pos());
     if (hover != m_hover) {
         m_hover = hover;
         update();
     }
 #endif
-    if (e->buttons() & Qt::LeftButton)
-        startWindowMoveIfDragged(this, m_pressPos, e->pos(), m_dragArmed);
+    if (m_dragArmed && (e->buttons() & Qt::LeftButton)) {
+        const QPoint delta = e->pos() - m_pressPos;
+        const QRect bounds = availableBounds();
+        int x = qBound(bounds.left(), m_dragPanelOrigin.x() + delta.x(), bounds.right() - m_panelRect.width() + 1);
+        int y = qBound(bounds.top(), m_dragPanelOrigin.y() + delta.y(), bounds.bottom() - m_panelRect.height() + 1);
+        m_panelRect.moveTopLeft(QPoint(x, y));
+        updateTextGeometry();
+        updateMaskFor(m_panelRect);
+        update();
+    }
 }
 
 void QuickLook::mouseReleaseEvent(QMouseEvent *e)
@@ -401,8 +689,8 @@ void QuickLook::mouseReleaseEvent(QMouseEvent *e)
     if (m_closePressed) {
         m_closePressed = false;
         update();
-        if (QRectF(6, 3, 16, 16).contains(e->pos()))
-            hide();
+        if (QRectF(m_panelRect.left() + 6, m_panelRect.top() + 3, 16, 16).contains(e->pos()))
+            closeAnimated();
     }
 }
 
