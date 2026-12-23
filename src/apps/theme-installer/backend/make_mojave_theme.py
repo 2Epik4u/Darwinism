@@ -2206,7 +2206,7 @@ duration_ms = 0
 curve = "ease-out"
 
 [animation.window_resize]
-kind = "blend"
+kind = "none"
 duration_ms = 260
 curve = "ease-in-out"
 

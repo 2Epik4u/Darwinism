@@ -63,13 +63,46 @@ class instance_t : public wf::per_output_plugin_instance_t
     struct fs_anim_t
     {
         std::weak_ptr<wf::toplevel_view_interface_t> view;
-        wf::animation::simple_animation_t progress{wf::create_option<wf::animation_description_t>(
-            wf::animation_description_t{600, wf::animation::smoothing::circle, "circle"})};
-        double start_scale = 0.88;
+        wf::animation::simple_animation_t progress;
+        double start_scale_x = 0.88;
+        double start_scale_y = 0.88;
+        double start_tx = 0.0;
+        double start_ty = 0.0;
         double start_alpha = 0.45;
+        explicit fs_anim_t(int ms)
+            : progress(wf::create_option<wf::animation_description_t>(
+                wf::animation_description_t{ms, wf::animation::smoothing::circle, "circle"}))
+        {}
     };
     std::vector<std::unique_ptr<fs_anim_t>> active_anims;
+    std::vector<std::pair<wf::toplevel_view_interface_t*, wf::geometry_t>> last_geometries;
     bool anim_hook_active = false;
+
+    void remember_geometry(wayfire_toplevel_view view)
+    {
+        if (!view)
+            return;
+        const wf::geometry_t g = view->get_geometry();
+        for (auto& [ptr, geom] : last_geometries)
+        {
+            if (ptr == view.get())
+            {
+                geom = g;
+                return;
+            }
+        }
+        last_geometries.push_back({view.get(), g});
+    }
+
+    wf::geometry_t recall_geometry(wayfire_toplevel_view view) const
+    {
+        for (const auto& [ptr, geom] : last_geometries)
+        {
+            if (ptr == view.get())
+                return geom;
+        }
+        return {0, 0, 0, 0};
+    }
 
     wf::effect_hook_t step_fs_anims = [=] ()
     {
@@ -89,10 +122,15 @@ class instance_t : public wf::per_output_plugin_instance_t
                 continue;
             }
             const double t = double((*it)->progress);
-            const double s = (*it)->start_scale + (1.0 - (*it)->start_scale) * t;
+            const double sx = (*it)->start_scale_x + (1.0 - (*it)->start_scale_x) * t;
+            const double sy = (*it)->start_scale_y + (1.0 - (*it)->start_scale_y) * t;
+            const double tx = (*it)->start_tx * (1.0 - t);
+            const double ty = (*it)->start_ty * (1.0 - t);
             const double a = (*it)->start_alpha + (1.0 - (*it)->start_alpha) * t;
-            tr->scale_x = float(s);
-            tr->scale_y = float(s);
+            tr->scale_x = float(sx);
+            tr->scale_y = float(sy);
+            tr->translation_x = float(tx);
+            tr->translation_y = float(ty);
             tr->alpha = float(a);
             view->damage();
             if ((*it)->progress.running())
@@ -115,6 +153,50 @@ class instance_t : public wf::per_output_plugin_instance_t
         }
     };
 
+    void start_zoom_rect(wayfire_toplevel_view view, const wf::geometry_t& old_g, const wf::geometry_t& new_g)
+    {
+        if (!view || !view->is_mapped() || old_g.width <= 0 || old_g.height <= 0 ||
+            new_g.width <= 0 || new_g.height <= 0)
+        {
+            return;
+        }
+        if (old_g == new_g)
+            return;
+        const double sx = std::clamp(double(old_g.width) / double(new_g.width), 0.15, 6.0);
+        const double sy = std::clamp(double(old_g.height) / double(new_g.height), 0.15, 6.0);
+        const double old_cx = old_g.x + old_g.width * 0.5;
+        const double old_cy = old_g.y + old_g.height * 0.5;
+        const double new_cx = new_g.x + new_g.width * 0.5;
+        const double new_cy = new_g.y + new_g.height * 0.5;
+        const double tx = old_cx - new_cx;
+        const double ty = old_cy - new_cy;
+
+        view->get_transformed_node()->rem_transformer(FS_TRANSFORMER);
+        auto tr = std::make_shared<wf::scene::view_2d_transformer_t>(view);
+        tr->scale_x = float(sx);
+        tr->scale_y = float(sy);
+        tr->translation_x = float(tx);
+        tr->translation_y = float(ty);
+        tr->alpha = 1.0f;
+        view->get_transformed_node()->add_transformer(tr, wf::TRANSFORMER_HIGHLEVEL, FS_TRANSFORMER);
+
+        auto anim = std::make_unique<fs_anim_t>(280);
+        anim->view = view->weak_from_this();
+        anim->start_scale_x = sx;
+        anim->start_scale_y = sy;
+        anim->start_tx = tx;
+        anim->start_ty = ty;
+        anim->start_alpha = 1.0;
+        anim->progress.animate(0.0, 1.0);
+        active_anims.push_back(std::move(anim));
+        if (!anim_hook_active)
+        {
+            output->render->add_effect(&step_fs_anims, wf::OUTPUT_EFFECT_PRE);
+            anim_hook_active = true;
+        }
+        output->render->schedule_redraw();
+    }
+
     void start_fade_scale(wayfire_toplevel_view view, bool entering)
     {
         if (!view || !view->is_mapped())
@@ -130,9 +212,10 @@ class instance_t : public wf::per_output_plugin_instance_t
         tr->alpha = float(start_alpha);
         view->get_transformed_node()->add_transformer(tr, wf::TRANSFORMER_HIGHLEVEL, FS_TRANSFORMER);
 
-        auto anim = std::make_unique<fs_anim_t>();
+        auto anim = std::make_unique<fs_anim_t>(600);
         anim->view = view->weak_from_this();
-        anim->start_scale = start_scale;
+        anim->start_scale_x = start_scale;
+        anim->start_scale_y = start_scale;
         anim->start_alpha = start_alpha;
         anim->progress.animate(0.0, 1.0);
         active_anims.push_back(std::move(anim));
@@ -143,6 +226,37 @@ class instance_t : public wf::per_output_plugin_instance_t
         }
         output->render->schedule_redraw();
     }
+
+    wf::signal::connection_t<wf::view_geometry_changed_signal> on_geom_changed =
+        [=] (wf::view_geometry_changed_signal *ev)
+    {
+        if (ev->view && ev->view->get_output() == output)
+        {
+            remember_geometry(ev->view);
+        }
+    };
+
+    wf::signal::connection_t<wf::view_tiled_signal> on_tiled =
+        [=] (wf::view_tiled_signal *ev)
+    {
+        if (!ev->view || ev->view->get_output() != output || ev->view->pending_fullscreen())
+            return;
+        if (ev->old_edges == ev->new_edges)
+            return;
+        const wf::geometry_t old_g = recall_geometry(ev->view);
+        // Defer one tick so Wayfire applies the target tiled/restored geometry.
+        auto weak = ev->view->weak_from_this();
+        wf::wl_idle_call *idle = new wf::wl_idle_call();
+        idle->run_once([this, weak, old_g, idle] () {
+            if (auto v = weak.lock())
+            {
+                const wf::geometry_t new_g = v->get_geometry();
+                start_zoom_rect(v, old_g, new_g);
+                remember_geometry(v);
+            }
+            delete idle;
+        });
+    };
 
     wf::option_wrapper_t<int> columns{"core/vwidth"};
     wf::option_wrapper_t<int> rows{"core/vheight"};
@@ -700,6 +814,8 @@ class instance_t : public wf::per_output_plugin_instance_t
         output->connect(&on_mapped);
         output->connect(&on_unmapped);
         output->connect(&on_workspace_changed);
+        output->connect(&on_geom_changed);
+        output->connect(&on_tiled);
         columns.set_callback([=] ()
         {
             sync_normal_count(true);
@@ -718,6 +834,8 @@ class instance_t : public wf::per_output_plugin_instance_t
     void fini() override
     {
         fit_timer.disconnect();
+        on_tiled.disconnect();
+        on_geom_changed.disconnect();
         on_workspace_changed.disconnect();
         on_fullscreen.disconnect();
         on_mapped.disconnect();
