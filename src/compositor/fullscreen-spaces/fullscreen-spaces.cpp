@@ -18,6 +18,7 @@
 #include <vector>
 
 #include <wayfire/core.hpp>
+#include <wayfire/config/config-manager.hpp>
 #include <wayfire/output-layout.hpp>
 #include <wayfire/output.hpp>
 #include <wayfire/per-output-plugin.hpp>
@@ -41,127 +42,6 @@
 
 namespace fullscreen_spaces
 {
-// Stretches a captured snapshot of the window's pre-transition contents from
-// old_local to new_local and fades it out over the real, unscaled view.
-class fs_crossfade_node_t : public wf::scene::view_2d_transformer_t
-{
-  public:
-    std::weak_ptr<wf::toplevel_view_interface_t> toplevel_view;
-    std::shared_ptr<wf::auxilliary_buffer_t> snapshot;
-    wf::geometry_t old_local{0, 0, 0, 0};
-    wf::geometry_t new_local{0, 0, 0, 0};
-    double progress = 0.0;
-
-    fs_crossfade_node_t(wayfire_toplevel_view view,
-        std::shared_ptr<wf::auxilliary_buffer_t> snapshot,
-        wf::geometry_t old_local, wf::geometry_t new_local)
-        : view_2d_transformer_t(view),
-          toplevel_view(view->weak_from_this()),
-          snapshot(std::move(snapshot)),
-          old_local(old_local),
-          new_local(new_local)
-    {}
-
-    wf::geometry_t get_draw_geometry() const
-    {
-        auto v = toplevel_view.lock();
-        if (!v)
-        {
-            return {0, 0, 0, 0};
-        }
-        const double inv = 1.0 - progress;
-        const double dx = (old_local.x - new_local.x) * inv;
-        const double dy = (old_local.y - new_local.y) * inv;
-        const double dw = (old_local.width - new_local.width) * inv;
-        const double dh = (old_local.height - new_local.height) * inv;
-        const auto cur = v->get_geometry();
-        return wf::geometry_t{
-            cur.x + dx,
-            cur.y + dy,
-            std::max(1.0, cur.width + dw),
-            std::max(1.0, cur.height + dh),
-        };
-    }
-
-    wf::geometry_t get_bounding_box() override
-    {
-        const auto a = view_2d_transformer_t::get_bounding_box();
-        const auto b = get_draw_geometry();
-        const double x1 = std::min(a.x, b.x);
-        const double y1 = std::min(a.y, b.y);
-        const double x2 = std::max(a.x + a.width, b.x + b.width);
-        const double y2 = std::max(a.y + a.height, b.y + b.height);
-        return wf::geometry_t{x1, y1, std::max(0.0, x2 - x1), std::max(0.0, y2 - y1)};
-    }
-
-    std::string stringify() const override
-    {
-        return "fullscreen-spaces-crossfade";
-    }
-
-    void gen_render_instances(std::vector<wf::scene::render_instance_uptr>& instances,
-        wf::scene::damage_callback push_damage, wf::output_t *shown_on) override;
-};
-
-class fs_crossfade_render_instance_t : public wf::scene::render_instance_t
-{
-    std::shared_ptr<fs_crossfade_node_t> self;
-    wf::signal::connection_t<wf::scene::node_damage_signal> on_damage;
-
-  public:
-    fs_crossfade_render_instance_t(fs_crossfade_node_t *self,
-        wf::scene::damage_callback push_damage)
-    {
-        this->self = std::dynamic_pointer_cast<fs_crossfade_node_t>(self->shared_from_this());
-        on_damage = [=] (auto)
-        {
-            push_damage(self->get_bounding_box());
-        };
-        self->connect(&on_damage);
-    }
-
-    void schedule_instructions(
-        std::vector<wf::scene::render_instruction_t>& instructions,
-        const wf::render_target_t& target, wf::regionf_t& damage) override
-    {
-        const auto draw_g = self->get_draw_geometry();
-        auto d = damage & draw_g;
-        if (!d.empty())
-        {
-            instructions.push_back(wf::scene::render_instruction_t{
-                .instance = this,
-                .target   = target,
-                .damage   = std::move(d),
-            });
-        }
-    }
-
-    void render(const wf::scene::render_instruction_t& data) override
-    {
-        const float alpha = float(std::clamp(1.0 - self->progress, 0.0, 1.0));
-        if (alpha <= 0.001f || !self->snapshot || !self->snapshot->get_buffer())
-        {
-            return;
-        }
-        auto tex = wf::texture_t::from_buffer(
-            self->snapshot->get_buffer(), self->snapshot->get_texture());
-        data.pass->add_texture(tex, data.target, self->get_draw_geometry(), data.damage, alpha);
-    }
-};
-
-inline void fs_crossfade_node_t::gen_render_instances(
-    std::vector<wf::scene::render_instance_uptr>& instances,
-    wf::scene::damage_callback push_damage, wf::output_t *shown_on)
-{
-    // Render snapshot overlay first (Wayfire render instances are front-to-back).
-    instances.push_back(
-        std::make_unique<fs_crossfade_render_instance_t>(this, push_damage));
-
-    // Render the real, unscaled window underneath.
-    wf::scene::view_2d_transformer_t::gen_render_instances(
-        instances, push_damage, shown_on);
-}
-
 class instance_t : public wf::per_output_plugin_instance_t
 {
     struct slot_t
@@ -185,22 +65,67 @@ class instance_t : public wf::per_output_plugin_instance_t
     // Column awaiting collapse after an animated exit transition; -1 if none.
     int pending_collapse_col = -1;
     wf::wl_timer<false> fit_timer;
+    wf::wl_timer<false> restore_vswitch_timer;
+    std::string saved_vswitch_duration;
+
+    void restore_vswitch_duration_now()
+    {
+        restore_vswitch_timer.disconnect();
+        if (!saved_vswitch_duration.empty())
+        {
+            if (auto opt = wf::get_core().config->get_option("vswitch/duration"))
+            {
+                opt->set_value_str(saved_vswitch_duration);
+            }
+            saved_vswitch_duration.clear();
+        }
+    }
+
+    void request_workspace_slow(const wf::point_t& target, int ms)
+    {
+        if (auto opt = wf::get_core().config->get_option("vswitch/duration"))
+        {
+            if (saved_vswitch_duration.empty())
+            {
+                saved_vswitch_duration = opt->get_value_str();
+            }
+            opt->set_value_str(std::to_string(ms) + "ms cubic-bezier 0.3 0.525 0.25 1.0");
+            output->wset()->request_workspace(target);
+            restore_vswitch_timer.set_timeout(ms + 40, [=] () { restore_vswitch_duration_now(); });
+            return;
+        }
+        output->wset()->request_workspace(target);
+    }
 
     const std::string FS_TRANSFORMER = "fullscreen-spaces-fade-scale";
     struct fs_anim_t
     {
         std::weak_ptr<wf::toplevel_view_interface_t> view;
         wf::animation::simple_animation_t progress;
-        bool is_crossfade = false;
         double start_scale_x = 0.88;
         double start_scale_y = 0.88;
         double start_tx = 0.0;
         double start_ty = 0.0;
-        double start_alpha = 0.45;
-        explicit fs_anim_t(int ms, wf::animation::smoothing::smooth_function curve = wf::animation::smoothing::circle,
-                           const char *curve_name = "circle")
+        double start_alpha = 1.0;
+        explicit fs_anim_t(int ms, wf::animation::smoothing::smooth_function curve = wf::animation::smoothing::linear,
+                           const char *curve_name = "linear")
             : progress(wf::create_option<wf::animation_description_t>(
                 wf::animation_description_t{ms, curve, curve_name}))
+        {}
+    };
+    struct fs_overlay_anim_t
+    {
+        std::shared_ptr<wf::auxilliary_buffer_t> snapshot;
+        wf::geometry_t old_local{0, 0, 0, 0};
+        wf::geometry_t new_local{0, 0, 0, 0};
+        wf::animation::simple_animation_t progress;
+        double progress_val = 0.0;
+        explicit fs_overlay_anim_t(int ms)
+            : progress(wf::create_option<wf::animation_description_t>(
+                wf::animation_description_t{
+                    ms,
+                    wf::animation::smoothing::get_cubic_bezier(0.3, 0.525, 0.25, 1.0),
+                    "cubic-bezier 0.3 0.525 0.25 1.0"}))
         {}
     };
     struct pending_zoom_t
@@ -214,8 +139,10 @@ class instance_t : public wf::per_output_plugin_instance_t
         std::shared_ptr<wf::auxilliary_buffer_t> snapshot;
     };
     std::vector<std::unique_ptr<fs_anim_t>> active_anims;
+    std::vector<std::unique_ptr<fs_overlay_anim_t>> active_overlays;
     std::vector<pending_zoom_t> pending_zooms;
     bool anim_hook_active = false;
+    bool overlay_hook_active = false;
 
     std::shared_ptr<wf::auxilliary_buffer_t> capture_view_snapshot(wayfire_toplevel_view view) const
     {
@@ -378,6 +305,39 @@ class instance_t : public wf::per_output_plugin_instance_t
         return false;
     }
 
+    wf::effect_hook_t paint_fs_overlays = [=] ()
+    {
+        wf::render_pass_t *pass = output->render->get_current_pass();
+        if (!pass || active_overlays.empty())
+        {
+            return;
+        }
+        const wf::render_target_t target = pass->get_target();
+        for (const auto& ov : active_overlays)
+        {
+            if (!ov->snapshot || !ov->snapshot->get_buffer())
+            {
+                continue;
+            }
+            const double t = std::clamp(ov->progress_val, 0.0, 1.0);
+            const float alpha = float(std::clamp(1.0 - std::pow(t, 1.35), 0.0, 1.0));
+            if (alpha <= 0.001f)
+            {
+                continue;
+            }
+            const wf::geometry_t draw_g{
+                target.geometry.x + ov->old_local.x + (ov->new_local.x - ov->old_local.x) * t,
+                target.geometry.y + ov->old_local.y + (ov->new_local.y - ov->old_local.y) * t,
+                std::max(1.0, ov->old_local.width + (ov->new_local.width - ov->old_local.width) * t),
+                std::max(1.0, ov->old_local.height + (ov->new_local.height - ov->old_local.height) * t),
+            };
+            auto tex = wf::texture_t::from_buffer(
+                ov->snapshot->get_buffer(), ov->snapshot->get_texture());
+            wf::regionf_t dmg{draw_g};
+            pass->add_texture(tex, target, draw_g, dmg, alpha);
+        }
+    };
+
     wf::effect_hook_t step_fs_anims = [=] ()
     {
         bool any = false;
@@ -390,52 +350,30 @@ class instance_t : public wf::per_output_plugin_instance_t
                 continue;
             }
             auto tnode = view->get_transformed_node();
+            auto tr = tnode->get_transformer<wf::scene::view_2d_transformer_t>(FS_TRANSFORMER);
+            if (!tr)
+            {
+                it = active_anims.erase(it);
+                continue;
+            }
             const double t = double((*it)->progress);
             const bool running = (*it)->progress.running();
-            if ((*it)->is_crossfade)
+            const double sx = (*it)->start_scale_x + (1.0 - (*it)->start_scale_x) * t;
+            const double sy = (*it)->start_scale_y + (1.0 - (*it)->start_scale_y) * t;
+            const double tx = (*it)->start_tx * (1.0 - t);
+            const double ty = (*it)->start_ty * (1.0 - t);
+            const double a = (*it)->start_alpha + (1.0 - (*it)->start_alpha) * t;
+            tnode->begin_transform_update();
+            tr->scale_x = float(sx);
+            tr->scale_y = float(sy);
+            tr->translation_x = float(tx);
+            tr->translation_y = float(ty);
+            tr->alpha = float(a);
+            if (!running)
             {
-                auto cf = tnode->get_transformer<fs_crossfade_node_t>(FS_TRANSFORMER);
-                if (!cf)
-                {
-                    it = active_anims.erase(it);
-                    continue;
-                }
-                tnode->begin_transform_update();
-                cf->progress = std::clamp(t, 0.0, 1.0);
-                if (!running)
-                {
-                    tnode->rem_transformer(FS_TRANSFORMER);
-                }
-                tnode->end_transform_update();
-                if (running)
-                {
-                    wf::scene::damage_node(cf, cf->get_bounding_box());
-                }
-            } else
-            {
-                auto tr = tnode->get_transformer<wf::scene::view_2d_transformer_t>(FS_TRANSFORMER);
-                if (!tr)
-                {
-                    it = active_anims.erase(it);
-                    continue;
-                }
-                const double sx = (*it)->start_scale_x + (1.0 - (*it)->start_scale_x) * t;
-                const double sy = (*it)->start_scale_y + (1.0 - (*it)->start_scale_y) * t;
-                const double tx = (*it)->start_tx * (1.0 - t);
-                const double ty = (*it)->start_ty * (1.0 - t);
-                const double a = (*it)->start_alpha + (1.0 - (*it)->start_alpha) * t;
-                tnode->begin_transform_update();
-                tr->scale_x = float(sx);
-                tr->scale_y = float(sy);
-                tr->translation_x = float(tx);
-                tr->translation_y = float(ty);
-                tr->alpha = float(a);
-                if (!running)
-                {
-                    tnode->rem_transformer(FS_TRANSFORMER);
-                }
-                tnode->end_transform_update();
+                tnode->rem_transformer(FS_TRANSFORMER);
             }
+            tnode->end_transform_update();
             if (running)
             {
                 any = true;
@@ -445,6 +383,31 @@ class instance_t : public wf::per_output_plugin_instance_t
                 it = active_anims.erase(it);
             }
         }
+
+        bool any_overlay = false;
+        for (auto it = active_overlays.begin(); it != active_overlays.end(); )
+        {
+            (*it)->progress_val = double((*it)->progress);
+            if ((*it)->progress.running())
+            {
+                any_overlay = true;
+                any = true;
+                ++it;
+            } else
+            {
+                it = active_overlays.erase(it);
+            }
+        }
+        if (any_overlay)
+        {
+            output->render->damage_whole();
+        } else if (overlay_hook_active)
+        {
+            output->render->rem_effect(&paint_fs_overlays);
+            overlay_hook_active = false;
+            output->render->damage_whole();
+        }
+
         if (any)
         {
             output->render->schedule_redraw();
@@ -467,25 +430,25 @@ class instance_t : public wf::per_output_plugin_instance_t
         if (old_g.width == new_g.width && old_g.height == new_g.height)
             return;
 
-        auto tnode = view->get_transformed_node();
         if (snapshot)
         {
-            auto cf = std::make_shared<fs_crossfade_node_t>(view, std::move(snapshot), old_g, new_g);
-            tnode->begin_transform_update();
-            tnode->rem_transformer(FS_TRANSFORMER);
-            tnode->add_transformer(cf, wf::TRANSFORMER_2D, FS_TRANSFORMER);
-            tnode->end_transform_update();
-
-            auto anim = std::make_unique<fs_anim_t>(
-                duration_ms,
-                linear ? wf::animation::smoothing::linear : wf::animation::smoothing::circle,
-                linear ? "linear" : "circle");
-            anim->view = view->weak_from_this();
-            anim->is_crossfade = true;
-            anim->progress.animate(0.0, 1.0);
-            active_anims.push_back(std::move(anim));
+            // Render the snapshot completely independent of desktops on top of
+            // the sliding workspaces, leaving the real window untouched.
+            auto ov = std::make_unique<fs_overlay_anim_t>(duration_ms);
+            ov->snapshot = std::move(snapshot);
+            ov->old_local = old_g;
+            ov->new_local = new_g;
+            ov->progress.animate(0.0, 1.0);
+            active_overlays.push_back(std::move(ov));
+            if (!overlay_hook_active)
+            {
+                output->render->add_effect(&paint_fs_overlays, wf::OUTPUT_EFFECT_OVERLAY);
+                overlay_hook_active = true;
+            }
+            output->render->damage_whole();
         } else
         {
+            auto tnode = view->get_transformed_node();
             const double sx = std::clamp(double(old_g.width) / double(new_g.width), 0.15, 6.0);
             const double sy = std::clamp(double(old_g.height) / double(new_g.height), 0.15, 6.0);
             const double old_cx = old_g.x + old_g.width * 0.5;
@@ -565,7 +528,7 @@ class instance_t : public wf::per_output_plugin_instance_t
             return;
         auto snap = capture_view_snapshot(ev->view);
         set_pending_zoom(ev->view.get(), workspace_local_geometry(ev->view->get_geometry()),
-            480, 1.0, false, std::move(snap));
+            760, 1.0, false, std::move(snap));
     };
 
     wf::signal::connection_t<wf::txn::new_transaction_signal> on_new_tx =
@@ -585,7 +548,7 @@ class instance_t : public wf::per_output_plugin_instance_t
                 {
                     auto snap = capture_view_snapshot(v);
                     set_pending_zoom(v.get(), workspace_local_geometry(v->get_geometry()),
-                        480, 1.0, false, std::move(snap));
+                        760, 1.0, false, std::move(snap));
                 }
                 break;
             }
@@ -891,7 +854,7 @@ class instance_t : public wf::per_output_plugin_instance_t
 
         const wf::point_t target{insert_at, 0};
         wset->move_to_workspace(view, target);
-        wset->request_workspace(target);
+        request_workspace_slow(target, 760);
         notify_changed();
     }
 
@@ -926,8 +889,8 @@ class instance_t : public wf::per_output_plugin_instance_t
         if (was_there && (home_before >= 0))
         {
             pending_collapse_col = index;
-            wset->request_workspace({home_before, 0});
-            fit_timer.set_timeout(550, [=] () { finish_collapse(); });
+            request_workspace_slow({home_before, 0}, 760);
+            fit_timer.set_timeout(800, [=] () { finish_collapse(); });
             notify_changed();
         } else
         {
@@ -1189,6 +1152,19 @@ class instance_t : public wf::per_output_plugin_instance_t
     void fini() override
     {
         fit_timer.disconnect();
+        restore_vswitch_duration_now();
+        if (overlay_hook_active)
+        {
+            output->render->rem_effect(&paint_fs_overlays);
+            overlay_hook_active = false;
+        }
+        if (anim_hook_active)
+        {
+            output->render->rem_effect(&step_fs_anims);
+            anim_hook_active = false;
+        }
+        active_overlays.clear();
+        active_anims.clear();
         on_new_tx.disconnect();
         on_resize_request.disconnect();
         on_move_request.disconnect();
