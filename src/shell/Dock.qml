@@ -1100,9 +1100,11 @@ PanelWindow {
     // and can never jump or pop up/down at the end of a swipe.
     property real sunk: 0
     property bool holdingSwipeTarget: false
+    property real swipeStartSunk: -1
+    property double swipeStartMs: 0
     Timer {
         id: postSwipeHold
-        interval: 750
+        interval: 600
         onTriggered: {
             dock.holdingSwipeTarget = false
             comingOrGoing.stop()
@@ -1144,17 +1146,46 @@ PanelWindow {
         target: dockDesktops
         function onSwipeChanged() {
             if (dockDesktops.swipeActive) {
+                if (dock.swipeStartSunk < 0) {
+                    dock.swipeStartSunk = dockDesktops.swipeDockSunk >= 0.5 ? 1.0 : 0.0
+                    dock.swipeStartMs = Date.now()
+                }
                 sunkAnim.stop()
                 postSwipeHold.stop()
                 comingOrGoing.stop()
                 dock.holdingSwipeTarget = false
                 dock.sunk = dockDesktops.swipeDockSunk
             } else if (dockDesktops.swipeDockSunk >= 0.0) {
-                const target = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                const elapsed = Date.now() - dock.swipeStartMs
+                const start = dock.swipeStartSunk >= 0 ? dock.swipeStartSunk : (dock.sunk >= 0.5 ? 1.0 : 0.0)
+                const delta = dockDesktops.swipeDockSunk - start
+                // Quick flick (< 220ms with noticeable travel) follows swipe direction
+                // instead of snapping back when travel < 35%.
+                let target
+                if (elapsed < 220 && Math.abs(delta) > 0.06) {
+                    target = delta > 0 ? 1.0 : 0.0
+                } else {
+                    target = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                }
+                dock.swipeStartSunk = -1
                 dock.holdingSwipeTarget = true
                 dock.inView = (target < 0.5)
                 dock.animateSunkTo(target, true)
                 postSwipeHold.restart()
+            }
+        }
+        function onChanged() {
+            // As soon as the compositor reports the new workspace's real
+            // fullscreen state, reconcile immediately instead of waiting 600ms.
+            if (!dockDesktops.swipeActive && dock.holdingSwipeTarget) {
+                const realTarget = dockDesktops.currentHasFullscreen ? 1.0 : 0.0
+                if (Math.abs(dock.sunk - realTarget) > 0.05) {
+                    postSwipeHold.stop()
+                    dock.holdingSwipeTarget = false
+                    comingOrGoing.stop()
+                    dock.inView = (realTarget < 0.5)
+                    dock.animateSunkTo(realTarget, true)
+                }
             }
         }
     }
