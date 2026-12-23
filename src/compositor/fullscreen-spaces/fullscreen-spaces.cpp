@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -28,6 +29,7 @@
 #include <wayfire/seat.hpp>
 #include <wayfire/signal-definitions.hpp>
 #include <wayfire/toplevel-view.hpp>
+#include <wayfire/txn/transaction-manager.hpp>
 #include <wayfire/util.hpp>
 #include <wayfire/util/duration.hpp>
 #include <wayfire/view-transform.hpp>
@@ -89,12 +91,70 @@ class instance_t : public wf::per_output_plugin_instance_t
     std::vector<pending_zoom_t> pending_zooms;
     bool anim_hook_active = false;
 
+    wf::geometry_t workspace_local_geometry(wf::geometry_t g) const
+    {
+        const auto og = output->get_relative_geometry();
+        if (og.width <= 0 || og.height <= 0)
+        {
+            return g;
+        }
+        const double cx = g.x + g.width * 0.5;
+        const double cy = g.y + g.height * 0.5;
+        const int col = int(std::floor(cx / double(og.width)));
+        const int row = int(std::floor(cy / double(og.height)));
+        g.x -= col * og.width;
+        g.y -= row * og.height;
+        return g;
+    }
+
     void clear_pending_zoom(wf::toplevel_view_interface_t *ptr)
     {
         pending_zooms.erase(
             std::remove_if(pending_zooms.begin(), pending_zooms.end(),
                 [ptr] (const pending_zoom_t& p) { return p.view == ptr; }),
             pending_zooms.end());
+    }
+
+    void cancel_active_anim(wayfire_toplevel_view view)
+    {
+        if (!view)
+        {
+            return;
+        }
+        active_anims.erase(
+            std::remove_if(active_anims.begin(), active_anims.end(),
+                [&view] (const std::unique_ptr<fs_anim_t>& a)
+                {
+                    auto v = a->view.lock();
+                    return !v || v.get() == view.get();
+                }),
+            active_anims.end());
+        auto tnode = view->get_transformed_node();
+        if (tnode->get_transformer<wf::scene::view_2d_transformer_t>(FS_TRANSFORMER))
+        {
+            tnode->begin_transform_update();
+            tnode->rem_transformer(FS_TRANSFORMER);
+            tnode->end_transform_update();
+        }
+    }
+
+    bool has_pending_zoom(wf::toplevel_view_interface_t *ptr)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        for (auto it = pending_zooms.begin(); it != pending_zooms.end(); )
+        {
+            if (now - it->armed_at > std::chrono::milliseconds(1500))
+            {
+                it = pending_zooms.erase(it);
+                continue;
+            }
+            if (it->view == ptr)
+            {
+                return true;
+            }
+            ++it;
+        }
+        return false;
     }
 
     void set_pending_zoom(wf::toplevel_view_interface_t *ptr, const wf::geometry_t& g,
@@ -117,17 +177,17 @@ class instance_t : public wf::per_output_plugin_instance_t
     }
 
     // Pops and returns a pending zoom only once the view's size actually changes
-    // (relative to either the armed geometry or ev->old_geometry), ignoring
-    // position-only moves and expiring stale entries after 650 ms.
+    // (relative to either the armed geometry or ev_old_local), ignoring
+    // position-only moves and expiring stale entries after 1500 ms.
     bool take_pending_zoom_if_resized(wf::toplevel_view_interface_t *ptr,
-                                      const wf::geometry_t& ev_old,
-                                      const wf::geometry_t& new_g,
+                                      const wf::geometry_t& ev_old_local,
+                                      const wf::geometry_t& new_local,
                                       pending_zoom_t& out)
     {
         const auto now = std::chrono::steady_clock::now();
         for (auto it = pending_zooms.begin(); it != pending_zooms.end(); )
         {
-            if (now - it->armed_at > std::chrono::milliseconds(650))
+            if (now - it->armed_at > std::chrono::milliseconds(1500))
             {
                 it = pending_zooms.erase(it);
                 continue;
@@ -135,13 +195,13 @@ class instance_t : public wf::per_output_plugin_instance_t
             if (it->view == ptr)
             {
                 const bool changed_from_armed = (it->geom.width > 0 && it->geom.height > 0 &&
-                    (new_g.width != it->geom.width || new_g.height != it->geom.height));
-                const bool changed_from_ev = (ev_old.width > 0 && ev_old.height > 0 &&
-                    (new_g.width != ev_old.width || new_g.height != ev_old.height));
+                    (new_local.width != it->geom.width || new_local.height != it->geom.height));
+                const bool changed_from_ev = (ev_old_local.width > 0 && ev_old_local.height > 0 &&
+                    (new_local.width != ev_old_local.width || new_local.height != ev_old_local.height));
                 if (changed_from_armed || changed_from_ev)
                 {
                     out = *it;
-                    out.geom = changed_from_armed ? it->geom : ev_old;
+                    out.geom = changed_from_armed ? it->geom : ev_old_local;
                     pending_zooms.erase(it);
                     return true;
                 }
@@ -163,7 +223,8 @@ class instance_t : public wf::per_output_plugin_instance_t
                 it = active_anims.erase(it);
                 continue;
             }
-            auto tr = view->get_transformed_node()->get_transformer<wf::scene::view_2d_transformer_t>(FS_TRANSFORMER);
+            auto tnode = view->get_transformed_node();
+            auto tr = tnode->get_transformer<wf::scene::view_2d_transformer_t>(FS_TRANSFORMER);
             if (!tr)
             {
                 it = active_anims.erase(it);
@@ -175,19 +236,24 @@ class instance_t : public wf::per_output_plugin_instance_t
             const double tx = (*it)->start_tx * (1.0 - t);
             const double ty = (*it)->start_ty * (1.0 - t);
             const double a = (*it)->start_alpha + (1.0 - (*it)->start_alpha) * t;
+            tnode->begin_transform_update();
             tr->scale_x = float(sx);
             tr->scale_y = float(sy);
             tr->translation_x = float(tx);
             tr->translation_y = float(ty);
             tr->alpha = float(a);
-            view->damage();
-            if ((*it)->progress.running())
+            const bool running = (*it)->progress.running();
+            if (!running)
+            {
+                tnode->rem_transformer(FS_TRANSFORMER);
+            }
+            tnode->end_transform_update();
+            if (running)
             {
                 any = true;
                 ++it;
             } else
             {
-                view->get_transformed_node()->rem_transformer(FS_TRANSFORMER);
                 it = active_anims.erase(it);
             }
         }
@@ -220,14 +286,17 @@ class instance_t : public wf::per_output_plugin_instance_t
         const double tx = old_cx - new_cx;
         const double ty = old_cy - new_cy;
 
-        view->get_transformed_node()->rem_transformer(FS_TRANSFORMER);
+        auto tnode = view->get_transformed_node();
         auto tr = std::make_shared<wf::scene::view_2d_transformer_t>(view);
         tr->scale_x = float(sx);
         tr->scale_y = float(sy);
         tr->translation_x = float(tx);
         tr->translation_y = float(ty);
         tr->alpha = float(start_alpha);
-        view->get_transformed_node()->add_transformer(tr, wf::TRANSFORMER_HIGHLEVEL, FS_TRANSFORMER);
+        tnode->begin_transform_update();
+        tnode->rem_transformer(FS_TRANSFORMER);
+        tnode->add_transformer(tr, wf::TRANSFORMER_2D, FS_TRANSFORMER);
+        tnode->end_transform_update();
 
         auto anim = std::make_unique<fs_anim_t>(
             duration_ms,
@@ -249,60 +318,83 @@ class instance_t : public wf::per_output_plugin_instance_t
         output->render->schedule_redraw();
     }
 
-    void start_fade_scale(wayfire_toplevel_view view, bool entering)
-    {
-        if (!view || !view->is_mapped())
-        {
-            return;
-        }
-        view->get_transformed_node()->rem_transformer(FS_TRANSFORMER);
-        auto tr = std::make_shared<wf::scene::view_2d_transformer_t>(view);
-        const double start_scale = entering ? 0.88 : 1.05;
-        const double start_alpha = entering ? 0.45 : 0.65;
-        tr->scale_x = float(start_scale);
-        tr->scale_y = float(start_scale);
-        tr->alpha = float(start_alpha);
-        view->get_transformed_node()->add_transformer(tr, wf::TRANSFORMER_HIGHLEVEL, FS_TRANSFORMER);
-
-        auto anim = std::make_unique<fs_anim_t>(600);
-        anim->view = view->weak_from_this();
-        anim->start_scale_x = start_scale;
-        anim->start_scale_y = start_scale;
-        anim->start_alpha = start_alpha;
-        anim->progress.animate(0.0, 1.0);
-        active_anims.push_back(std::move(anim));
-        if (!anim_hook_active)
-        {
-            output->render->add_effect(&step_fs_anims, wf::OUTPUT_EFFECT_PRE);
-            anim_hook_active = true;
-        }
-        output->render->schedule_redraw();
-    }
-
     wf::signal::connection_t<wf::view_geometry_changed_signal> on_geom_changed =
         [=] (wf::view_geometry_changed_signal *ev)
     {
         if (!ev->view || ev->view->get_output() != output)
             return;
-        const wf::geometry_t new_g = ev->view->get_geometry();
+        const wf::geometry_t old_local = workspace_local_geometry(ev->old_geometry);
+        const wf::geometry_t new_local = workspace_local_geometry(ev->view->get_geometry());
         pending_zoom_t pz;
-        if (take_pending_zoom_if_resized(ev->view.get(), ev->old_geometry, new_g, pz))
+        if (take_pending_zoom_if_resized(ev->view.get(), old_local, new_local, pz))
         {
-            if (pz.geom.width > 0 && pz.geom.height > 0 && new_g.width > 0 && new_g.height > 0)
+            if (pz.geom.width > 0 && pz.geom.height > 0 && new_local.width > 0 && new_local.height > 0)
             {
-                start_zoom_rect(ev->view, pz.geom, new_g, pz.duration_ms, pz.start_alpha, pz.linear);
+                start_zoom_rect(ev->view, pz.geom, new_local, pz.duration_ms, pz.start_alpha, pz.linear);
             }
         }
     };
 
-    wf::signal::connection_t<wf::view_tiled_signal> on_tiled =
-        [=] (wf::view_tiled_signal *ev)
+    wf::signal::connection_t<wf::view_tile_request_signal> on_tile_request =
+        [=] (wf::view_tile_request_signal *ev)
     {
         if (!ev->view || ev->view->get_output() != output || ev->view->pending_fullscreen())
             return;
-        if (ev->old_edges == ev->new_edges)
+        if (ev->edges == ev->view->toplevel()->current().tiled_edges)
             return;
-        set_pending_zoom(ev->view.get(), ev->view->get_geometry());
+        set_pending_zoom(ev->view.get(), workspace_local_geometry(ev->view->get_geometry()), 260, 1.0, true);
+    };
+
+    wf::signal::connection_t<wf::view_fullscreen_request_signal> on_fullscreen_request =
+        [=] (wf::view_fullscreen_request_signal *ev)
+    {
+        if (!ev->view || ev->view->get_output() != output)
+            return;
+        if (ev->state == ev->view->toplevel()->current().fullscreen)
+            return;
+        set_pending_zoom(ev->view.get(), workspace_local_geometry(ev->view->get_geometry()),
+            ev->state ? 500 : 480, 1.0, false);
+    };
+
+    wf::signal::connection_t<wf::txn::new_transaction_signal> on_new_tx =
+        [=] (wf::txn::new_transaction_signal *ev)
+    {
+        if (!ev->tx)
+            return;
+        auto views = output->wset()->get_views(wf::WSET_MAPPED_ONLY);
+        for (const auto& obj : ev->tx->get_objects())
+        {
+            for (const auto& v : views)
+            {
+                if (v->toplevel().get() != obj.get())
+                    continue;
+                if (!has_pending_zoom(v.get()) &&
+                    v->toplevel()->pending().fullscreen != v->toplevel()->current().fullscreen)
+                {
+                    set_pending_zoom(v.get(), workspace_local_geometry(v->get_geometry()),
+                        v->toplevel()->pending().fullscreen ? 500 : 480, 1.0, false);
+                }
+                break;
+            }
+        }
+    };
+
+    wf::signal::connection_t<wf::view_move_request_signal> on_move_request =
+        [=] (wf::view_move_request_signal *ev)
+    {
+        if (!ev->view || ev->view->get_output() != output)
+            return;
+        clear_pending_zoom(ev->view.get());
+        cancel_active_anim(ev->view);
+    };
+
+    wf::signal::connection_t<wf::view_resize_request_signal> on_resize_request =
+        [=] (wf::view_resize_request_signal *ev)
+    {
+        if (!ev->view || ev->view->get_output() != output)
+            return;
+        clear_pending_zoom(ev->view.get());
+        cancel_active_anim(ev->view);
     };
 
     wf::option_wrapper_t<int> columns{"core/vwidth"};
@@ -584,11 +676,9 @@ class instance_t : public wf::per_output_plugin_instance_t
             }
         }
 
-        const wf::geometry_t pre_fs_g = view->get_geometry();
         const wf::point_t target{insert_at, 0};
         wset->move_to_workspace(view, target);
         wset->request_workspace(target);
-        set_pending_zoom(view.get(), pre_fs_g, 550, 1.0, false);
         notify_changed();
     }
 
@@ -613,7 +703,6 @@ class instance_t : public wf::per_output_plugin_instance_t
         }
 
         const bool was_there = (wset->get_current_workspace().x == index);
-        const wf::geometry_t fs_g = view ? view->get_geometry() : wf::geometry_t{0, 0, 0, 0};
         if (view && (home_before >= 0))
         {
             wset->move_to_workspace(view, {home_before, 0});
@@ -625,10 +714,6 @@ class instance_t : public wf::per_output_plugin_instance_t
         {
             pending_collapse_col = index;
             wset->request_workspace({home_before, 0});
-            if (view)
-            {
-                set_pending_zoom(view.get(), fs_g, 500, 1.0, false);
-            }
             fit_timer.set_timeout(550, [=] () { finish_collapse(); });
             notify_changed();
         } else
@@ -868,7 +953,11 @@ class instance_t : public wf::per_output_plugin_instance_t
         output->connect(&on_unmapped);
         output->connect(&on_workspace_changed);
         output->connect(&on_geom_changed);
-        output->connect(&on_tiled);
+        output->connect(&on_tile_request);
+        output->connect(&on_fullscreen_request);
+        output->connect(&on_move_request);
+        output->connect(&on_resize_request);
+        wf::get_core().tx_manager->connect(&on_new_tx);
         columns.set_callback([=] ()
         {
             sync_normal_count(true);
@@ -887,7 +976,11 @@ class instance_t : public wf::per_output_plugin_instance_t
     void fini() override
     {
         fit_timer.disconnect();
-        on_tiled.disconnect();
+        on_new_tx.disconnect();
+        on_resize_request.disconnect();
+        on_move_request.disconnect();
+        on_fullscreen_request.disconnect();
+        on_tile_request.disconnect();
         on_geom_changed.disconnect();
         on_workspace_changed.disconnect();
         on_fullscreen.disconnect();
