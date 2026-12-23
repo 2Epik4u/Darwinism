@@ -98,6 +98,7 @@ class instance_t : public wf::per_output_plugin_instance_t
     }
 
     const std::string FS_TRANSFORMER = "fullscreen-spaces-fade-scale";
+    const std::string FS_HIDE_TRANSFORMER = "fullscreen-spaces-hide";
     struct fs_anim_t
     {
         std::weak_ptr<wf::toplevel_view_interface_t> view;
@@ -115,11 +116,14 @@ class instance_t : public wf::per_output_plugin_instance_t
     };
     struct fs_overlay_anim_t
     {
+        std::weak_ptr<wf::toplevel_view_interface_t> view;
         std::shared_ptr<wf::auxilliary_buffer_t> snapshot;
+        std::shared_ptr<wf::auxilliary_buffer_t> new_snapshot;
         wf::geometry_t old_local{0, 0, 0, 0};
         wf::geometry_t new_local{0, 0, 0, 0};
         wf::animation::simple_animation_t progress;
         double progress_val = 0.0;
+        bool refreshed = false;
         explicit fs_overlay_anim_t(int ms)
             : progress(wf::create_option<wf::animation_description_t>(
                 wf::animation_description_t{
@@ -128,6 +132,29 @@ class instance_t : public wf::per_output_plugin_instance_t
                     "cubic-bezier 0.3 0.525 0.25 1.0"}))
         {}
     };
+
+    void set_view_hidden(const wayfire_toplevel_view& view, bool hidden) const
+    {
+        if (!view)
+        {
+            return;
+        }
+        auto tnode = view->get_transformed_node();
+        auto existing = tnode->get_transformer<wf::scene::view_2d_transformer_t>(FS_HIDE_TRANSFORMER);
+        if (hidden && !existing)
+        {
+            auto tr = std::make_shared<wf::scene::view_2d_transformer_t>(view);
+            tr->alpha = 0.0f;
+            tnode->begin_transform_update();
+            tnode->add_transformer(tr, wf::TRANSFORMER_HIGHLEVEL, FS_HIDE_TRANSFORMER);
+            tnode->end_transform_update();
+        } else if (!hidden && existing)
+        {
+            tnode->begin_transform_update();
+            tnode->rem_transformer(FS_HIDE_TRANSFORMER);
+            tnode->end_transform_update();
+        }
+    }
     struct pending_zoom_t
     {
         wf::toplevel_view_interface_t *view;
@@ -315,26 +342,39 @@ class instance_t : public wf::per_output_plugin_instance_t
         const wf::render_target_t target = pass->get_target();
         for (const auto& ov : active_overlays)
         {
-            if (!ov->snapshot || !ov->snapshot->get_buffer())
+            const bool has_old = ov->snapshot && ov->snapshot->get_buffer();
+            const bool has_new = ov->new_snapshot && ov->new_snapshot->get_buffer();
+            if (!has_old && !has_new)
             {
                 continue;
             }
             const double t = std::clamp(ov->progress_val, 0.0, 1.0);
-            const float alpha = float(std::clamp(1.0 - std::pow(t, 1.35), 0.0, 1.0));
-            if (alpha <= 0.001f)
-            {
-                continue;
-            }
+            const double cross_t = std::clamp(t / 0.72, 0.0, 1.0);
             const wf::geometry_t draw_g{
                 target.geometry.x + ov->old_local.x + (ov->new_local.x - ov->old_local.x) * t,
                 target.geometry.y + ov->old_local.y + (ov->new_local.y - ov->old_local.y) * t,
                 std::max(1.0, ov->old_local.width + (ov->new_local.width - ov->old_local.width) * t),
                 std::max(1.0, ov->old_local.height + (ov->new_local.height - ov->old_local.height) * t),
             };
-            auto tex = wf::texture_t::from_buffer(
-                ov->snapshot->get_buffer(), ov->snapshot->get_texture());
             wf::regionf_t dmg{draw_g};
-            pass->add_texture(tex, target, draw_g, dmg, alpha);
+            if (has_new)
+            {
+                // Draw the scaled new window underneath at full opacity so the
+                // detached window stays solid during the cross-dissolve.
+                auto new_tex = wf::texture_t::from_buffer(
+                    ov->new_snapshot->get_buffer(), ov->new_snapshot->get_texture());
+                pass->add_texture(new_tex, target, draw_g, dmg, has_old ? 1.0f : float(cross_t));
+            }
+            if (has_old)
+            {
+                const float old_alpha = has_new ? float(1.0 - cross_t) : float(1.0 - std::pow(t, 1.35));
+                if (old_alpha > 0.001f)
+                {
+                    auto old_tex = wf::texture_t::from_buffer(
+                        ov->snapshot->get_buffer(), ov->snapshot->get_texture());
+                    pass->add_texture(old_tex, target, draw_g, dmg, old_alpha);
+                }
+            }
         }
     };
 
@@ -388,6 +428,19 @@ class instance_t : public wf::per_output_plugin_instance_t
         for (auto it = active_overlays.begin(); it != active_overlays.end(); )
         {
             (*it)->progress_val = double((*it)->progress);
+            // Refresh the new-state snapshot once early in case the client
+            // finished painting a frame after its initial geometry commit.
+            if (!(*it)->refreshed && (*it)->progress_val >= 0.12)
+            {
+                (*it)->refreshed = true;
+                if (auto v = (*it)->view.lock())
+                {
+                    if (auto refreshed_buf = capture_view_snapshot(v))
+                    {
+                        (*it)->new_snapshot = std::move(refreshed_buf);
+                    }
+                }
+            }
             if ((*it)->progress.running())
             {
                 any_overlay = true;
@@ -395,6 +448,10 @@ class instance_t : public wf::per_output_plugin_instance_t
                 ++it;
             } else
             {
+                if (auto v = (*it)->view.lock())
+                {
+                    set_view_hidden(v, false);
+                }
                 it = active_overlays.erase(it);
             }
         }
@@ -432,10 +489,25 @@ class instance_t : public wf::per_output_plugin_instance_t
 
         if (snapshot)
         {
-            // Render the snapshot completely independent of desktops on top of
-            // the sliding workspaces, leaving the real window untouched.
+            // Detach the window from the moving desktops: hide the real view
+            // underneath and scale + cross-dissolve old_snap -> new_snap on
+            // OUTPUT_EFFECT_OVERLAY in front of the sliding workspaces.
+            active_overlays.erase(
+                std::remove_if(active_overlays.begin(), active_overlays.end(),
+                    [&view] (const std::unique_ptr<fs_overlay_anim_t>& o)
+                    {
+                        auto v = o->view.lock();
+                        return !v || v.get() == view.get();
+                    }),
+                active_overlays.end());
+
+            auto new_snap = capture_view_snapshot(view);
+            set_view_hidden(view, true);
+
             auto ov = std::make_unique<fs_overlay_anim_t>(duration_ms);
+            ov->view = view->weak_from_this();
             ov->snapshot = std::move(snapshot);
+            ov->new_snapshot = std::move(new_snap);
             ov->old_local = old_g;
             ov->new_local = new_g;
             ov->progress.animate(0.0, 1.0);
@@ -1162,6 +1234,13 @@ class instance_t : public wf::per_output_plugin_instance_t
         {
             output->render->rem_effect(&step_fs_anims);
             anim_hook_active = false;
+        }
+        for (auto& ov : active_overlays)
+        {
+            if (auto v = ov->view.lock())
+            {
+                set_view_hidden(v, false);
+            }
         }
         active_overlays.clear();
         active_anims.clear();
