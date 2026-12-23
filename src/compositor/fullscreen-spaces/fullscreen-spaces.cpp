@@ -581,7 +581,7 @@ class instance_t : public wf::per_output_plugin_instance_t
         const wf::point_t target{insert_at, 0};
         wset->move_to_workspace(view, target);
         wset->request_workspace(target);
-        set_pending_zoom(view.get(), pre_fs_g, 550, 0.55, false);
+        set_pending_zoom(view.get(), pre_fs_g, 550, 1.0, false);
         notify_changed();
     }
 
@@ -620,7 +620,7 @@ class instance_t : public wf::per_output_plugin_instance_t
             wset->request_workspace({home_before, 0});
             if (view)
             {
-                set_pending_zoom(view.get(), fs_g, 500, 0.7, false);
+                set_pending_zoom(view.get(), fs_g, 500, 1.0, false);
             }
             fit_timer.set_timeout(550, [=] () { finish_collapse(); });
             notify_changed();
