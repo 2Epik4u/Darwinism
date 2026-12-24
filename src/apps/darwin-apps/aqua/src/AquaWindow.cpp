@@ -542,6 +542,86 @@ protected:
     }
 };
 
+class InnerRimOverlay : public QWidget {
+public:
+    explicit InnerRimOverlay(QWidget *frame, bool shadowOn)
+        : QWidget(frame)
+        , m_frame(frame)
+        , m_shadowOn(shadowOn)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAttribute(Qt::WA_TranslucentBackground, true);
+        frame->installEventFilter(this);
+        connect(&Theme::instance(), &Theme::changed, this, [this] {
+            sync();
+            update();
+        });
+        sync();
+    }
+
+protected:
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (o == m_frame && (e->type() == QEvent::Resize || e->type() == QEvent::Show ||
+                             e->type() == QEvent::ChildAdded || e->type() == QEvent::LayoutRequest)) {
+            sync();
+        }
+        return false;
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        if (!m_shadowOn || !Theme::dark() || !Theme::mojave())
+            return;
+        const QWidget *win = window();
+        if (!win || win->isFullScreen())
+            return;
+        const bool active = Theme::isActive(this);
+        const QColor topCol = active ? QColor(255, 255, 255, 0x38) : QColor(255, 255, 255, 0x24);
+        const QColor sideCol = active ? QColor(255, 255, 255, 0x2e) : QColor(255, 255, 255, 0x1c);
+        const QColor botCol = active ? QColor(255, 255, 255, 0x29) : QColor(255, 255, 255, 0x18);
+
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setBrush(Qt::NoBrush);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        constexpr qreal rad = 4.5;
+
+        QPainterPath top;
+        top.moveTo(r.left(), r.top() + rad);
+        top.quadTo(r.topLeft(), QPointF(r.left() + rad, r.top()));
+        top.lineTo(r.right() - rad, r.top());
+        top.quadTo(r.topRight(), QPointF(r.right(), r.top() + rad));
+        p.setPen(QPen(topCol, 1));
+        p.drawPath(top);
+
+        p.setPen(QPen(sideCol, 1));
+        p.drawLine(QPointF(r.left(), r.top() + rad), QPointF(r.left(), r.bottom()));
+        p.drawLine(QPointF(r.right(), r.top() + rad), QPointF(r.right(), r.bottom()));
+
+        p.setPen(QPen(botCol, 1));
+        p.drawLine(QPointF(r.left(), r.bottom()), QPointF(r.right(), r.bottom()));
+    }
+
+private:
+    void sync()
+    {
+        if (!m_frame)
+            return;
+        const bool show = m_shadowOn && Theme::dark() && Theme::mojave() &&
+                          (!window() || !window()->isFullScreen());
+        if (geometry() != m_frame->rect())
+            setGeometry(m_frame->rect());
+        setVisible(show);
+        if (show)
+            raise();
+    }
+
+    QWidget *m_frame;
+    bool m_shadowOn;
+};
+
 class Frame : public QWidget {
 public:
     using QWidget::QWidget;
@@ -615,6 +695,7 @@ Window::Window(QWidget *parent)
     m_central = new QWidget(m_frame);
     m_frameLayout->addWidget(m_central, 1);
     new ResizeGrip(m_frame);
+    new InnerRimOverlay(m_frame, m_shadowOn);
     connect(&Theme::instance(), &Theme::changed, this, [this] {
         m_shadow = QImage();
         update();

@@ -45,6 +45,7 @@
 #include <QMenuBar>
 #include <QMimeData>
 #include <QPainter>
+#include <QPainterPath>
 #include <QProcess>
 #include <QPushButton>
 #include <QScreen>
@@ -66,6 +67,104 @@ namespace {
 using Frame::drawNinePatch;
 using Frame::makeShadow;
 using Frame::shadowMargins;
+
+class InnerRimOverlay : public QWidget {
+public:
+    explicit InnerRimOverlay(QWidget *frame, bool enabled)
+        : QWidget(frame)
+        , m_frame(frame)
+        , m_enabled(enabled)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAttribute(Qt::WA_TranslucentBackground, true);
+        setObjectName(QStringLiteral("darwinismInnerRim"));
+        frame->installEventFilter(this);
+        connect(&Theme::instance(), &Theme::changed, this, [this] {
+            sync();
+            update();
+        });
+        sync();
+    }
+
+    void setEnabledForFrame(bool enabled)
+    {
+        m_enabled = enabled;
+        sync();
+        update();
+    }
+
+protected:
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (o == m_frame && (e->type() == QEvent::Resize || e->type() == QEvent::Show ||
+                             e->type() == QEvent::ChildAdded || e->type() == QEvent::LayoutRequest)) {
+            sync();
+        }
+        return false;
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        if (!m_enabled || !Theme::dark() || !Theme::mojave())
+            return;
+        const QWidget *win = window();
+        if (!win || win->isFullScreen())
+            return;
+        const bool active = win->isActiveWindow();
+        const QColor topCol = active ? QColor(255, 255, 255, 0x38) : QColor(255, 255, 255, 0x24);
+        const QColor sideCol = active ? QColor(255, 255, 255, 0x2e) : QColor(255, 255, 255, 0x1c);
+        const QColor botCol = active ? QColor(255, 255, 255, 0x29) : QColor(255, 255, 255, 0x18);
+
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setBrush(Qt::NoBrush);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        constexpr qreal rad = 4.5;
+
+        // Top line + rounded upper corners
+        QPainterPath top;
+        top.moveTo(r.left(), r.top() + rad);
+        top.quadTo(r.topLeft(), QPointF(r.left() + rad, r.top()));
+        top.lineTo(r.right() - rad, r.top());
+        top.quadTo(r.topRight(), QPointF(r.right(), r.top() + rad));
+        p.setPen(QPen(topCol, 1));
+        p.drawPath(top);
+
+        // Left & right straight edges
+        if (r.bottom() - rad > r.top() + rad) {
+            p.setPen(QPen(sideCol, 1));
+            p.drawLine(QPointF(r.left(), r.top() + rad), QPointF(r.left(), r.bottom() - rad));
+            p.drawLine(QPointF(r.right(), r.top() + rad), QPointF(r.right(), r.bottom() - rad));
+        }
+
+        // Bottom line + rounded lower corners
+        QPainterPath bot;
+        bot.moveTo(r.left(), r.bottom() - rad);
+        bot.quadTo(r.bottomLeft(), QPointF(r.left() + rad, r.bottom()));
+        bot.lineTo(r.right() - rad, r.bottom());
+        bot.quadTo(r.bottomRight(), QPointF(r.right(), r.bottom() - rad));
+        p.setPen(QPen(botCol, 1));
+        p.drawPath(bot);
+    }
+
+private:
+    void sync()
+    {
+        if (!m_frame)
+            return;
+        const bool show = m_enabled && Theme::dark() && Theme::mojave() &&
+                          (!window() || !window()->isFullScreen());
+        if (geometry() != m_frame->rect())
+            setGeometry(m_frame->rect());
+        setVisible(show);
+        if (show)
+            raise();
+    }
+
+    QWidget *m_frame;
+    bool m_enabled;
+};
 
 class LineHandle : public QSplitterHandle {
 public:
@@ -313,6 +412,7 @@ void FinderWindow::buildUi()
     auto *v = new QVBoxLayout(m_frame);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
+    new InnerRimOverlay(m_frame, !m_opts.systemTitleBar && m_opts.shadow);
     m_toolbar = new TitleToolbar(m_frame);
     m_toolbar->setSystemTitleBar(m_opts.systemTitleBar);
     v->addWidget(m_toolbar);
@@ -2776,6 +2876,8 @@ void FinderWindow::updateMargins()
     m_status->setSquareCorners(square);
     if (m_surfaceSet)
         applySurfaceMargins(false);
+    if (auto *w = m_frame->findChild<QWidget *>(QStringLiteral("darwinismInnerRim"), Qt::FindDirectChildrenOnly))
+        static_cast<InnerRimOverlay *>(w)->setEnabledForFrame(!m_opts.systemTitleBar && m_opts.shadow && !full);
     update();
 }
 
