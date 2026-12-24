@@ -17,7 +17,7 @@ fullscreen_spaces = true
 
 # A window dragged to a side takes that half, to a corner that quarter, to
 # the top the whole screen. The distances are in pixels from the edge.
-snap_to_edges = true
+snap_to_edges = false
 snap_distance = 12
 snap_corner_distance = 60
 # Held, lets a window be moved (main button) or resized (secondary button)
