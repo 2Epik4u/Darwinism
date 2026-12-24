@@ -740,6 +740,13 @@ static QImage darkVersion(const QImage &src)
 void fullscreenButton(QPainter &p, const QRectF &r, bool dark)
 {
     static QIcon icons[2];
+    static QString cachedDir;
+    const QString curDir = Theme::themeDirectory();
+    if (curDir != cachedDir) {
+        icons[0] = QIcon();
+        icons[1] = QIcon();
+        cachedDir = curDir;
+    }
     QIcon &icon = icons[dark ? 1 : 0];
     if (icon.isNull()) {
         for (const QString &rel : {QStringLiteral("finder/caption/fullscreen.png"),
@@ -761,10 +768,56 @@ void fullscreenButton(QPainter &p, const QRectF &r, bool dark)
     if (!icon.isNull())
         icon.paint(&p, QRect(qRound(r.x()), qRound(r.y()), 15, 16));
     else {
-        p.setPen(QPen(dark ? QColor(200, 200, 200) : QColor(80, 80, 80), 1.3));
-        p.drawLine(r.center() + QPointF(-3, 3), r.center() + QPointF(3, -3));
-        p.drawLine(r.center() + QPointF(0, -3), r.center() + QPointF(3, -3));
-        p.drawLine(r.center() + QPointF(3, -3), r.center() + QPointF(3, 0));
+        const QPointF c = r.center();
+        const qreal s = 4.4;
+        const qreal head = 3.9;
+        const QColor col = dark ? QColor(200, 200, 200) : QColor(78, 78, 78);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(col);
+        QPolygonF tr;
+        tr << c + QPointF(s, -s) << c + QPointF(s - head, -s) << c + QPointF(s, -s + head);
+        QPolygonF bl;
+        bl << c + QPointF(-s, s) << c + QPointF(-s + head, s) << c + QPointF(-s, s - head);
+        p.drawPolygon(tr);
+        p.drawPolygon(bl);
+        QPen pen(col, 1.35);
+        pen.setCapStyle(Qt::RoundCap);
+        p.setPen(pen);
+        p.drawLine(c + QPointF(s * 0.56, -s * 0.56), c + QPointF(s * 0.14, -s * 0.14));
+        p.drawLine(c + QPointF(-s * 0.56, s * 0.56), c + QPointF(-s * 0.14, s * 0.14));
+    }
+    p.restore();
+}
+
+static void drawVectorTrafficLight(QPainter &p, const QRectF &r, Light which, bool active, bool symbol, bool pressed,
+                                   bool disabled)
+{
+    static const QColor fills[3] = {QColor(255, 95, 87), QColor(254, 188, 46), QColor(40, 200, 64)};
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    QColor fill = (active || symbol) && !disabled ? fills[int(which)] : Theme::dark() ? QColor(78, 78, 82) : QColor(221, 221, 221);
+    if (pressed)
+        fill = fill.darker(125);
+    p.setPen(QPen(fill.darker(118), 0.6));
+    p.setBrush(fill);
+    p.drawEllipse(r.adjusted(0.3, 0.3, -0.3, -0.3));
+    if (symbol && !disabled) {
+        const QPointF m = r.center();
+        QPen pen(QColor(0, 0, 0, 150), 1.1);
+        pen.setCapStyle(Qt::RoundCap);
+        p.setPen(pen);
+        p.setBrush(QColor(0, 0, 0, 150));
+        if (which == Light(0)) {
+            p.drawLine(m + QPointF(-2.4, -2.4), m + QPointF(2.4, 2.4));
+            p.drawLine(m + QPointF(2.4, -2.4), m + QPointF(-2.4, 2.4));
+        } else if (which == Light(1)) {
+            p.drawLine(m + QPointF(-3, 0), m + QPointF(3, 0));
+        } else {
+            p.setPen(Qt::NoPen);
+            p.drawPolygon(QPolygonF({m + QPointF(-3, -3), m + QPointF(1, -3), m + QPointF(-3, 1)}));
+            p.drawPolygon(QPolygonF({m + QPointF(3, 3), m + QPointF(-1, 3), m + QPointF(3, -1)}));
+        }
     }
     p.restore();
 }
@@ -772,33 +825,7 @@ void fullscreenButton(QPainter &p, const QRectF &r, bool dark)
 void trafficLight(QPainter &p, const QRectF &r, Light which, bool active, bool symbol, bool pressed, bool disabled)
 {
     if (Theme::mojave() || Theme::plain()) {
-        static const QColor fills[3] = {QColor(255, 95, 87), QColor(254, 188, 46), QColor(40, 200, 64)};
-        p.save();
-        p.setRenderHint(QPainter::Antialiasing, true);
-        QColor fill = (active || symbol) && !disabled ? fills[int(which)] : Theme::dark() ? QColor(78, 78, 82) : QColor(221, 221, 221);
-        if (pressed)
-            fill = fill.darker(125);
-        p.setPen(QPen(fill.darker(118), 0.6));
-        p.setBrush(fill);
-        p.drawEllipse(r.adjusted(0.3, 0.3, -0.3, -0.3));
-        if (symbol && !disabled) {
-            const QPointF m = r.center();
-            QPen pen(QColor(0, 0, 0, 150), 1.1);
-            pen.setCapStyle(Qt::RoundCap);
-            p.setPen(pen);
-            p.setBrush(QColor(0, 0, 0, 150));
-            if (which == Light(0)) {
-                p.drawLine(m + QPointF(-2.4, -2.4), m + QPointF(2.4, 2.4));
-                p.drawLine(m + QPointF(2.4, -2.4), m + QPointF(-2.4, 2.4));
-            } else if (which == Light(1)) {
-                p.drawLine(m + QPointF(-3, 0), m + QPointF(3, 0));
-            } else {
-                p.setPen(Qt::NoPen);
-                p.drawPolygon(QPolygonF({m + QPointF(-3, -3), m + QPointF(1, -3), m + QPointF(-3, 1)}));
-                p.drawPolygon(QPolygonF({m + QPointF(3, 3), m + QPointF(-1, 3), m + QPointF(3, -1)}));
-            }
-        }
-        p.restore();
+        drawVectorTrafficLight(p, r, which, active, symbol, pressed, disabled);
         return;
     }
     static const char *const names[3] = {"close", "minimize", "maximize"};
@@ -807,22 +834,35 @@ void trafficLight(QPainter &p, const QRectF &r, Light which, bool active, bool s
     const bool darkSet = Theme::dark();
     const QString file = darkSet ? QStringLiteral("dark/") + key : key;
     static QHash<QString, QIcon> cache;
+    static QString cachedDir;
+    const QString curDir = Theme::themeDirectory();
+    if (curDir != cachedDir) {
+        cache.clear();
+        cachedDir = curDir;
+    }
     auto it = cache.constFind(file);
-    if (it == cache.constEnd()) {
-        QIcon icon;
+    QIcon icon;
+    if (it != cache.constEnd()) {
+        icon = *it;
+    } else {
         const QString p1 = Theme::assetPath(QStringLiteral("finder/caption/%1.png").arg(file));
         const QString p2 = Theme::assetPath(QStringLiteral("finder/caption/%1@2x.png").arg(file));
         if (!p1.isEmpty())
             icon.addFile(p1, QSize(16, 16));
         if (!p2.isEmpty())
             icon.addFile(p2, QSize(32, 32));
-        it = cache.insert(file, icon);
+        if (!icon.isNull())
+            cache.insert(file, icon);
+    }
+    if (icon.isNull()) {
+        drawVectorTrafficLight(p, r, which, active, symbol, pressed, disabled);
+        return;
     }
     const qreal scale = r.width() / 12.0;
     const QRectF box(r.left() - 2 * scale, r.top() - 2 * scale, 16 * scale, 16 * scale);
     p.save();
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    it->paint(&p, box.toRect());
+    icon.paint(&p, box.toRect());
     p.restore();
 }
 

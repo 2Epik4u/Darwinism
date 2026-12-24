@@ -11,6 +11,17 @@
 #include <QStandardPaths>
 #include <QStyleHints>
 
+static QString messagesShellSettingsPath()
+{
+    QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    if (cfgPath.isEmpty()) {
+        const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        if (!runtimeDir.isEmpty())
+            cfgPath = runtimeDir + QStringLiteral("/darwinism/shell.json");
+    }
+    return cfgPath;
+}
+
 Style &Style::instance()
 {
     static Style s;
@@ -29,7 +40,7 @@ Style::Style()
                 m_family = f;
         }
         if (m_family.isEmpty()) {
-            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+            const QString cfgPath = messagesShellSettingsPath();
             QFile cfg(cfgPath);
             if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
                 const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
@@ -309,7 +320,7 @@ QString Style::menuStyleSheet() const
 
 static QJsonObject messagesShellSettings()
 {
-    const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    const QString cfgPath = messagesShellSettingsPath();
     if (cfgPath.isEmpty())
         return {};
     QFile f(cfgPath);

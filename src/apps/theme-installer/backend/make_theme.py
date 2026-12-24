@@ -322,13 +322,38 @@ def write_fullscreen_button_pictures(images_dir, picture_size):
         draw = ImageDraw.Draw(canvas)
         cw, ch = canvas.size
         cx, cy = cw * 0.5, ch * 0.5
-        s = min(cw, ch) * 0.25
-        # Top-right and bottom-left opposing diagonal arrows.
-        draw.polygon([(cx + s, cy - s), (cx + s * 0.1, cy - s), (cx + s, cy - s * 0.1)], fill=rgba)
-        draw.polygon([(cx - s, cy + s), (cx - s * 0.1, cy + s), (cx - s, cy + s * 0.1)], fill=rgba)
-        lw = max(2, round(min(cw, ch) * 0.08))
-        draw.line([(cx + s * 0.55, cy - s * 0.55), (cx + s * 0.12, cy - s * 0.12)], fill=rgba, width=lw)
-        draw.line([(cx - s * 0.55, cy + s * 0.55), (cx - s * 0.12, cy + s * 0.12)], fill=rgba, width=lw)
+        s = min(cw, ch) * 0.34
+        head = s * 0.92
+        shaft = s * 0.28
+        # Top-right and bottom-left opposing diagonal arrows (OS X 10.7-10.9 style).
+        # Draw each arrow as a single smooth polygon (head + short stem).
+        d = shaft * 0.5 * (2 ** 0.5)
+        tx, ty = cx + s, cy - s
+        gap = s * 0.16
+        # Top-right arrow polygon
+        draw.polygon([
+            (tx, ty),
+            (tx - head, ty),
+            (tx - head * 0.5 - d * 0.5, ty + head * 0.5 - d * 0.5),
+            (cx + gap - d * 0.5, cy - gap - d * 0.5),
+            (cx + gap + d * 0.5, cy - gap + d * 0.5),
+            (tx - head * 0.5 + d * 0.5, ty + head * 0.5 + d * 0.5),
+            (tx, ty + head),
+        ], fill=rgba)
+        # Bottom-left arrow polygon (symmetric around cx, cy)
+        bx, by = cx - s, cy + s
+        draw.polygon([
+            (bx, by),
+            (bx + head, by),
+            (bx + head * 0.5 + d * 0.5, by - head * 0.5 + d * 0.5),
+            (cx - gap + d * 0.5, cy + gap + d * 0.5),
+            (cx - gap - d * 0.5, cy + gap - d * 0.5),
+            (bx + head * 0.5 - d * 0.5, by - head * 0.5 - d * 0.5),
+            (bx, by - head),
+        ], fill=rgba)
+        r_cap = shaft * 0.5
+        for px_c, py_c in ((cx + gap, cy - gap), (cx - gap, cy + gap)):
+            draw.ellipse([px_c - r_cap, py_c - r_cap, px_c + r_cap, py_c + r_cap], fill=rgba)
         canvas.resize((w * 2, h * 2), Image.LANCZOS).save(images_dir / f"fullscreen-{state}@2x.png")
         canvas.resize((w, h), Image.LANCZOS).save(images_dir / f"fullscreen-{state}.png")
 

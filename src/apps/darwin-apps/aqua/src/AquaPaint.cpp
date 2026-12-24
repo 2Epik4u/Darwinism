@@ -245,68 +245,102 @@ void textured(QPainter &p, const QRectF &r, qreal radius, bool pressed, bool on)
 static QIcon captionIcon(const QString &name)
 {
     static QHash<QString, QIcon> cache;
-    auto it = cache.constFind(name);
-    if (it == cache.constEnd()) {
-        QIcon icon;
-        const QString base = QStringLiteral("aqua/caption/") + name;
-        const QString p1 = Theme::assetPath(base + QStringLiteral(".png"));
-        const QString p2 = Theme::assetPath(base + QStringLiteral("@2x.png"));
-        QImage one = p1.isEmpty() ? QImage() : QImage(p1);
-        QImage two = p2.isEmpty() ? QImage() : QImage(p2);
-        if (!one.isNull())
-            icon.addPixmap(QPixmap::fromImage(one));
-        if (!two.isNull()) {
-            QPixmap pm = QPixmap::fromImage(two);
-            pm.setDevicePixelRatio(2);
-            icon.addPixmap(pm);
-        }
-        it = cache.insert(name, icon);
+    static QString cachedDir;
+    const QString curDir = Theme::themeDirectory();
+    if (curDir != cachedDir) {
+        cache.clear();
+        cachedDir = curDir;
     }
-    return *it;
+    auto it = cache.constFind(name);
+    if (it != cache.constEnd())
+        return *it;
+    QIcon icon;
+    const QString base = QStringLiteral("aqua/caption/") + name;
+    const QString p1 = Theme::assetPath(base + QStringLiteral(".png"));
+    const QString p2 = Theme::assetPath(base + QStringLiteral("@2x.png"));
+    QImage one = p1.isEmpty() ? QImage() : QImage(p1);
+    QImage two = p2.isEmpty() ? QImage() : QImage(p2);
+    if (!one.isNull())
+        icon.addPixmap(QPixmap::fromImage(one));
+    if (!two.isNull()) {
+        QPixmap pm = QPixmap::fromImage(two);
+        pm.setDevicePixelRatio(2);
+        icon.addPixmap(pm);
+    }
+    if (!icon.isNull())
+        cache.insert(name, icon);
+    return icon;
+}
+
+static void drawDoubleArrowFullscreen(QPainter &p, const QRectF &r, const QColor &col)
+{
+    const QPointF c = r.center();
+    const qreal s = qMin(r.width(), r.height()) * 0.28;
+    const qreal head = s * 0.92;
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(col);
+    QPolygonF tr;
+    tr << c + QPointF(s, -s) << c + QPointF(s - head, -s) << c + QPointF(s, -s + head);
+    QPolygonF bl;
+    bl << c + QPointF(-s, s) << c + QPointF(-s + head, s) << c + QPointF(-s, s - head);
+    p.drawPolygon(tr);
+    p.drawPolygon(bl);
+    QPen pen(col, qMax(1.2, s * 0.30));
+    pen.setCapStyle(Qt::RoundCap);
+    p.setPen(pen);
+    p.drawLine(c + QPointF(s * 0.56, -s * 0.56), c + QPointF(s * 0.14, -s * 0.14));
+    p.drawLine(c + QPointF(-s * 0.56, s * 0.56), c + QPointF(-s * 0.14, s * 0.14));
+}
+
+static void drawVectorTrafficLight(QPainter &p, const QRectF &r, int which, bool active, bool hover, bool pressed,
+                                   bool dirty, bool disabled)
+{
+    static const QColor fills[3] = {QColor(255, 95, 87), QColor(254, 188, 46), QColor(40, 200, 64)};
+    static const QColor rims[3] = {QColor(224, 68, 62), QColor(222, 161, 35), QColor(29, 173, 43)};
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const int i = qBound(0, which, 2);
+    QColor fill = fills[i], rim = rims[i];
+    if (disabled || !active) {
+        fill = Theme::dark() ? QColor(77, 77, 80) : QColor(221, 221, 221);
+        rim = Theme::dark() ? QColor(66, 66, 69) : QColor(204, 204, 204);
+    }
+    if (pressed)
+        fill = fill.darker(125);
+    p.setPen(QPen(rim, 0.6));
+    p.setBrush(fill);
+    p.drawEllipse(r.adjusted(0.3, 0.3, -0.3, -0.3));
+    if (hover && !disabled) {
+        const QPointF ctr = r.center();
+        const qreal k = r.width() / 12.0;
+        p.setPen(QPen(QColor(0, 0, 0, 150), 1.1 * k, Qt::SolidLine, Qt::RoundCap));
+        p.setBrush(QColor(0, 0, 0, 150));
+        if (i == 0) {
+            p.drawLine(ctr + QPointF(-2.6, -2.6) * k, ctr + QPointF(2.6, 2.6) * k);
+            p.drawLine(ctr + QPointF(-2.6, 2.6) * k, ctr + QPointF(2.6, -2.6) * k);
+        } else if (i == 1) {
+            p.drawLine(ctr + QPointF(-3.3, 0) * k, ctr + QPointF(3.3, 0) * k);
+        } else {
+            p.setPen(Qt::NoPen);
+            QPolygonF a, b2;
+            a << ctr + QPointF(-3.2, -3.2) * k << ctr + QPointF(1.2, -3.2) * k << ctr + QPointF(-3.2, 1.2) * k;
+            b2 << ctr + QPointF(3.2, 3.2) * k << ctr + QPointF(-1.2, 3.2) * k << ctr + QPointF(3.2, -1.2) * k;
+            p.drawPolygon(a);
+            p.drawPolygon(b2);
+        }
+    } else if (dirty && i == 0) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 120));
+        p.drawEllipse(r.center(), r.width() * 0.16, r.width() * 0.16);
+    }
+    p.restore();
 }
 
 void trafficLight(QPainter &p, const QRectF &r, int which, bool active, bool hover, bool pressed, bool dirty, bool disabled)
 {
-    if (Theme::mojave()) {
-        static const QColor fills[3] = {QColor(255, 95, 87), QColor(254, 188, 46), QColor(40, 200, 64)};
-        static const QColor rims[3] = {QColor(224, 68, 62), QColor(222, 161, 35), QColor(29, 173, 43)};
-        p.save();
-        p.setRenderHint(QPainter::Antialiasing, true);
-        const int i = qBound(0, which, 2);
-        QColor fill = fills[i], rim = rims[i];
-        if (disabled || !active) {
-            fill = Theme::dark() ? QColor(77, 77, 80) : QColor(221, 221, 221);
-            rim = Theme::dark() ? QColor(66, 66, 69) : QColor(204, 204, 204);
-        }
-        if (pressed)
-            fill = fill.darker(125);
-        p.setPen(QPen(rim, 0.6));
-        p.setBrush(fill);
-        p.drawEllipse(r.adjusted(0.3, 0.3, -0.3, -0.3));
-        if (hover && !disabled) {
-            const QPointF ctr = r.center();
-            const qreal k = r.width() / 12.0;
-            p.setPen(QPen(QColor(0, 0, 0, 150), 1.1 * k, Qt::SolidLine, Qt::RoundCap));
-            p.setBrush(QColor(0, 0, 0, 150));
-            if (i == 0) {
-                p.drawLine(ctr + QPointF(-2.6, -2.6) * k, ctr + QPointF(2.6, 2.6) * k);
-                p.drawLine(ctr + QPointF(-2.6, 2.6) * k, ctr + QPointF(2.6, -2.6) * k);
-            } else if (i == 1) {
-                p.drawLine(ctr + QPointF(-3.3, 0) * k, ctr + QPointF(3.3, 0) * k);
-            } else {
-                p.setPen(Qt::NoPen);
-                QPolygonF a, b2;
-                a << ctr + QPointF(-3.2, -3.2) * k << ctr + QPointF(1.2, -3.2) * k << ctr + QPointF(-3.2, 1.2) * k;
-                b2 << ctr + QPointF(3.2, 3.2) * k << ctr + QPointF(-1.2, 3.2) * k << ctr + QPointF(3.2, -1.2) * k;
-                p.drawPolygon(a);
-                p.drawPolygon(b2);
-            }
-        } else if (dirty && i == 0) {
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(0, 0, 0, 120));
-            p.drawEllipse(r.center(), r.width() * 0.16, r.width() * 0.16);
-        }
-        p.restore();
+    if (Theme::mojave() || Theme::plain()) {
+        drawVectorTrafficLight(p, r, which, active, hover, pressed, dirty, disabled);
         return;
     }
     static const char *const names[3] = {"close", "minimize", "maximize"};
@@ -314,12 +348,17 @@ void trafficLight(QPainter &p, const QRectF &r, int which, bool active, bool hov
     QString name = QStringLiteral("%1-%2").arg(QLatin1String(names[qBound(0, which, 2)]), QLatin1String(state));
     if (Theme::dark())
         name.prepend(QStringLiteral("dark/"));
+    const QIcon icon = captionIcon(name);
+    if (icon.isNull()) {
+        drawVectorTrafficLight(p, r, which, active, hover, pressed, dirty, disabled);
+        return;
+    }
     const qreal scale = r.width() / 12.0;
     const QRectF box(r.left() - 2 * scale, r.top() - 2 * scale, 16 * scale, 16 * scale);
     p.save();
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
     p.setRenderHint(QPainter::Antialiasing, true);
-    p.drawPixmap(box, captionIcon(name).pixmap(QSize(16, 16) * scale, p.device() ? p.device()->devicePixelRatioF() : 1.0),
+    p.drawPixmap(box, icon.pixmap(QSize(16, 16) * scale, p.device() ? p.device()->devicePixelRatioF() : 1.0),
                  QRectF());
     if (dirty && which == 0 && !hover && !disabled) {
         p.setPen(Qt::NoPen);
@@ -336,7 +375,10 @@ void fullscreenButton(QPainter &p, const QRectF &r, bool pressed)
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
     if (pressed)
         p.setOpacity(0.6);
-    icon.paint(&p, r.toRect());
+    if (!icon.isNull())
+        icon.paint(&p, r.toRect());
+    else
+        drawDoubleArrowFullscreen(p, r, Theme::dark() ? QColor(200, 200, 200) : QColor(78, 78, 78));
     p.restore();
 }
 

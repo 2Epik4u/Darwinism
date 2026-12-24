@@ -101,26 +101,51 @@ SIDEBAR_ICNS: dict[str, str] = {
 }
 
 
+def _tint_dark_glyph(src: Path, dst: Path) -> None:
+    """Writes a light-tinted copy of a monochrome dark glyph for dark titlebars."""
+    img = Image.open(src).convert("RGBA")
+    px = img.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            lum = (r * 299 + g * 587 + b * 114) // 1000
+            if lum > 200:
+                px[x, y] = (0, 0, 0, a * 3 // 5)
+            else:
+                px[x, y] = (196, 196, 196, a)
+    img.save(dst, "PNG")
+
+
 def _copy_caption_buttons(images_dir: Path, app_assets: Path, is_dark: bool) -> int:
-    """Copies generated traffic-light PNGs into app-assets/{aqua,finder,messages}/caption/."""
+    """Copies generated traffic-light and fullscreen PNGs into app-assets/{aqua,finder,messages}/caption/."""
     count = 0
-    patterns = ("close-*.png", "minimize-*.png", "maximize-*.png")
+    patterns = ("close-*.png", "minimize-*.png", "maximize-*.png", "fullscreen-*.png")
     sources: list[Path] = []
     for pat in patterns:
         sources.extend(sorted(images_dir.glob(pat)))
     if not sources:
         return 0
+    fs_1x = images_dir / "fullscreen-normal.png"
+    fs_2x = images_dir / "fullscreen-normal@2x.png"
     for target in ("aqua", "finder", "messages"):
         dest = app_assets / target / "caption"
         dest.mkdir(parents=True, exist_ok=True)
         dest_dark = dest / "dark"
-        if is_dark:
+        if is_dark or fs_1x.is_file() or fs_2x.is_file():
             dest_dark.mkdir(parents=True, exist_ok=True)
         for src in sources:
             shutil.copy2(src, dest / src.name)
             count += 1
             if is_dark:
                 shutil.copy2(src, dest_dark / src.name)
+                count += 1
+        for src, alias in ((fs_1x, "fullscreen.png"), (fs_2x, "fullscreen@2x.png")):
+            if src.is_file():
+                shutil.copy2(src, dest / alias)
+                count += 1
+                _tint_dark_glyph(src, dest_dark / alias)
                 count += 1
     return count
 

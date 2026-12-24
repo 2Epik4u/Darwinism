@@ -21,6 +21,17 @@
 #include <QWindow>
 
 namespace Aqua {
+static QString aquaShellSettingsPath()
+{
+    QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    if (cfgPath.isEmpty()) {
+        const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        if (!runtimeDir.isEmpty())
+            cfgPath = runtimeDir + QStringLiteral("/darwinism/shell.json");
+    }
+    return cfgPath;
+}
+
 static QColor g(int v, int a = 255) { return QColor(v, v, v, a); }
 
 static Colors lightColors()
@@ -745,7 +756,7 @@ Theme::Theme()
             sysFont = root.value(QStringLiteral("fonts")).toObject().value(QStringLiteral("family")).toString().trimmed();
         }
         if (sysFont.isEmpty()) {
-            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+            const QString cfgPath = aquaShellSettingsPath();
             QFile cfg(cfgPath);
             if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
                 const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
@@ -878,7 +889,7 @@ void Theme::reevaluate()
     const QString oldFamily = m_family;
     const QString oldSf = m_sfFamily;
     QString sysFont;
-    const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    const QString cfgPath = aquaShellSettingsPath();
     QFile cfg(cfgPath);
     if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
         const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
@@ -1055,7 +1066,7 @@ bool Theme::startSystemMove(QWidget *w)
 
 static QJsonObject shellSettingsObject()
 {
-    const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    const QString cfgPath = aquaShellSettingsPath();
     if (cfgPath.isEmpty())
         return {};
     QFile f(cfgPath);
