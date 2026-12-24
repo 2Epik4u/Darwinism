@@ -181,6 +181,14 @@ struct window_theme_t
      */
     std::vector<rgba_t> rim;
     std::vector<rgba_t> rim_inactive;
+
+    /**
+     * Optional one-pixel hairline just inside the window frame (top, sides,
+     * bottom), drawn on top of the window edge (used for macOS Mojave Dark Mode's
+     * crisp inner rim). Empty for none.
+     */
+    std::vector<rgba_t> inner_rim;
+    std::vector<rgba_t> inner_rim_inactive;
 };
 
 /** A rim lists this many colours: top, sides, bottom. */

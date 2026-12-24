@@ -509,8 +509,8 @@ window_theme_t load_window_theme(const std::string& theme_directory)
     const toml::table& frame = require_table(window, "frame", "window");
     reject_unknown_keys(frame, "window.frame",
         {"border_width", "border_color", "border_color_inactive", "corner_radius",
-            "bottom_corner_radius", "rim", "rim_inactive", "resize_grip", "resize_grip_in_title_bar",
-            "resize_corner"});
+            "bottom_corner_radius", "rim", "rim_inactive", "inner_rim", "inner_rim_inactive",
+            "resize_grip", "resize_grip_in_title_bar", "resize_corner"});
     theme.border_width = require_number(frame, "border_width", "window.frame");
     // Optional: a theme that does not say gets the usual few pixels.
     if (frame.contains("resize_grip"))
@@ -542,6 +542,16 @@ window_theme_t load_window_theme(const std::string& theme_directory)
         {
             throw problem("window.frame.rim",
                 "rim and rim_inactive must each list three colours: top, sides, bottom");
+        }
+    }
+    theme.inner_rim = read_color_list(frame, "inner_rim", "window.frame");
+    theme.inner_rim_inactive = read_color_list(frame, "inner_rim_inactive", "window.frame");
+    for (const auto *rim : {&theme.inner_rim, &theme.inner_rim_inactive})
+    {
+        if (!rim->empty() && (rim->size() != RIM_COLOR_COUNT))
+        {
+            throw problem("window.frame.inner_rim",
+                "inner_rim and inner_rim_inactive must each list three colours: top, sides, bottom");
         }
     }
 
