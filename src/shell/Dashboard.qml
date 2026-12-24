@@ -201,8 +201,10 @@ PanelWindow {
         active: dashboard.active && !dashboard.isSeaLion
         sourceComponent: Item {
             anchors.fill: parent
+            clip: true
             Fill {
                 anchors.fill: parent
+                anchors.margins: -96
                 fill: dashboard.desktopFill
                 themeDirectory: dashboard.settings.theme_directory
                 layer.enabled: true
@@ -213,6 +215,7 @@ PanelWindow {
                     blurEnabled: true
                     blurMax: 64
                     blur: Math.min(1, 0.55 * blurScale)
+                    autoPaddingEnabled: false
                 }
             }
             Rectangle {

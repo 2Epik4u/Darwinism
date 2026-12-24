@@ -887,21 +887,31 @@ PanelWindow {
             }
         }
 
-        Loader {
-            id: backdrop
+        Item {
+            id: backdropClip
+            readonly property bool hasBlur: (grid.looks.background_blur ?? 0) > 0
+            readonly property int blurPad: hasBlur ? 96 : 0
             anchors.fill: parent
-            active: grid.awake
-            sourceComponent: Fill {
-                fill: grid.desktopFill
-                themeDirectory: grid.themeDirectory
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    readonly property real baseOffset: grid.theme.blur?.offset ?? 1.7
-                    readonly property real chosenOffset: grid.choices?.value("blur", "offset") ?? baseOffset
-                    readonly property real blurScale: baseOffset > 0 ? chosenOffset / baseOffset : 1.0
-                    blurEnabled: (grid.looks.background_blur ?? 0) > 0
-                    blurMax: 64
-                    blur: Math.min(1, (3 * (grid.looks.background_blur ?? 0) * blurScale) / 64)
+            clip: true
+
+            Loader {
+                id: backdrop
+                anchors.fill: parent
+                anchors.margins: -backdropClip.blurPad
+                active: grid.awake
+                sourceComponent: Fill {
+                    fill: grid.desktopFill
+                    themeDirectory: grid.themeDirectory
+                    layer.enabled: backdropClip.hasBlur
+                    layer.effect: MultiEffect {
+                        readonly property real baseOffset: grid.theme.blur?.offset ?? 1.7
+                        readonly property real chosenOffset: grid.choices?.value("blur", "offset") ?? baseOffset
+                        readonly property real blurScale: baseOffset > 0 ? chosenOffset / baseOffset : 1.0
+                        blurEnabled: backdropClip.hasBlur
+                        blurMax: 64
+                        blur: Math.min(1, (3 * (grid.looks.background_blur ?? 0) * blurScale) / 64)
+                        autoPaddingEnabled: false
+                    }
                 }
             }
         }
