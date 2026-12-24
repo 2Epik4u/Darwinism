@@ -1317,7 +1317,7 @@ void Style::drawControl(ControlElement ce, const QStyleOption *opt, QPainter *p,
         p->setFont(Theme::font(13));
         const bool selected = tab->state & State_Selected;
         const bool light = selected && (c.dark || c.mavericks);
-        if (light && c.mavericks) {
+        if (light && c.mavericks && !c.mojave) {
             p->setPen(QColor(0, 0, 0, 90));
             p->drawText(QRectF(tab->rect).adjusted(0, -1, 0, -2), Qt::AlignCenter, tab->text);
         }

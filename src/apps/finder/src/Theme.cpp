@@ -1005,12 +1005,16 @@ void Theme::setListTextPx(int px)
 QString Theme::menuStyleSheet()
 {
     const bool d = dark();
+    const bool moj = mojave();
     const int radius = s_translucentMenus ? 5 : 0;
+    const QString selBg = moj
+        ? (d ? QStringLiteral("#1f5fc3") : QStringLiteral("#1268e0"))
+        : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #6492f4,stop:1 #2d63ec)");
     return QStringLiteral(
                "QMenu{background:%1;border:1px solid %2;border-radius:%3px;padding:4px 0px;color:%4;"
                "font-family:'%5';font-size:14px;}"
                "QMenu::item{padding:2px 24px 2px 21px;background:transparent;border:none;}"
-               "QMenu::item:selected{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #6492f4,stop:1 #2d63ec);color:white;}"
+               "QMenu::item:selected{background:%8;color:white;}"
                "QMenu::item:disabled{color:%6;}"
                "QMenu::item:disabled:selected{background:transparent;color:%6;}"
                "QMenu::separator{height:1px;background:%7;margin:5px 1px;}"
@@ -1021,22 +1025,25 @@ QString Theme::menuStyleSheet()
              d ? QStringLiteral("rgba(0,0,0,200)") : QStringLiteral("rgba(0,0,0,60)"), QString::number(radius),
              d ? QStringLiteral("#e8e8e8") : QStringLiteral("#000000"), instance().m_family,
              d ? QStringLiteral("#7a7a7a") : QStringLiteral("#a8a8a8"),
-             d ? QStringLiteral("#535355") : QStringLiteral("#e3e3e3"));
+             d ? QStringLiteral("#535355") : QStringLiteral("#e3e3e3"), selBg);
 }
 
 QString Theme::menuBarStyleSheet(bool roundedTop)
 {
     const bool d = dark();
+    const bool moj = mojave();
+    const QString selBg = moj
+        ? (d ? QStringLiteral("#1f5fc3") : QStringLiteral("#1268e0"))
+        : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #6492f4,stop:1 #2d63ec)");
     return QStringLiteral(
                "QMenuBar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:1 %2);border-bottom:1px solid %3;"
                "border-top-left-radius:%5px;border-top-right-radius:%5px;color:%4;font-family:'%6';font-size:14px;"
                "padding:0px 8px;min-height:21px;}"
                "QMenuBar::item{padding:2px 10px;background:transparent;}"
-               "QMenuBar::item:selected,QMenuBar::item:pressed{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,"
-               "stop:0 #6492f4,stop:1 #2d63ec);color:white;}")
+               "QMenuBar::item:selected,QMenuBar::item:pressed{background:%7;color:white;}")
         .arg(d ? QStringLiteral("#3c3c3e") : QStringLiteral("#f9f9f9"), d ? QStringLiteral("#2c2c2e") : QStringLiteral("#e3e3e3"),
              d ? QStringLiteral("#151515") : QStringLiteral("#b4b4b4"), d ? QStringLiteral("#e8e8e8") : QStringLiteral("#000000"),
-             QString::number(roundedTop ? 5 : 0), instance().m_family);
+             QString::number(roundedTop ? 5 : 0), instance().m_family, selBg);
 }
 
 bool Theme::eventFilter(QObject *o, QEvent *e)

@@ -303,19 +303,35 @@ Style::Bubble Style::ownBubble() const
     return {m_p.ownTop, m_p.ownBottom, m_p.ownBorder, m_p.ownText};
 }
 
+static bool messagesMojave()
+{
+    const QString dir = Style::themeDirectory();
+    if (dir.contains(QLatin1String("/mojave")))
+        return true;
+    QFile desk(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/darwinism/desktop"));
+    if (desk.open(QIODevice::ReadOnly))
+        return QString::fromUtf8(desk.readLine()).trimmed().toLower().startsWith(QLatin1String("mojave"));
+    return false;
+}
+
 QString Style::menuStyleSheet() const
 {
     const Palette &p = m_p;
+    const bool moj = messagesMojave();
+    const QString selBg = moj
+        ? (p.dark ? QStringLiteral("#1f5fc3") : QStringLiteral("#1268e0"))
+        : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #6d9ff6, stop:1 #2462e8)");
     return QStringLiteral(
                "QMenu { background: %1; border: 1px solid %2; border-radius: 5px; padding: 4px 0; color: %3; }"
                "QMenu::item { padding: 3px 22px 3px 20px; }"
-               "QMenu::item:selected { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #6d9ff6, stop:1 #2462e8); color: white; }"
+               "QMenu::item:selected { background: %6; color: white; }"
                "QMenu::item:disabled { color: %4; }"
                "QMenu::separator { height: 1px; background: %5; margin: 5px 0; }"
                "QMenu::indicator { width: 12px; left: 5px; }")
         .arg(p.dark ? QStringLiteral("rgba(44,44,46,245)") : QStringLiteral("rgba(246,246,246,248)"),
              p.dark ? QStringLiteral("#151515") : QStringLiteral("#b4b4b4"), p.dark ? QStringLiteral("#eeeeee") : QStringLiteral("#111111"),
-             p.dark ? QStringLiteral("#6a6a6a") : QStringLiteral("#a8a8a8"), p.dark ? QStringLiteral("#4a4a4a") : QStringLiteral("#dcdcdc"));
+             p.dark ? QStringLiteral("#6a6a6a") : QStringLiteral("#a8a8a8"), p.dark ? QStringLiteral("#4a4a4a") : QStringLiteral("#dcdcdc"),
+             selBg);
 }
 
 static QJsonObject messagesShellSettings()
@@ -375,6 +391,21 @@ QString Style::styleSheet() const
     const QString fam = m_family;
     const bool hideBars = messagesTransientScrollBars();
     const QString handleBg = hideBars ? QStringLiteral("transparent") : QStringLiteral("rgba(%5,0.45)");
+    const bool moj = messagesMojave();
+    const QString btnBg = moj
+        ? (p.dark ? QStringLiteral("#6a6b6d") : QStringLiteral("#ffffff"))
+        : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 %1, stop:1 %2)").arg(p.btnTop.name(), p.btnBottom.name());
+    const QString btnDefBg = moj
+        ? (p.dark ? QStringLiteral("#2c66d3") : QStringLiteral("#4096fc"))
+        : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #8ec1f7, stop:1 #3f8ff0)");
+    const QString btnDefColor = moj ? QStringLiteral("white") : QStringLiteral("black");
+    const QString btnDefBorder = moj ? QStringLiteral("#286ee6") : QStringLiteral("#3a6fbf");
+    const QString selTextBg = moj
+        ? (p.dark ? QStringLiteral("#3f638b") : QStringLiteral("#b3d7ff"))
+        : QStringLiteral("#a9cbf7");
+    const QString listSelBg = moj
+        ? (p.dark ? QStringLiteral("#2c66d3") : QStringLiteral("#1268e0"))
+        : QStringLiteral("#3d7fd8");
     return QStringLiteral(
                "* { font-family: \"%1\"; font-size: 13px; }"
                "QToolTip { color: %2; background: %3; border: 1px solid %4; padding: 2px 4px; }"
@@ -385,21 +416,23 @@ QString Style::styleSheet() const
                "QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }"
                "QScrollBar::add-page, QScrollBar::sub-page { background: none; }"
                "QScrollBar:horizontal { height: 0; }"
-               "QLineEdit, QPlainTextEdit, QTextEdit { color: %6; background: %7; selection-background-color: #a9cbf7; selection-color: black; }"
-               "QPushButton { color: %6; background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 %8, stop:1 %9); border: 1px solid %10;"
+               "QLineEdit, QPlainTextEdit, QTextEdit { color: %6; background: %7; selection-background-color: %12; selection-color: %13; }"
+               "QPushButton { color: %6; background: %8; border: 1px solid %9;"
                " border-radius: 4px; padding: 3px 14px; min-height: 16px; }"
-               "QPushButton:pressed { background: %11; }"
-               "QPushButton:default { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #8ec1f7, stop:1 #3f8ff0); border-color: #3a6fbf; color: black; }"
-               "QDialog, QWidget#sheet { background: %12; color: %6; }"
+               "QPushButton:pressed { background: %10; }"
+               "QPushButton:default { background: %14; border-color: %15; color: %16; }"
+               "QDialog, QWidget#sheet { background: %11; color: %6; }"
                "QLabel { color: %6; }"
                "QCheckBox, QRadioButton { color: %6; }"
-               "QComboBox { color: %6; background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 %8, stop:1 %9); border: 1px solid %10;"
+               "QComboBox { color: %6; background: %8; border: 1px solid %9;"
                " border-radius: 4px; padding: 2px 8px; }"
-               "QComboBox QAbstractItemView { background: %7; color: %6; selection-background-color: #3d7fd8; }"
-               "QListWidget { background: %7; color: %6; border: 1px solid %10; }"
+               "QComboBox QAbstractItemView { background: %7; color: %6; selection-background-color: %17; }"
+               "QListWidget { background: %7; color: %6; border: 1px solid %9; }"
                "QTabBar::tab { color: %6; padding: 4px 12px; }")
         .arg(fam, p.dark ? QStringLiteral("#eee") : QStringLiteral("#111"), p.dark ? QStringLiteral("#3a3a3c") : QStringLiteral("#ffffe0"),
              p.dark ? QStringLiteral("#111") : QStringLiteral("#999"), p.dark ? QStringLiteral("200,200,200") : QStringLiteral("0,0,0"),
-             p.fieldText.name(), p.fieldFill.name(), p.btnTop.name(), p.btnBottom.name(), p.btnBorder.name(), p.btnPressedTop.name())
-        .arg(p.dark ? QStringLiteral("#2d2d2f") : QStringLiteral("#ececec"));
+             p.fieldText.name(), p.fieldFill.name(), btnBg, p.btnBorder.name(), p.btnPressedTop.name(),
+             p.dark ? QStringLiteral("#2d2d2f") : QStringLiteral("#ececec"))
+        .arg(selTextBg, p.dark ? QStringLiteral("white") : QStringLiteral("black"),
+             btnDefBg, btnDefBorder, btnDefColor, listSelBg);
 }

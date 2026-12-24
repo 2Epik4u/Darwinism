@@ -95,6 +95,8 @@ PanelWindow {
                 blinkingMenu.blinking = true
             }
             goingAway.start()
+        } else if (justChosen) {
+            blinkFinished()
         }
         justChosen = false
     }
