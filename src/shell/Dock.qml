@@ -35,13 +35,12 @@ PanelWindow {
     // overlay layer, and the icons must stay above it there.
     //
     // In the top layer the compositor puts a fullscreen window above the
-    // dock; the overlay layer is above it. So for a fullscreen window the
-    // dock goes back to the top layer (and the glass away), rather than
-    // hiding: a hidden dock gives its space back, and Wayfire's grid
-    // (0.11) then fits maximized windows to the larger space and, doing
-    // so, takes them out of full screen. A browser's video left full
-    // screen as soon as it got there.
-    readonly property bool inOverlay: raised || (windowReflections && !fullscreenApplication)
+    // dock; the overlay layer is above it. Keep the dock on the overlay layer
+    // during fullscreen too so its bottom edge strip can receive hover events
+    // and the dock can slide up above the fullscreen window, without changing
+    // exclusiveZone (changing exclusiveZone would make Wayfire's grid take
+    // fullscreen windows out of full screen).
+    readonly property bool inOverlay: raised || windowReflections || fullscreenApplication
     WlrLayershell.layer: inOverlay ? WlrLayer.Overlay : WlrLayer.Top
     // Lets the compositor tell this surface from the shell's others.
     WlrLayershell.namespace: "darwinism-dock"
@@ -1063,6 +1062,8 @@ PanelWindow {
     property bool wasFullscreen: false
     onFullscreenApplicationChanged: {
         wasFullscreen = !fullscreenApplication
+        comingOrGoing.stop()
+        dock.inView = dock.keptInView
     }
     // With [dock] autohide or a fullscreen window, the dock sinks below the
     // screen's edge until the pointer reaches it; waits and motion are the
@@ -1073,11 +1074,11 @@ PanelWindow {
     // What keeps the dock in view: the pointer, a menu or folder, a drag, a
     // resize, or the shell raising it.
     readonly property bool keptInView: !switchingScreen && ((!hidesItself && !fullscreenApplication)
-        || pointerInside || atScreenEdge.hovered
+        || pointerInside || atScreenEdge.hovered || edgeMouse.containsMouse
         || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised)
     property bool inView: true
     onKeptInViewChanged: {
-        if (switchingScreen || fullscreenApplication || wasFullscreen) {
+        if (switchingScreen || wasFullscreen) {
             wasFullscreen = false
             comingOrGoing.stop()
             dock.inView = dock.keptInView
@@ -1199,23 +1200,46 @@ PanelWindow {
 
     Item {
         id: screenEdge
-        readonly property real rows: 2
+        readonly property real rows: 4
         width: parent.width
         height: rows
         y: parent.height - dock.sunk * dock.restingHeight - rows
 
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+        }
+
         HoverHandler {
             id: atScreenEdge
+        }
+        MouseArea {
+            id: edgeMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
         }
     }
 
     // The window spans the screen's width but is clear; only the shelf and icons
     // take the pointer, so whatever is behind the room above stays in reach.
     color: "transparent"
-    // A sunk dock takes the pointer only on the screen's last rows.
-    mask: Region {
-        item: dock.sunk > 0 ? screenEdge : pointerArea
+    // A sunk dock takes the pointer only on the screen's last rows. Once it
+    // starts rising, combine pointerArea with screenEdge so triggering from a
+    // bottom corner stays alive and moving up onto an icon never slips off.
+    Region {
+        id: edgeMask
+        item: screenEdge
     }
+    Region {
+        id: activeMask
+        item: pointerArea
+        Region {
+            item: screenEdge
+            intersection: Intersection.Combine
+        }
+    }
+    mask: (!dock.inView && dock.sunk >= 0.99) ? edgeMask : activeMask
 
     // The pointer's x in window coordinates, not the watching item's: that item
     // moves with the shelf's end as icons grow.
@@ -1332,8 +1356,8 @@ PanelWindow {
         WlrLayershell.layer: WlrLayer.Overlay
         color: "transparent"
         mask: Region {}
-        // With the dock: under a fullscreen window, unless the dock is raised above it.
-        visible: dock.visible && dock.windowReflections && dock.inOverlay && glassKeepShown.canShow
+        // Hidden while a fullscreen window fills the screen and the dock is sunk.
+        visible: dock.visible && dock.windowReflections && dock.inOverlay && (!dock.fullscreenApplication || dock.sunk < 1) && glassKeepShown.canShow
         KeepShown { id: glassKeepShown; target: glassWindow }
         Binding {
             target: glassWindow.contentItem
