@@ -146,24 +146,28 @@ void SegButton::paintEvent(QPaintEvent *)
             const qreal bx = i * (m_segWidth + gap);
             const QRectF bRect(bx, 0, m_segWidth, H);
             const bool on = i == m_pressed || (m_exclusive && i == m_checked);
+            const bool drawBorder = (on ? c.btnPressedBorder.alpha() : qMax(c.btnBorderTop.alpha(), c.btnBorderBottom.alpha())) > 0;
             p.fillPath(roundedRect(bRect.translated(0, 1), radius), c.btnUnderHighlight);
             const QPainterPath bOuter = roundedRect(bRect, radius);
-            const QPainterPath bInner = roundedRect(bRect.adjusted(1, 1, -1, -1), radius - 1);
+            const QPainterPath bFill = drawBorder ? roundedRect(bRect.adjusted(1, 1, -1, -1), radius - 1) : bOuter;
             if (on) {
-                p.fillPath(bOuter, c.btnPressedBorder);
+                if (drawBorder)
+                    p.fillPath(bOuter, c.btnPressedBorder);
                 QLinearGradient pressed(0, 1, 0, H - 1);
                 pressed.setColorAt(0, c.btnPressedTop);
                 pressed.setColorAt(1, c.btnPressedBottom);
-                p.fillPath(bInner, pressed);
+                p.fillPath(bFill, pressed);
             } else {
-                QLinearGradient border(0, 0, 0, H);
-                border.setColorAt(0, c.btnBorderTop);
-                border.setColorAt(1, c.btnBorderBottom);
-                p.fillPath(bOuter, border);
+                if (drawBorder) {
+                    QLinearGradient border(0, 0, 0, H);
+                    border.setColorAt(0, c.btnBorderTop);
+                    border.setColorAt(1, c.btnBorderBottom);
+                    p.fillPath(bOuter, border);
+                }
                 QLinearGradient fill(0, 1, 0, H - 1);
                 fill.setColorAt(0, c.btnTop);
                 fill.setColorAt(1, c.btnBottom);
-                p.fillPath(bInner, fill);
+                p.fillPath(bFill, fill);
             }
         }
         if (!active)
