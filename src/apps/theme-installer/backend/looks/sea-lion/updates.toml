@@ -364,3 +364,20 @@ revision = 13
 import_brings = [
     "Mail, Preview, Font Book, Notes and iCal from the App Store get Mavericks' own pictures, and every app from it gets Apple's icon.",
 ]
+
+# Migrate older Sea Lion themes to macOS app names so Finder and other apps
+# aren't stuck showing generic names (e.g. "Files" / duplicate "Files Finder" menu).
+[[update]]
+revision = 14
+
+[update.settings."apps.names"]
+darwinism-finder = "Finder"
+darwinism-itunes = "iTunes"
+darwinism-ical = "iCal"
+darwinism-quicktime = "QuickTime Player"
+darwinism-textedit = "TextEdit"
+darwinism-activity-monitor = "Activity Monitor"
+darwinism-font-book = "Font Book"
+darwinism-messages = "Messages"
+darwinism-preview = "Preview"
+startup_disk = "Macintosh HD"

@@ -138,7 +138,9 @@ Row {
             return null
         }
         const label = applicationMenus[0].label
-        if (showsDesktopMenus || label === activeApplicationName || label === activeEntry?.name) {
+        const isFinderOwnMenu = activeEntry?.id === "darwinism-finder"
+            && (label === "Finder" || label === "Files")
+        if (showsDesktopMenus || label === activeApplicationName || label === activeEntry?.name || isFinderOwnMenu) {
             return applicationMenus[0]
         }
         return null

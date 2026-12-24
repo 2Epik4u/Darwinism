@@ -1054,3 +1054,20 @@ table = "lock"
 key = "backdrop_blur"
 was = 0.55
 now = 0.0
+
+# Migrate older Mojave themes to macOS app names so Finder and other apps
+# aren't stuck showing generic names (e.g. "Files" / duplicate "Files Finder" menu).
+[[update]]
+revision = 32
+
+[update.settings."apps.names"]
+darwinism-finder = "Finder"
+darwinism-itunes = "iTunes"
+darwinism-ical = "iCal"
+darwinism-quicktime = "QuickTime Player"
+darwinism-textedit = "TextEdit"
+darwinism-activity-monitor = "Activity Monitor"
+darwinism-font-book = "Font Book"
+darwinism-messages = "Messages"
+darwinism-preview = "Preview"
+startup_disk = "Macintosh HD"
