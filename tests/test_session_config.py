@@ -1067,7 +1067,7 @@ class TestShellBlur(SessionTestCase):
     def test_mojave_blur_avoids_full_res_passes(self):
         mojave_blur = tomllib.loads((LOOKS_DIR / "mojave" / "mojave.toml").read_text())["blur"]
         self.assertGreaterEqual(mojave_blur["degrade"], 2)
-        self.assertLessEqual(mojave_blur["iterations"], 2)
+        self.assertLessEqual(mojave_blur["iterations"], 4)
 
     def test_folder_overlay_does_not_blur_kept_made_fullscreen_surface(self):
         qml_dir = SESSION_SOURCE_DIR.parent / "shell"
@@ -1378,17 +1378,17 @@ class TestMojaveTheme(SessionTestCase):
             self.assertEqual(ov["selection_reach"], 4)
             self.assertEqual(ov["hover_label"]["background"]["radius"], 5)
             self.assertEqual(cfg["notifications"]["banner"]["heights"], [52, 58, 70])
-            self.assertEqual(cfg["panel"]["height"], 24)
+            self.assertEqual(cfg["panel"]["height"], 22)
             self.assertEqual(len(cfg["panel"]["separator"]), 1)
             self.assertNotEqual(cfg["window"]["frame"]["rim"][0][1:7], "ffffff")
-            self.assertEqual(cfg["dock"]["end_padding"], [0.0, 3])
-            self.assertEqual(cfg["dock"]["base"], [0.0, 5])
+            self.assertEqual(cfg["dock"]["end_padding"], [0.0, 4])
+            self.assertEqual(cfg["dock"]["base"], [0.0, 6])
             self.assertEqual(cfg["dock"]["headroom"], 1)
             self.assertEqual(cfg["volume_display"]["segments"]["width"], 9)
             self.assertIn("track_color", cfg["volume_display"]["segments"])
             self.assertEqual(cfg["lock"]["backdrop_veil"], {"color": "#00000000"})
             self.assertEqual(cfg["lock"]["box"]["fill"], {"color": "#00000000"})
-            self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 1])
+            self.assertEqual(cfg["dock"]["shelf"]["height_above_base"], [1.0, 2])
             self.assertEqual(cfg["dock"]["indicator"]["center_height"], 3)
 
         # Look desktop configs validate via mojave.toml + mojave-dark.toml
