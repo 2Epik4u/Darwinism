@@ -131,6 +131,14 @@ def main():
 
     default_config = load_desktop_config(arguments.config)
     config = with_user_choices(default_config, arguments.config)
+    if isinstance(config.get("theme"), dict):
+        legacy_font = str(config["theme"].get("font_family", "")).strip()
+        if legacy_font and not config.get("fonts", {}).get("family"):
+            config.setdefault("fonts", {})["family"] = legacy_font
+        if "theme" in default_config:
+            config["theme"] = default_config["theme"]
+        else:
+            config.pop("theme", None)
     if "theme" not in config:
         sys.exit(f"make_shell_config: {arguments.config} does not name a theme")
     theme_dir = find_theme(config["theme"])

@@ -24,7 +24,7 @@ Style::Style()
         QFile plain(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/darwinism/plain.json"));
         if (plain.open(QIODevice::ReadOnly)) {
             const QJsonObject root = QJsonDocument::fromJson(plain.readAll()).object();
-            const QString f = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
+            const QString f = root.value(QStringLiteral("fonts")).toObject().value(QStringLiteral("family")).toString().trimmed();
             if (!f.isEmpty())
                 m_family = f;
         }

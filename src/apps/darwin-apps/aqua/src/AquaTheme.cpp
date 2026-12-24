@@ -742,7 +742,7 @@ Theme::Theme()
         QFile plain(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/darwinism/plain.json"));
         if (plain.open(QIODevice::ReadOnly)) {
             const QJsonObject root = QJsonDocument::fromJson(plain.readAll()).object();
-            sysFont = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
+            sysFont = root.value(QStringLiteral("fonts")).toObject().value(QStringLiteral("family")).toString().trimmed();
         }
         if (sysFont.isEmpty()) {
             const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");

@@ -230,7 +230,7 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
     {
         font_choice->addItem(family, family);
     }
-    const QString current_font = choices.value(QStringLiteral("theme"), QStringLiteral("font_family")).toString().trimmed();
+    const QString current_font = choices.value(QStringLiteral("fonts"), QStringLiteral("family")).toString().trimmed();
     const int font_idx = font_choice->findData(current_font);
     if (font_idx >= 0)
         font_choice->setCurrentIndex(font_idx);
@@ -239,14 +239,14 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
     connect(font_choice, &QComboBox::activated, this, [&choices, font_choice](int index) {
         const QVariant data = font_choice->itemData(index);
         const QString val = data.isValid() ? data.toString() : font_choice->currentText().trimmed();
-        choices.set(QStringLiteral("theme"), QStringLiteral("font_family"), val);
+        choices.set(QStringLiteral("fonts"), QStringLiteral("family"), val);
     });
     if (font_choice->lineEdit())
     {
         connect(font_choice->lineEdit(), &QLineEdit::editingFinished, this, [&choices, font_choice]() {
             const QString typed = font_choice->currentText().trimmed();
             const QString val = (typed == font_choice->itemText(0)) ? QString() : typed;
-            choices.set(QStringLiteral("theme"), QStringLiteral("font_family"), val);
+            choices.set(QStringLiteral("fonts"), QStringLiteral("family"), val);
         });
     }
 
