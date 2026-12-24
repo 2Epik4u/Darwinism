@@ -28,6 +28,7 @@
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QStyle>
+#include <QTemporaryDir>
 #include <QTextStream>
 #include <QThreadPool>
 #include <QUrl>
@@ -990,6 +991,114 @@ static QString thumbPath(const QString &uri, const char *flavour)
 
 static QImage readPicture(const QString &path);
 
+static bool runThumbProcess(const QString &program, const QStringList &args, int timeoutMs = 8000)
+{
+    QProcess proc;
+    proc.setProcessChannelMode(QProcess::MergedChannels);
+    proc.start(program, args);
+    if (!proc.waitForStarted(3000))
+        return false;
+    if (!proc.waitForFinished(timeoutMs)) {
+        proc.kill();
+        proc.waitForFinished(1000);
+        return false;
+    }
+    return proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0;
+}
+
+static QImage scaleThumb(QImage img)
+{
+    if (img.isNull())
+        return {};
+    if (img.width() > 256 || img.height() > 256)
+        img = img.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    return img;
+}
+
+static QImage readVideoThumbnail(const QString &path)
+{
+    QTemporaryDir dir;
+    if (!dir.isValid())
+        return {};
+    const QString out = dir.filePath(QStringLiteral("thumb.png"));
+
+    static const QString thumbBin = QStandardPaths::findExecutable(QStringLiteral("ffmpegthumbnailer"));
+    if (!thumbBin.isEmpty()) {
+        for (const QString &pct : {QStringLiteral("10"), QStringLiteral("0")}) {
+            QFile::remove(out);
+            if (runThumbProcess(thumbBin, {QStringLiteral("-i"), path, QStringLiteral("-o"), out,
+                                           QStringLiteral("-s"), QStringLiteral("256"),
+                                           QStringLiteral("-t"), pct})) {
+                const QImage img(out);
+                if (!img.isNull())
+                    return scaleThumb(img);
+            }
+        }
+    }
+
+    static const QString ffmpegBin = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (!ffmpegBin.isEmpty()) {
+        const QString vf = QStringLiteral("scale='min(256,iw)':'min(256,ih)':force_original_aspect_ratio=decrease");
+        for (const bool seek : {true, false}) {
+            QFile::remove(out);
+            QStringList args{QStringLiteral("-y"), QStringLiteral("-loglevel"), QStringLiteral("error")};
+            if (seek)
+                args << QStringLiteral("-ss") << QStringLiteral("1");
+            args << QStringLiteral("-i") << path
+                 << QStringLiteral("-frames:v") << QStringLiteral("1")
+                 << QStringLiteral("-vf") << vf
+                 << out;
+            if (runThumbProcess(ffmpegBin, args)) {
+                const QImage img(out);
+                if (!img.isNull())
+                    return scaleThumb(img);
+            }
+        }
+    }
+    return {};
+}
+
+static QImage readPdfThumbnail(const QString &path)
+{
+    QTemporaryDir dir;
+    if (!dir.isValid())
+        return {};
+
+    static const QString pdftoppmBin = QStandardPaths::findExecutable(QStringLiteral("pdftoppm"));
+    if (!pdftoppmBin.isEmpty()) {
+        const QString prefix = dir.filePath(QStringLiteral("page"));
+        const QString out = prefix + QStringLiteral(".png");
+        if (runThumbProcess(pdftoppmBin, {QStringLiteral("-png"), QStringLiteral("-singlefile"),
+                                          QStringLiteral("-f"), QStringLiteral("1"),
+                                          QStringLiteral("-l"), QStringLiteral("1"),
+                                          QStringLiteral("-scale-to"), QStringLiteral("256"),
+                                          path, prefix})) {
+            const QImage img(out);
+            if (!img.isNull())
+                return scaleThumb(img);
+        }
+    }
+
+    static const QString gsBin = QStandardPaths::findExecutable(QStringLiteral("gs"));
+    if (!gsBin.isEmpty()) {
+        const QString out = dir.filePath(QStringLiteral("page.png"));
+        if (runThumbProcess(gsBin, {QStringLiteral("-dSAFER"), QStringLiteral("-dBATCH"),
+                                    QStringLiteral("-dNOPAUSE"), QStringLiteral("-q"),
+                                    QStringLiteral("-sDEVICE=png16m"),
+                                    QStringLiteral("-dFirstPage=1"), QStringLiteral("-dLastPage=1"),
+                                    QStringLiteral("-r72"),
+                                    QStringLiteral("-dTextAlphaBits=4"),
+                                    QStringLiteral("-dGraphicsAlphaBits=4"),
+                                    QStringLiteral("-sOutputFile=") + out, path})) {
+            const QImage img(out);
+            if (!img.isNull())
+                return scaleThumb(img);
+        }
+    }
+
+    return readPicture(path);
+}
+
 static QImage loadThumbnail(const QString &path)
 {
     const QFileInfo fi(path);
@@ -1000,43 +1109,75 @@ static QImage loadThumbnail(const QString &path)
         if (!img.isNull() && img.text(QStringLiteral("Thumb::MTime")) == mtime)
             return img;
     }
+
+    QMimeDatabase db;
+    const QString mime = db.mimeTypeForFile(fi, QMimeDatabase::MatchExtension).name();
+
     QImage img;
     if (AlbumArt::isMusic(path)) {
-        img = AlbumArt::cover(path);
-        if (img.isNull())
-            return {};
-        if (img.width() > 256 || img.height() > 256)
-            img = img.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        img = scaleThumb(AlbumArt::cover(path));
+    } else if (mime.startsWith(QLatin1String("video/"))) {
+        img = readVideoThumbnail(path);
+    } else if (mime == QLatin1String("application/pdf")) {
+        if (fi.size() <= 250LL * 1024 * 1024)
+            img = readPdfThumbnail(path);
     } else {
-        if (fi.size() > 60 * 1024 * 1024)
-            return {};
-        img = readPicture(path);
-        if (img.isNull())
-            return {};
+        if (fi.size() <= 150LL * 1024 * 1024)
+            img = readPicture(path);
     }
+    if (img.isNull())
+        return {};
+
     img.setText(QStringLiteral("Thumb::URI"), uri);
     img.setText(QStringLiteral("Thumb::MTime"), mtime);
     const QString out = thumbPath(uri, "large");
     QDir().mkpath(QFileInfo(out).absolutePath());
-    img.save(out, "PNG");
+    QSaveFile save(out);
+    if (save.open(QIODevice::WriteOnly)) {
+        if (img.save(&save, "PNG"))
+            save.commit();
+        else
+            save.cancelWriting();
+    }
     return img;
 }
 
 static QImage readPicture(const QString &path)
 {
-    QImageReader reader(path);
-    if (!reader.canRead())
-        return {};
-    reader.setAutoTransform(true);
-    QSize s = reader.size();
-    if (s.isValid() && (s.width() > 256 || s.height() > 256))
-        reader.setScaledSize(s.scaled(256, 256, Qt::KeepAspectRatio));
-    QImage img = reader.read();
+    auto tryRead = [&](bool decideFromContent, bool useScaledSize) -> QImage {
+        QImageReader reader(path);
+        reader.setDecideFormatFromContent(decideFromContent);
+        reader.setAutoTransform(true);
+        if (!reader.canRead())
+            return {};
+        if (useScaledSize) {
+            const QSize s = reader.size();
+            if (s.isValid() && (s.width() > 256 || s.height() > 256))
+                reader.setScaledSize(s.scaled(256, 256, Qt::KeepAspectRatio));
+        }
+        return reader.read();
+    };
+
+    // Prefer content sniffing so misnamed files (e.g. WebP/AVIF saved as .png)
+    // still decode; fall back to unscaled read if a plugin rejects setScaledSize.
+    QImage img = tryRead(true, true);
     if (img.isNull())
-        return {};
-    if (img.width() > 256 || img.height() > 256)
-        img = img.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    return img;
+        img = tryRead(true, false);
+    if (img.isNull())
+        img = tryRead(false, true);
+    if (img.isNull())
+        img = tryRead(false, false);
+    return scaleThumb(img);
+}
+
+static QThreadPool *thumbnailPool()
+{
+    static QThreadPool *pool = [] {
+        auto *p = new QThreadPool;
+        p->setMaxThreadCount(4);
+        return p;
+    }();
+    return pool;
 }
 
 QImage Thumbnails::get(const QString &path)
@@ -1050,7 +1191,7 @@ QImage Thumbnails::get(const QString &path)
         return {};
     m_pending.insert(path);
     QPointer<Thumbnails> self(this);
-    QThreadPool::globalInstance()->start([self, path] {
+    thumbnailPool()->start([self, path] {
         const QImage img = loadThumbnail(path);
         if (!self)
             return;
