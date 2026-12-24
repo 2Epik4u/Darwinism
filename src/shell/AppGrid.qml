@@ -1082,6 +1082,15 @@ PanelWindow {
                                                 grid.iconsWaiting -= 1
                                             }
                                         }
+                                        layer.enabled: grid.isSeaLion
+                                        layer.effect: MultiEffect {
+                                            blurMax: 24
+                                            shadowEnabled: true
+                                            shadowColor: "#75000000"
+                                            shadowBlur: 0.42
+                                            shadowVerticalOffset: Math.round(4 * Math.max(0.8, grid.gridScale))
+                                            shadowHorizontalOffset: 0
+                                        }
                                     }
 
                                     FolderMiniature {
@@ -1091,6 +1100,15 @@ PanelWindow {
                                         size: cell.iconSize
                                         highlighted: cell.isFolderTarget
                                         opacity: press.dragging ? 0.25 : (press.pressed ? 0.6 : 1)
+                                        layer.enabled: grid.isSeaLion
+                                        layer.effect: MultiEffect {
+                                            blurMax: 24
+                                            shadowEnabled: true
+                                            shadowColor: "#75000000"
+                                            shadowBlur: 0.42
+                                            shadowVerticalOffset: Math.round(4 * Math.max(0.8, grid.gridScale))
+                                            shadowHorizontalOffset: 0
+                                        }
                                     }
 
                                     Text {
@@ -1519,6 +1537,15 @@ PanelWindow {
                                     asynchronous: !source.toString().startsWith("image://icon/")
                                     source: grid.iconFor(fCell.modelData)
                                     opacity: fPress.dragging ? 0.25 : (fPress.pressed ? 0.6 : 1)
+                                    layer.enabled: grid.isSeaLion
+                                    layer.effect: MultiEffect {
+                                        blurMax: 24
+                                        shadowEnabled: true
+                                        shadowColor: "#75000000"
+                                        shadowBlur: 0.42
+                                        shadowVerticalOffset: Math.round(4 * Math.max(0.8, grid.gridScale))
+                                        shadowHorizontalOffset: 0
+                                    }
                                 }
 
                                 Text {
