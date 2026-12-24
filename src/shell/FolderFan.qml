@@ -11,9 +11,13 @@ import "ThemeValues.js" as ThemeValues
 Item {
     id: fan
 
-    IconSource {
-        id: themeIcons
+    property var sharedIcons: null
+    Loader {
+        id: localIconsLoader
+        active: fan.sharedIcons === null
+        sourceComponent: IconSource {}
     }
+    readonly property var activeIcons: fan.sharedIcons ?? localIconsLoader.item
 
     required property var settings
 
@@ -122,7 +126,7 @@ Item {
                 width: entry.pictureSize
                 height: entry.pictureSize
                 file: entry.file
-                icons: themeIcons
+                icons: fan.activeIcons
                 ownPicture: entry.hasOwnPicture ? ("file://" + fan.themeDirectory + "/" + fan.looks.open_image) : ""
                 previewFrame: fan.previewFrame
                 showPhotoPreview: true

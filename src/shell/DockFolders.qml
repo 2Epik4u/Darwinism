@@ -142,8 +142,33 @@ QtObject {
     // when it was installed), newest first; or by "kind", their main
     // category, then by name. Subfolders that have programs come among the
     // programs by name, after them in the other orders.
+    // Cache programEntries() across stack switches; invalidated when desktop
+    // entries or icon theme change.
+    property var _programEntriesCache: ({})
+    readonly property Connections _appsWatch: Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() {
+            folders._programEntriesCache = ({})
+        }
+    }
+    readonly property Connections _iconsWatch: Connections {
+        target: folders.icons
+        function onRevisionChanged() {
+            folders._programEntriesCache = ({})
+        }
+    }
+
     function programEntries(folder) {
+        if (!folder) {
+            return []
+        }
         const order = folder.order ?? "name"
+        const wanted = folder.subfolders ?? []
+        const cacheKey = (folder.name ?? "") + "|" + order + "|"
+            + wanted.map(s => (s.name ?? "") + ":" + (s.categories ?? []).join(",")).join(";")
+        if (_programEntriesCache[cacheKey] !== undefined) {
+            return _programEntriesCache[cacheKey]
+        }
         const shown = DesktopEntries.applications.values.filter(entry => !entry.noDisplay)
         const name = entry => ApplicationName.of(entry, icons.choices)
         const byName = (first, second) => name(first).localeCompare(name(second))
@@ -157,7 +182,6 @@ QtObject {
             shown.sort(byName)
         }
 
-        const wanted = folder.subfolders ?? []
         const subfolders = wanted.map(subfolder => ({ name: subfolder.name, path: "",
                                                       icon: subfolder.icon ?? "folder",
                                                       genericIcon: "folder", entries: [] }))
@@ -175,10 +199,11 @@ QtObject {
             }
         }
         const filled = subfolders.filter(subfolder => subfolder.entries.length > 0)
-        if (order !== "name") {
-            return top.concat(filled)
-        }
-        return top.concat(filled).sort((first, second) => first.name.localeCompare(second.name))
+        const result = order !== "name"
+            ? top.concat(filled)
+            : top.concat(filled).sort((first, second) => first.name.localeCompare(second.name))
+        _programEntriesCache[cacheKey] = result
+        return result
     }
 
     // --- Opening ------------------------------------------------------------------

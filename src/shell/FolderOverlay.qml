@@ -22,8 +22,46 @@ PanelWindow {
     property string openLabel: ""
     property string moreLabel: "%1"
     property string folderPath: ""
+    property var sharedIcons: null
     property var resolveDragPath: null
     property bool draggingOut: false
+
+    // Keep grid and fan entries independent so switching between a grid stack
+    // (e.g. Applications) and a fan stack (e.g. Downloads) never tears down or
+    // rebuilds the inactive view.
+    property var gridEntries: []
+    property string gridTitle: ""
+    property string gridOpenLabel: ""
+    property string gridFolderPath: ""
+    property var fanEntries: []
+    property string fanOpenLabel: ""
+    property string fanMoreLabel: "%1"
+
+    function syncActiveView() {
+        if (!open) {
+            return
+        }
+        if (view === "grid") {
+            if (gridEntries !== entries) {
+                gridEntries = entries
+            }
+            gridTitle = title
+            gridOpenLabel = openLabel
+            gridFolderPath = folderPath
+        } else if (view === "fan") {
+            if (fanEntries !== entries) {
+                fanEntries = entries
+            }
+            fanOpenLabel = openLabel
+            fanMoreLabel = moreLabel
+        }
+    }
+    onEntriesChanged: syncActiveView()
+    onViewChanged: syncActiveView()
+    onTitleChanged: if (open && view === "grid") gridTitle = title
+    onOpenLabelChanged: syncActiveView()
+    onMoreLabelChanged: if (open && view === "fan") fanMoreLabel = moreLabel
+    onFolderPathChanged: if (open && view === "grid") gridFolderPath = folderPath
 
     // The middle of the folder tile's top edge, on the screen.
     property real anchorX: 0
@@ -61,8 +99,9 @@ PanelWindow {
     onOpenChanged: {
         if (open) {
             draggingOut = false
-            grid.reset()
+            syncActiveView()
             if (view === "grid") {
+                grid.reset()
                 gridKeys.forceActiveFocus()
             }
         } else {
@@ -145,9 +184,10 @@ PanelWindow {
     FolderFan {
         visible: overlay.view === "fan"
         settings: overlay.settings
-        entries: overlay.entries
-        openLabel: overlay.openLabel
-        moreLabel: overlay.moreLabel
+        sharedIcons: overlay.sharedIcons
+        entries: overlay.fanEntries
+        openLabel: overlay.fanOpenLabel
+        moreLabel: overlay.fanMoreLabel
         resolveDragPath: overlay.resolveDragPath
         freeHeight: Math.max(200, overlay.anchorY - (overlay.settings.theme.panel?.height ?? 0) - 24)
         freeWidth: overlay.width
@@ -238,10 +278,11 @@ PanelWindow {
             id: grid
             visible: true
             settings: overlay.settings
+            sharedIcons: overlay.sharedIcons
             plainBoxLooks: overlay.plainBoxLooks
-            title: overlay.title
-            entries: overlay.entries
-            openLabel: overlay.openLabel
+            title: overlay.gridTitle
+            entries: overlay.gridEntries
+            openLabel: overlay.gridOpenLabel
             resolveDragPath: overlay.resolveDragPath
 
             x: gridWindow.gridScreenX - gridWindow.margins.left
@@ -268,7 +309,7 @@ PanelWindow {
 
             DropArea {
                 anchors.fill: parent
-                enabled: overlay.open && !overlay.draggingOut && overlay.folderPath !== ""
+                enabled: overlay.open && !overlay.draggingOut && overlay.gridFolderPath !== ""
                 onEntered: drag => {
                     if (!DroppedFiles.canDrop(drag)) {
                         drag.accepted = false
@@ -276,8 +317,8 @@ PanelWindow {
                 }
                 onDropped: drop => {
                     const targetDir = grid.trail.length > 0
-                        ? (grid.trail[grid.trail.length - 1].folder.path ?? overlay.folderPath)
-                        : overlay.folderPath
+                        ? (grid.trail[grid.trail.length - 1].folder.path ?? overlay.gridFolderPath)
+                        : overlay.gridFolderPath
                     const paths = DroppedFiles.paths(drop).filter(p => p !== targetDir)
                     if (targetDir === "" || paths.length === 0) {
                         drop.accepted = false
