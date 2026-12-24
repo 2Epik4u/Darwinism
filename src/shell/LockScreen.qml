@@ -39,13 +39,177 @@ Item {
     // Counts wrong tries, each of which triggers the theme's shake.
     property int wrongTries: 0
 
+    // --- Touch ID / Fingerprint state (shared across all monitor surfaces) ----
+    readonly property string themeBase: {
+        const parts = themeDirectory.split("/")
+        return (parts[parts.length - 1] ?? "").toLowerCase()
+    }
+    readonly property bool isMacTheme: themeBase.startsWith("mojave") || themeBase.startsWith("sea-lion")
+    readonly property bool fpSettingEnabled: wishes.touch_id ?? true
+    readonly property string currentUser: user.name || Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
+    property bool hasEnrolledFinger: false
+    property bool fpReady: false
+    property bool fpPasswordMode: false
+    property bool fpTransientHint: false
+    property string fpHintText: ""
+    property int fpNoMatchCount: 0
+    property int fpDisconnectCount: 0
+    readonly property int fpMaxNoMatch: 5
+    readonly property bool fpActive: locked && fpSettingEnabled && hasEnrolledFinger && fpReady && fpNoMatchCount < fpMaxNoMatch
+    readonly property string fpPromptText: {
+        if (fpTransientHint && fpHintText !== "") {
+            return fpHintText
+        }
+        return wishes.fingerprint_prompt
+            ?? (isMacTheme ? "Touch ID or Enter Password" : "Use Fingerprint or Enter Password")
+    }
+
     function lock() {
         locked = true
     }
 
     function unlock() {
         problem = ""
+        fpPasswordMode = false
+        fpTransientHint = false
+        fpHintText = ""
+        fpNoMatchCount = 0
+        fpDisconnectCount = 0
+        stopFingerprint()
         locked = false
+    }
+
+    function stopFingerprint() {
+        fpRetryTimer.stop()
+        fpHintTimer.stop()
+        fpProbeProc.running = false
+        fpVerifyProc.running = false
+        fpReady = false
+    }
+
+    function startFingerprintProbe() {
+        if (!locked || !fpSettingEnabled || currentUser === "") {
+            return
+        }
+        fpProbeProc.running = false
+        fpProbeProc.running = true
+    }
+
+    function startFingerprintVerify() {
+        if (!locked || !fpSettingEnabled || !hasEnrolledFinger || pam.active || fpNoMatchCount >= fpMaxNoMatch) {
+            return
+        }
+        fpReady = true
+        fpVerifyProc.running = false
+        fpVerifyProc.running = true
+    }
+
+    function showFpHint(text, resetMs) {
+        fpHintText = text
+        fpTransientHint = true
+        fpHintTimer.interval = resetMs
+        fpHintTimer.restart()
+    }
+
+    Timer {
+        id: fpHintTimer
+        repeat: false
+        onTriggered: {
+            lockScreen.fpTransientHint = false
+            lockScreen.fpHintText = ""
+        }
+    }
+
+    Timer {
+        id: fpRetryTimer
+        repeat: false
+        onTriggered: lockScreen.startFingerprintVerify()
+    }
+
+    Process {
+        id: fpProbeProc
+        command: [
+            "sh", "-c",
+            "if command -v fprintd-list >/dev/null 2>&1 && fprintd-list \"$1\" 2>/dev/null | grep -q '^ - '; then echo 1; else echo 0; fi",
+            "_", lockScreen.currentUser
+        ]
+        stdout: SplitParser {
+            onRead: line => {
+                lockScreen.hasEnrolledFinger = (line.trim() === "1")
+            }
+        }
+        onExited: {
+            if (lockScreen.locked && lockScreen.fpSettingEnabled && lockScreen.hasEnrolledFinger) {
+                lockScreen.startFingerprintVerify()
+            } else {
+                lockScreen.fpReady = false
+            }
+        }
+    }
+
+    Process {
+        id: fpVerifyProc
+        property bool sawMatch: false
+        property bool sawNoMatch: false
+        property bool sawDisconnect: false
+
+        command: ["fprintd-verify", lockScreen.currentUser]
+        onRunningChanged: {
+            if (running) {
+                sawMatch = false
+                sawNoMatch = false
+                sawDisconnect = false
+            }
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                const msg = line.trim()
+                if (msg.includes("verify-match")) {
+                    fpVerifyProc.sawMatch = true
+                } else if (msg.includes("verify-no-match")) {
+                    fpVerifyProc.sawNoMatch = true
+                } else if (msg.includes("verify-disconnected") || msg.includes("verify-unknown-error")) {
+                    fpVerifyProc.sawDisconnect = true
+                } else if (msg.includes("verify-retry-scan") || msg.includes("verify-finger-not-centered") || msg.includes("verify-swipe-too-short")) {
+                    lockScreen.showFpHint("Try Again", 1500)
+                }
+            }
+        }
+        onExited: exitCode => {
+            if (!lockScreen.locked) {
+                return
+            }
+            if (exitCode === 0 && fpVerifyProc.sawMatch) {
+                lockScreen.unlock()
+                return
+            }
+            // If we stopped it ourselves (e.g. while checking a password), don't retry here.
+            if (pam.active || !lockScreen.fpSettingEnabled) {
+                return
+            }
+            if (fpVerifyProc.sawNoMatch) {
+                lockScreen.fpNoMatchCount += 1
+                lockScreen.wrongTries += 1
+                if (lockScreen.fpNoMatchCount >= lockScreen.fpMaxNoMatch) {
+                    lockScreen.fpReady = false
+                    lockScreen.fpPasswordMode = true
+                    lockScreen.problem = "Password required"
+                } else {
+                    lockScreen.showFpHint("Try Again", 1400)
+                    fpRetryTimer.interval = 650
+                    fpRetryTimer.restart()
+                }
+                return
+            }
+            // Transient disconnect (common right as the laptop wakes from sleep).
+            if (fpVerifyProc.sawDisconnect || lockScreen.fpDisconnectCount < 5) {
+                lockScreen.fpDisconnectCount += 1
+                fpRetryTimer.interval = 1800
+                fpRetryTimer.restart()
+            } else {
+                lockScreen.fpReady = false
+            }
+        }
     }
 
     // --- Remembering the lock across a restart of the shell --------------------
@@ -56,7 +220,20 @@ Item {
         blockLoading: true
         printErrors: false
     }
-    onLockedChanged: lockedNote.setText(locked ? "locked\n" : "")
+    onLockedChanged: {
+        lockedNote.setText(locked ? "locked\n" : "")
+        if (locked) {
+            problem = ""
+            fpPasswordMode = false
+            fpTransientHint = false
+            fpHintText = ""
+            fpNoMatchCount = 0
+            fpDisconnectCount = 0
+            startFingerprintProbe()
+        } else {
+            stopFingerprint()
+        }
+    }
     Component.onCompleted: {
         if (lockedNote.text().trim() === "locked") {
             locked = true
@@ -88,7 +265,12 @@ Item {
                 lockScreen.unlock()
             } else {
                 lockScreen.problem = "wrong"
+                lockScreen.fpPasswordMode = true
                 lockScreen.wrongTries += 1
+                if (lockScreen.locked && lockScreen.fpSettingEnabled && lockScreen.hasEnrolledFinger) {
+                    fpRetryTimer.interval = 350
+                    fpRetryTimer.restart()
+                }
             }
         }
         // No verdict counts as a wrong try (some PAM setups answer a wrong
@@ -98,7 +280,12 @@ Item {
             console.warn("lock screen: the password could not be checked:", PamError.toString(error),
                          "- PAM service", config, "in", configDirectory)
             lockScreen.problem = "wrong"
+            lockScreen.fpPasswordMode = true
             lockScreen.wrongTries += 1
+            if (lockScreen.locked && lockScreen.fpSettingEnabled && lockScreen.hasEnrolledFinger) {
+                fpRetryTimer.interval = 350
+                fpRetryTimer.restart()
+            }
         }
     }
 
@@ -107,6 +294,9 @@ Item {
             return
         }
         problem = ""
+        fpPasswordMode = true
+        fpRetryTimer.stop()
+        fpVerifyProc.running = false
         pam.typed = password
         pam.start()
     }
@@ -244,40 +434,98 @@ Item {
                 Item {
                     id: field
                     readonly property var fieldLooks: lockScreen.looks.field ?? ({})
+                    readonly property bool showingField: !lockScreen.fpActive
+                        || lockScreen.fpPasswordMode
+                        || password.text !== ""
+                        || lockScreen.problem !== ""
+                        || pam.active
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: fieldLooks.top ?? 180
                     width: fieldLooks.width ?? 160
                     height: fieldLooks.height ?? 22
 
-                    // Focus glow rings, from the field's edge outwards.
-                    Repeater {
-                        model: field.fieldLooks.focus_rings ?? []
-                        Rectangle {
-                            required property int index
-                            required property string modelData
+                    // Shown instead of the password box until the user starts typing
+                    // or clicks it (matching macOS "Touch ID or Enter Password").
+                    Item {
+                        id: fpPrompt
+                        visible: opacity > 0.01
+                        opacity: field.showingField ? 0.0 : 1.0
+                        anchors.centerIn: parent
+                        width: Math.max(field.width, fpPromptLabel.implicitWidth + 16)
+                        height: field.height + 8
+                        Behavior on opacity {
+                            NumberAnimation { duration: 110; easing.type: Easing.OutQuad }
+                        }
+
+                        Text {
+                            visible: lockScreen.looks.text_shadow_color !== undefined
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: fpPromptLabel.y + 1
+                            text: fpPromptLabel.text
+                            color: ThemeValues.color(lockScreen.looks.text_shadow_color ?? "#00000080")
+                            font: fpPromptLabel.font
+                        }
+                        Text {
+                            id: fpPromptLabel
+                            anchors.centerIn: parent
+                            text: lockScreen.fpPromptText
+                            color: ThemeValues.color(lockScreen.looks.text_color ?? "#ffffff")
+                            font.family: lockScreen.theme.fonts.interface.family
+                            font.pixelSize: lockScreen.theme.fonts.interface.size
+                        }
+                        MouseArea {
                             anchors.fill: parent
-                            anchors.margins: -(index + 1)
-                            color: "transparent"
-                            border.width: 1
-                            border.color: ThemeValues.color(modelData)
-                            radius: (field.fieldLooks.fill?.radius ?? 0) + index + 1
+                            enabled: !field.showingField
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                lockScreen.fpPasswordMode = true
+                                password.forceActiveFocus()
+                            }
                         }
                     }
-                    Fill {
+
+                    // Password entry box fades in right in the same spot once typing starts.
+                    Item {
+                        id: fieldChrome
                         anchors.fill: parent
-                        fill: field.fieldLooks.fill ?? ({ color: "#ffffff", border: { width: 1, color: "#909090" } })
-                        themeDirectory: lockScreen.themeDirectory
+                        opacity: field.showingField ? 1.0 : 0.0
+                        Behavior on opacity {
+                            NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
+                        }
+
+                        // Focus glow rings, from the field's edge outwards.
+                        Repeater {
+                            model: field.fieldLooks.focus_rings ?? []
+                            Rectangle {
+                                required property int index
+                                required property string modelData
+                                anchors.fill: parent
+                                anchors.margins: -(index + 1)
+                                color: "transparent"
+                                border.width: 1
+                                border.color: ThemeValues.color(modelData)
+                                radius: (field.fieldLooks.fill?.radius ?? 0) + index + 1
+                            }
+                        }
+                        Fill {
+                            anchors.fill: parent
+                            fill: field.fieldLooks.fill ?? ({ color: "#ffffff", border: { width: 1, color: "#909090" } })
+                            themeDirectory: lockScreen.themeDirectory
+                        }
+                        Text {
+                            visible: password.text === ""
+                            x: field.fieldLooks.text_inset ?? 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: lockScreen.problem !== "" && lockScreen.problem !== "wrong"
+                                ? lockScreen.problem
+                                : (lockScreen.wishes.password_placeholder ?? "Password")
+                            color: ThemeValues.color(field.fieldLooks.placeholder_color ?? "#808080")
+                            font: password.font
+                        }
                     }
-                    Text {
-                        visible: password.text === ""
-                        x: field.fieldLooks.text_inset ?? 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: lockScreen.problem !== "" && lockScreen.problem !== "wrong"
-                            ? lockScreen.problem
-                            : (lockScreen.wishes.password_placeholder ?? "Password")
-                        color: ThemeValues.color(field.fieldLooks.placeholder_color ?? "#808080")
-                        font: password.font
-                    }
+
+                    // Always active and focused so the very first typed character pops the
+                    // field open without ever losing a keystroke.
                     TextInput {
                         id: password
                         x: field.fieldLooks.text_inset ?? 4
@@ -285,6 +533,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         clip: true
                         focus: true
+                        opacity: field.showingField ? 1.0 : 0.0
                         echoMode: TextInput.Password
                         // Never show the last typed character.
                         passwordMaskDelay: 0
@@ -292,14 +541,27 @@ Item {
                         color: ThemeValues.color(lockScreen.looks.text_color ?? "#000000")
                         font.family: lockScreen.theme.fonts.interface.family
                         font.pixelSize: lockScreen.theme.fonts.interface.size
+                        onTextChanged: {
+                            if (text !== "" && !lockScreen.fpPasswordMode) {
+                                lockScreen.fpPasswordMode = true
+                            }
+                        }
                         onAccepted: {
                             lockScreen.tryPassword(text)
                             text = ""
                         }
+                        Keys.onEscapePressed: {
+                            if (text === "" && lockScreen.fpActive) {
+                                lockScreen.fpPasswordMode = false
+                                lockScreen.problem = ""
+                            } else {
+                                text = ""
+                            }
+                        }
                     }
                     Rectangle {
                         id: submitArrow
-                        visible: password.text !== "" && !pam.active
+                        visible: field.showingField && password.text !== "" && !pam.active
                         anchors.right: parent.right
                         anchors.rightMargin: 4
                         anchors.verticalCenter: parent.verticalCenter
@@ -370,6 +632,15 @@ Item {
             }
 
             Component.onCompleted: password.forceActiveFocus()
+            Connections {
+                target: lockScreen
+                function onLockedChanged() {
+                    if (lockScreen.locked) {
+                        password.text = ""
+                        password.forceActiveFocus()
+                    }
+                }
+            }
         }
     }
 }

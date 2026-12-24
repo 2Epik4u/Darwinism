@@ -242,10 +242,21 @@ SecurityPane::SecurityPane(Choices& choices, QWidget* parent) : QWidget(parent),
     auto* pam_layout = new QVBoxLayout(pam_group);
     pam_layout->setSpacing(8);
 
+    fp_lock_screen = new QCheckBox(QStringLiteral("Unlocking the lock screen"));
+    loading = true;
+    const QVariant lockTouchVal = choices.value(QStringLiteral("lock"), QStringLiteral("touch_id"));
+    fp_lock_screen->setChecked(lockTouchVal.isValid() ? lockTouchVal.toBool() : true);
+    loading = false;
+    connect(fp_lock_screen, &QCheckBox::toggled, this, [this](bool on) {
+        if (!loading)
+            this->choices.set(QStringLiteral("lock"), QStringLiteral("touch_id"), on);
+    });
+
     fp_pam_sddm = new QCheckBox(QStringLiteral("Unlocking at login screen (SDDM)"));
     fp_pam_sudo = new QCheckBox(QStringLiteral("Administrator commands in Terminal (sudo)"));
     fp_pam_polkit = new QCheckBox(QStringLiteral("System authentication prompts (Polkit)"));
 
+    pam_layout->addWidget(fp_lock_screen);
     pam_layout->addWidget(with_note(
         fp_pam_sddm,
         QStringLiteral("On SDDM, type your password normally, or press Enter with a blank password to use your finger.")));
@@ -415,6 +426,9 @@ void SecurityPane::refreshPamState()
         && QFile::exists(QStringLiteral("/usr/lib/security/pam_fprintd.so"));
 
     loading = true;
+    const QVariant lockTouchVal = choices.current(QStringLiteral("lock"), QStringLiteral("touch_id"));
+    fp_lock_screen->setChecked(lockTouchVal.isValid() ? lockTouchVal.toBool() : true);
+    fp_lock_screen->setEnabled(fp_tools_available);
     fp_pam_sddm->setChecked(sddmOn);
     fp_pam_sudo->setChecked(sudoOn || globalEnabled);
     fp_pam_polkit->setChecked(polkitOn || globalEnabled);

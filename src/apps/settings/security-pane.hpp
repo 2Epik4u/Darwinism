@@ -49,6 +49,7 @@ class SecurityPane : public QWidget
     QPushButton* fp_add = nullptr;
     QPushButton* fp_remove = nullptr;
     QPushButton* fp_remove_all = nullptr;
+    QCheckBox* fp_lock_screen = nullptr;
     QCheckBox* fp_pam_sddm = nullptr;
     QCheckBox* fp_pam_sudo = nullptr;
     QCheckBox* fp_pam_polkit = nullptr;
