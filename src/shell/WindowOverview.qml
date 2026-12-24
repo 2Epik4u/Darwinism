@@ -1093,7 +1093,7 @@ PanelWindow {
                 if (dragged) {
                     shownDragScale = 1
                     dragScaleAnim.from = 1
-                    dragScaleAnim.to = targetScale
+                    dragScaleAnim.to = overview.isSeaLion ? grabScale : thumbScale
                     dragScaleAnim.duration = overview.isSeaLion ? 75 : 220
                     dragScaleAnim.start()
                 }
@@ -1102,7 +1102,7 @@ PanelWindow {
                 if (dragged && overview.isSeaLion) {
                     dragScaleAnim.stop()
                     dragScaleAnim.from = shownDragScale
-                    dragScaleAnim.to = targetScale
+                    dragScaleAnim.to = grabScale + (thumbScale - grabScale) * dragProgress
                     dragScaleAnim.duration = 75
                     dragScaleAnim.start()
                 }
