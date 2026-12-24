@@ -440,4 +440,5 @@ iterations = 2
 degrade = 4
 offset = 2.4
 saturation = 1.65
-alpha_threshold = 0.42
+alpha_threshold = 0.58
+alpha_exponent = 8.0
