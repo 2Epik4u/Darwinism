@@ -78,6 +78,7 @@ SIDEBAR_BLUR_SURFACES = (
     "darwinism-preview",
     "darwinism-font-book",
     "darwinism-ical",
+    "darwinism-app-store",
 )
 
 

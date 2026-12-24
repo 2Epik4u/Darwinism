@@ -556,9 +556,12 @@ def search_aur(query, limit=25):
 
 
 def _run_with_progress(cmd, step_name, on_progress):
+    import sys
+    print(f"app-store: running {' '.join(cmd)}", file=sys.stderr, flush=True)
     on_progress(step_name, 0.1)
     proc = subprocess.Popen(
         cmd,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

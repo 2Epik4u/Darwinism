@@ -83,8 +83,18 @@ Window {
     height: looks.value("height")
     minimumWidth: 720
     minimumHeight: 480
-    color: looks.color("background")
+    color: window.sidebarMode ? "transparent" : looks.color("background")
     visible: true
+
+    // Solid backdrop for the main content pane when the sidebar uses vibrancy blur.
+    Rectangle {
+        visible: window.sidebarMode
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: sidebar.right
+        anchors.right: parent.right
+        color: window.looks.color("background")
+    }
 
     Toolbar {
         id: toolbar
@@ -147,7 +157,7 @@ Window {
                 signal clicked()
 
                 width: parent.width
-                height: 30
+                height: 32
                 radius: 5
                 color: selected ? window.looks.color("sidebar_selection") : (sArea.containsMouse ? Qt.rgba(0.5, 0.5, 0.5, 0.12) : "transparent")
 
@@ -157,13 +167,13 @@ Window {
                     anchors.leftMargin: 10
                     anchors.right: sBadge.visible ? sBadge.left : parent.right
                     anchors.rightMargin: 8
-                    spacing: 9
+                    spacing: 10
 
-                    StoreText {
-                        width: 16
+                    Text {
+                        width: 22
                         horizontalAlignment: Text.AlignHCenter
                         anchors.verticalCenter: parent.verticalCenter
-                        looks: window.looks
+                        font.pixelSize: 16
                         color: sItem.selected ? window.looks.color("accent_color") : window.looks.color("secondary_text_color")
                         text: sItem.glyph
                     }
