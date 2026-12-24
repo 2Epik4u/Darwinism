@@ -115,7 +115,9 @@ private:
     void updateMargins();
     void applySurfaceMargins(bool keepSize);
     void saveSettings();
-    void applySort(int column, Qt::SortOrder order);
+    void applySort(int column, Qt::SortOrder order, bool persist = true);
+    void applyFolderViewSettings(const Location &loc);
+    static QString locationViewKey(const Location &loc);
 
     TabState &tab() { return m_tabs[m_tab]; }
     const TabState &tab() const { return m_tabs[m_tab]; }

@@ -35,6 +35,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileSystemModel>
@@ -309,9 +310,6 @@ FinderWindow::FinderWindow(const QString &path, const WindowOptions &opts, QWidg
     connect(QApplication::clipboard(), &QClipboard::dataChanged, this, &FinderWindow::updateMenus);
     connect(&PrefsNotifier::instance(), &PrefsNotifier::menuBarModeChanged, this, &FinderWindow::buildMenuBar);
     m_model->setShowHidden(s.value(QStringLiteral("View/ShowHidden"), false).toBool());
-    m_icons->setIconPixels(m_iconSize);
-    m_status->setSliderValue(m_iconSize);
-    applySort(m_sortColumn, m_sortOrder);
 
     QString start = path.isEmpty() ? QDir::homePath() : QDir::cleanPath(QDir(path).absolutePath());
     QString selectAfter;
@@ -323,8 +321,9 @@ FinderWindow::FinderWindow(const QString &path, const WindowOptions &opts, QWidg
         start = QDir::homePath();
     TabState first;
     first.loc = {Location::Folder, start, QString(), 1};
-    first.mode = m_mode;
     m_tabs.append(first);
+    applyFolderViewSettings(first.loc);
+    m_tabs[0].mode = m_mode;
 
     connect(&Theme::instance(), &Theme::changed, this, &FinderWindow::applyTheme);
     FileOps::Notifier &n = FileOps::Notifier::instance();
@@ -492,8 +491,8 @@ void FinderWindow::buildUi()
                                     static_cast<QAbstractItemView *>(m_coverList)})
         watchView(view);
     m_cover->installEventFilter(this);
-    connect(m_list, &FinderListView::sortRequested, this, &FinderWindow::applySort);
-    connect(m_coverList, &FinderListView::sortRequested, this, &FinderWindow::applySort);
+    connect(m_list, &FinderListView::sortRequested, this, [this](int col, Qt::SortOrder ord) { applySort(col, ord, true); });
+    connect(m_coverList, &FinderListView::sortRequested, this, [this](int col, Qt::SortOrder ord) { applySort(col, ord, true); });
     connect(m_results, &QAbstractItemModel::modelReset, this, [this] {
         for (FinderListView *lv : {m_list, m_coverList}) {
             if (lv->model() != m_results)
@@ -670,8 +669,10 @@ void FinderWindow::buildUi()
     connect(m_tabBar, &TabBar::newTabClicked, this, [this] { addTab(tab().loc.kind == Location::Folder ? tab().loc.path : QDir::homePath()); });
     connect(m_pathBar, &PathBar::pathClicked, this, [this](const QString &p) { openFolder(p); });
     connect(m_status, &StatusBar::sliderMoved, this, [this](int px) {
-        m_iconSize = px;
-        m_icons->setIconPixels(px);
+        m_iconSize = qBound(16, px, 256);
+        m_icons->setIconPixels(m_iconSize);
+        if (!m_tabs.isEmpty())
+            QSettings().setValue(locationViewKey(tab().loc) + QStringLiteral("/IconSize"), m_iconSize);
     });
 }
 
@@ -1345,13 +1346,14 @@ void FinderWindow::reloadPrefs()
         m_showStatusBar = showStatus;
         m_status->setVisible(m_showStatusBar);
     }
-    m_iconSize = qBound(16, s.value(QStringLiteral("View/IconSize"), m_iconSize).toInt(), 256);
+    const QString key = locationViewKey(tab().loc);
+    m_iconSize = qBound(16, s.value(key + QStringLiteral("/IconSize"), s.value(QStringLiteral("View/IconSize"), m_iconSize)).toInt(), 256);
     m_icons->setIconPixels(m_iconSize);
     m_status->setSliderValue(m_iconSize);
-    const int col = qBound(0, s.value(QStringLiteral("View/SortColumn"), m_sortColumn).toInt(), 3);
-    const auto order = Qt::SortOrder(s.value(QStringLiteral("View/SortOrder"), int(m_sortOrder)).toInt());
+    const int col = qBound(0, s.value(key + QStringLiteral("/SortColumn"), s.value(QStringLiteral("View/SortColumn"), m_sortColumn)).toInt(), 3);
+    const auto order = Qt::SortOrder(s.value(key + QStringLiteral("/SortOrder"), s.value(QStringLiteral("View/SortOrder"), int(m_sortOrder))).toInt());
     m_model->invalidate();
-    applySort(col, order);
+    applySort(col, order, false);
     for (FinderListView *lv : {m_list, m_coverList}) {
         lv->applyColumnLayout();
         lv->header()->setSectionHidden(Col::Date, !s.value(QStringLiteral("View/ShowDateColumn"), true).toBool());
@@ -1585,10 +1587,12 @@ void FinderWindow::applyLocation()
         m_results->sort(m_sortColumn, m_sortOrder);
     }
 
-    ViewMode mode = tab().mode;
+    applyFolderViewSettings(loc);
+    ViewMode mode = m_mode;
     if (!folder && mode == Columns)
         mode = List;
     m_mode = mode;
+    tab().mode = mode;
     m_stack->setCurrentIndex(mode);
     m_toolbar->view->setChecked(mode);
     m_status->setSliderVisible(mode == Icons);
@@ -1603,10 +1607,52 @@ void FinderWindow::applyLocation()
     }
 }
 
+QString FinderWindow::locationViewKey(const Location &loc)
+{
+    QString raw;
+    switch (loc.kind) {
+    case Location::Folder:
+        raw = QStringLiteral("dir:") + QDir::cleanPath(loc.path);
+        break;
+    case Location::Recents:
+        raw = QStringLiteral("special:recents");
+        break;
+    case Location::Smart:
+        raw = QStringLiteral("smart:") + QDir::cleanPath(loc.path);
+        break;
+    case Location::Tag:
+        raw = QStringLiteral("tag:") + loc.query;
+        break;
+    case Location::Search:
+        raw = QStringLiteral("special:search");
+        break;
+    }
+    return QStringLiteral("FolderViews/")
+        + QString::fromLatin1(QCryptographicHash::hash(raw.toUtf8(), QCryptographicHash::Sha1).toHex());
+}
+
+void FinderWindow::applyFolderViewSettings(const Location &loc)
+{
+    QSettings s;
+    const QString key = locationViewKey(loc);
+    const int defMode = qBound(0, s.value(QStringLiteral("View/Mode"), int(List)).toInt(), 3);
+    const int defCol = qBound(0, s.value(QStringLiteral("View/SortColumn"), int(Col::Name)).toInt(), 3);
+    const int defOrder = s.value(QStringLiteral("View/SortOrder"), int(Qt::AscendingOrder)).toInt();
+    const int defIcon = qBound(16, s.value(QStringLiteral("View/IconSize"), 64).toInt(), 256);
+
+    m_mode = ViewMode(qBound(0, s.value(key + QStringLiteral("/Mode"), defMode).toInt(), 3));
+    m_iconSize = qBound(16, s.value(key + QStringLiteral("/IconSize"), defIcon).toInt(), 256);
+    m_icons->setIconPixels(m_iconSize);
+    m_status->setSliderValue(m_iconSize);
+    const int col = qBound(0, s.value(key + QStringLiteral("/SortColumn"), defCol).toInt(), 3);
+    const auto order = Qt::SortOrder(s.value(key + QStringLiteral("/SortOrder"), defOrder).toInt());
+    applySort(col, order, false);
+}
+
 void FinderWindow::setViewMode(ViewMode mode)
 {
     tab().mode = mode;
-    QSettings().setValue(QStringLiteral("View/Mode"), int(mode));
+    QSettings().setValue(locationViewKey(tab().loc) + QStringLiteral("/Mode"), int(mode));
     const QStringList keep = selectedPaths();
     applyLocation();
     if (!keep.isEmpty())
@@ -1693,7 +1739,7 @@ void FinderWindow::updateStatus()
     refreshDynamicMenus();
 }
 
-void FinderWindow::applySort(int column, Qt::SortOrder order)
+void FinderWindow::applySort(int column, Qt::SortOrder order, bool persist)
 {
     m_sortColumn = column;
     m_sortOrder = order;
@@ -1704,9 +1750,12 @@ void FinderWindow::applySort(int column, Qt::SortOrder order)
         lv->header()->setSortIndicator(column, order);
         lv->header()->viewport()->update();
     }
-    QSettings s;
-    s.setValue(QStringLiteral("View/SortColumn"), column);
-    s.setValue(QStringLiteral("View/SortOrder"), int(order));
+    if (persist && !m_tabs.isEmpty()) {
+        QSettings s;
+        const QString key = locationViewKey(tab().loc);
+        s.setValue(key + QStringLiteral("/SortColumn"), column);
+        s.setValue(key + QStringLiteral("/SortOrder"), int(order));
+    }
 }
 
 void FinderWindow::refreshTabBar()
@@ -2525,7 +2574,24 @@ void FinderWindow::showViewOptions()
         m_viewOptions->close();
         return;
     }
-    m_viewOptions = new ViewOptions(ViewOptions::Mode(m_mode), locationTitle(tab().loc), this);
+    m_viewOptions = new ViewOptions(ViewOptions::Mode(m_mode), locationTitle(tab().loc), m_sortColumn, m_iconSize, this);
+    connect(m_viewOptions, &ViewOptions::sortChanged, this, [this](int col, Qt::SortOrder order) {
+        applySort(col, order, true);
+    });
+    connect(m_viewOptions, &ViewOptions::iconSizeChanged, this, [this](int px) {
+        m_iconSize = qBound(16, px, 256);
+        m_icons->setIconPixels(m_iconSize);
+        m_status->setSliderValue(m_iconSize);
+        if (!m_tabs.isEmpty())
+            QSettings().setValue(locationViewKey(tab().loc) + QStringLiteral("/IconSize"), m_iconSize);
+    });
+    connect(m_viewOptions, &ViewOptions::useAsDefaultsRequested, this, [this] {
+        QSettings s;
+        s.setValue(QStringLiteral("View/Mode"), int(m_mode));
+        s.setValue(QStringLiteral("View/SortColumn"), m_sortColumn);
+        s.setValue(QStringLiteral("View/SortOrder"), int(m_sortOrder));
+        s.setValue(QStringLiteral("View/IconSize"), m_iconSize);
+    });
     m_viewOptions->move(mapToGlobal(QPoint(width() - 280, 90)));
     m_viewOptions->show();
 }
@@ -2940,7 +3006,6 @@ void FinderWindow::saveSettings()
     QSettings s;
     if (!isMaximized() && !isFullScreen())
         s.setValue(QStringLiteral("Window/FrameGeometry"), QRect(m_frame->mapToGlobal(QPoint(0, 0)), m_frame->size()));
-    s.setValue(QStringLiteral("View/IconSize"), m_iconSize);
     s.setValue(QStringLiteral("View/SidebarWidth"), m_split->sizes().value(0));
 }
 
