@@ -102,6 +102,20 @@ QtObject {
         return 0
     }
 
+    // When a program's desktop entry file lives on disk, return its path (or "").
+    function programDesktopFile(id) {
+        if (!id) {
+            return ""
+        }
+        for (const directory of programDirectories) {
+            const candidate = directory + "/" + id + ".desktop"
+            if (fileKinds.momentOf(candidate, "modified") > 0) {
+                return candidate
+            }
+        }
+        return ""
+    }
+
     // The installed programs as entries, in the folder's order (one of
     // `orders`): by name; by the date of their desktop entry ("added" is
     // when it was installed), newest first; or by "kind", their main
@@ -128,7 +142,9 @@ QtObject {
                                                       genericIcon: "folder", entries: [] }))
         const top = []
         for (const entry of shown) {
-            const asEntry = { name: name(entry), path: entry.id, icon: icons.nameFor(entry),
+            const desktopFile = programDesktopFile(entry.id)
+            const asEntry = { name: name(entry), path: entry.id, dragPath: desktopFile,
+                              icon: icons.nameFor(entry),
                               genericIcon: "application-x-executable" }
             const inside = wanted.findIndex(
                 subfolder => entry.categories.some(category => (subfolder.categories ?? []).includes(category)))

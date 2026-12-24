@@ -2349,8 +2349,8 @@ close_duration_ms = 220
 
 [animation.dock_folder]
 kind = "grow"
-duration_ms = 220
-close_duration_ms = 150
+duration_ms = 340
+close_duration_ms = 220
 curve = "ease-out-cubic"
 
 [animation.dock_folder_fan]

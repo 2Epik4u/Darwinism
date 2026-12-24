@@ -115,6 +115,7 @@ Item {
                 (hasOwnPicture ? (fan.looks.open_image_size ?? fan.baseIconSize) * fan.fanScale : fan.iconSize)
 
             FolderEntryVisual {
+                id: entryVisual
                 x: -width / 2
                 y: -height / 2
                 width: entry.pictureSize
@@ -158,27 +159,43 @@ Item {
                 }
             }
 
+            property string dragPicture: ""
+            function resetDragProxy() {
+                dragProxy.x = -entry.pictureSize / 2
+                dragProxy.y = -entry.pictureSize / 2
+            }
+
             Item {
                 id: dragProxy
                 x: -entry.pictureSize / 2
                 y: -entry.pictureSize / 2
                 width: entry.pictureSize
                 height: entry.pictureSize
-                readonly property string filePath: entry.file?.path ?? ""
-                Drag.active: press.drag.active && filePath !== ""
+                readonly property string filePath: {
+                    const candidate = entry.file?.dragPath ?? entry.file?.path ?? ""
+                    return candidate.startsWith("/") ? candidate : ""
+                }
+                readonly property bool draggable: filePath !== "" && entry.file?.entries === undefined
+                Drag.active: press.drag.active && draggable
                 Drag.dragType: Drag.Automatic
                 Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
-                Drag.mimeData: filePath !== "" ? ({
-                    "text/uri-list": "file://" + encodeURI(filePath) + "\r\n",
+                Drag.mimeData: draggable ? ({
+                    "text/uri-list": "file://" + encodeURI(filePath).replace(/#/g, "%23").replace(/\?/g, "%3F") + "\r\n",
                     "text/plain": filePath
                 }) : ({})
+                Drag.imageSource: entry.dragPicture !== "" ? entry.dragPicture
+                    : (entryVisual.isPicture ? entryVisual.encodedFileUrl : entryVisual.resolvedIcon)
+                Drag.imageSourceSize: Qt.size(Math.max(16, Math.round(width)), Math.max(16, Math.round(height)))
                 Drag.hotSpot: Qt.point(width / 2, height / 2)
                 Drag.onActiveChanged: {
                     if (Drag.active) {
                         fan.dragStarted()
                     }
                 }
-                Drag.onDragFinished: fan.dragFinished()
+                Drag.onDragFinished: {
+                    entry.resetDragProxy()
+                    fan.dragFinished()
+                }
             }
 
             MouseArea {
@@ -187,8 +204,16 @@ Item {
                 y: -fan.iconSize / 2
                 width: Math.max(fan.iconSize / 2, bubble.x + bubble.width) - x
                 height: fan.iconSize
-                drag.target: dragProxy.filePath !== "" ? dragProxy : null
+                preventStealing: dragProxy.draggable
+                drag.target: dragProxy.draggable ? dragProxy : null
                 drag.threshold: Qt.styleHints.startDragDistance
+                onPressed: {
+                    entry.resetDragProxy()
+                    entry.dragPicture = ""
+                    if (dragProxy.draggable) {
+                        entryVisual.grabToImage(result => { entry.dragPicture = result.url })
+                    }
+                }
                 onClicked: {
                     if (entry.file !== null) {
                         // A fan cannot open a folder inside; the folder's own place can.

@@ -48,13 +48,13 @@ PanelWindow {
         if (motion.kind === "none" || motion.curve !== undefined) {
             return rawOpenDuration
         }
-        return view === "fan" ? Math.min(rawOpenDuration, 210) : Math.max(rawOpenDuration, 220)
+        return view === "fan" ? Math.min(rawOpenDuration, 210) : Math.max(rawOpenDuration, 340)
     }
     readonly property int closeDuration: {
         if (motion.kind === "none" || motion.curve !== undefined) {
             return rawCloseDuration
         }
-        return view === "fan" ? Math.min(rawCloseDuration, 150) : Math.max(rawCloseDuration, 150)
+        return view === "fan" ? Math.min(rawCloseDuration, 150) : Math.max(rawCloseDuration, 220)
     }
     property real shown: open ? 1 : 0
     onOpenChanged: {
@@ -131,8 +131,9 @@ PanelWindow {
     // a fullscreen window (a film, a game) instead of drawing it over every
     // frame.
     WlrLayershell.layer: showing ? WlrLayer.Overlay : WlrLayer.Top
-    // The keys, while open as a fan, as a menu takes them.
-    WlrLayershell.keyboardFocus: open && view !== "grid" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // The keys, while open as a fan, as a menu takes them; released while dragging out.
+    WlrLayershell.keyboardFocus: open && view !== "grid" && !draggingOut
+        ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 
     MouseArea {
@@ -164,7 +165,8 @@ PanelWindow {
         anchorScreenX: overlay.anchorX
         x: overlay.anchorX
         y: overlay.anchorY
-        shown: overlay.draggingOut ? 0 : overlay.shown
+        shown: overlay.shown
+        opacity: overlay.draggingOut ? 0 : 1
 
         onFileChosen: path => overlay.fileChosen(path)
         onFolderChosen: overlay.folderChosen()
@@ -180,9 +182,12 @@ PanelWindow {
         screen: overlay.screen
         WlrLayershell.namespace: "desktop-folder"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: overlay.open && overlay.view === "grid"
+        WlrLayershell.keyboardFocus: overlay.open && overlay.view === "grid" && !overlay.draggingOut
             ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         visible: overlay.showing && overlay.view === "grid" && gridKeepShown.canShow
+        mask: Region {
+            item: overlay.draggingOut ? null : gridPressesOutside
+        }
         KeepShown {
             id: gridKeepShown
             target: gridWindow
@@ -220,6 +225,8 @@ PanelWindow {
         }
 
         MouseArea {
+            id: gridPressesOutside
+            visible: !overlay.draggingOut
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
             onPressed: overlay.dismissed()
