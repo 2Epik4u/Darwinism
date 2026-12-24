@@ -1096,10 +1096,10 @@ int Sheet::exec()
     setGeometry(end.x(), end.y() - end.height(), end.width(), end.height());
     setMask(QRegion(0, end.height(), end.width(), 0));
     auto *anim = new QVariantAnimation(this);
-    anim->setDuration(135);
+    anim->setDuration(165);
     anim->setStartValue(0.0);
     anim->setEndValue(1.0);
-    anim->setEasingCurve(QEasingCurve::OutCubic);
+    anim->setEasingCurve(QEasingCurve::Linear);
     connect(anim, &QVariantAnimation::valueChanged, this, [this, end](const QVariant &v) {
         const qreal t = v.toReal();
         const int hidden = qRound((1.0 - t) * end.height());
