@@ -1079,13 +1079,13 @@ PanelWindow {
                 return Math.max(0, Math.min(1, (startY - overview.dragCursor.y) / (startY - targetY)))
             }
             readonly property real targetScale: dragged
-                ? (grabScale + (thumbScale - grabScale) * dragProgress)
+                ? (overview.isSeaLion ? (grabScale + (thumbScale - grabScale) * dragProgress) : thumbScale)
                 : overview.between(startScale, 1)
             property real shownDragScale: targetScale
             Behavior on shownDragScale {
                 enabled: windowItem.dragged
                 NumberAnimation {
-                    duration: 75
+                    duration: overview.isSeaLion ? 75 : 120
                     easing.type: Easing.OutCubic
                 }
             }
