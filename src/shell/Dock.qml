@@ -1063,13 +1063,23 @@ PanelWindow {
     // --- Hiding ----------------------------------------------------------------------
     property bool switchingScreen: false
     property bool wasFullscreen: false
+    property bool fullscreenTransitioning: false
     onFullscreenApplicationChanged: {
         wasFullscreen = !fullscreenApplication
         if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
             return
         }
-        comingOrGoing.stop()
-        dock.inView = dock.keptInView
+        // keptInView has not re-evaluated yet inside this handler in Qt 6, so
+        // mark the transition so onKeptInViewChanged acts immediately instead
+        // of starting comingOrGoing (hide_delay_ms).
+        fullscreenTransitioning = true
+        Qt.callLater(() => {
+            dock.fullscreenTransitioning = false
+            if (!dockDesktops.swipeActive && !dock.holdingSwipeTarget) {
+                comingOrGoing.stop()
+                dock.inView = dock.keptInView
+            }
+        })
     }
     // With [dock] autohide or a fullscreen window, the dock sinks below the
     // screen's edge until the pointer reaches it; waits and motion are the
@@ -1087,8 +1097,9 @@ PanelWindow {
         if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
             return
         }
-        if (switchingScreen || wasFullscreen) {
+        if (switchingScreen || wasFullscreen || fullscreenTransitioning) {
             wasFullscreen = false
+            fullscreenTransitioning = false
             comingOrGoing.stop()
             dock.inView = dock.keptInView
             return
