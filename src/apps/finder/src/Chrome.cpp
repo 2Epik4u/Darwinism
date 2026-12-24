@@ -5,6 +5,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QDrag>
 #include <QFile>
 #include <QFileInfo>
 #include <QHelpEvent>
@@ -13,12 +14,14 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QPainterPath>
 #include <QToolTip>
+#include <QUrl>
 #include <QWindow>
 
 static QColor g118() { return QColor(118, 118, 118); }
@@ -397,6 +400,11 @@ void TitleToolbar::setTitle(const QString &title, const QIcon &icon)
     update(QRect(0, 0, width(), m_titleHeight));
 }
 
+void TitleToolbar::setProxyPath(const QString &path)
+{
+    m_proxyPath = path;
+}
+
 void TitleToolbar::setTabsVisible(bool visible)
 {
     m_tabs = visible;
@@ -560,10 +568,15 @@ void TitleToolbar::paintEvent(QPaintEvent *)
     const int tw = fm.horizontalAdvance(text);
     const int total = (m_icon.isNull() ? 0 : 20) + tw;
     int x = (w - total) / 2;
+    const int titleStart = x;
     if (!m_icon.isNull()) {
-        m_icon.paint(&p, QRect(x, 3, 16, 16), Qt::AlignCenter, active ? QIcon::Normal : QIcon::Disabled);
+        m_iconRect = QRect(x, 3, 16, 16);
+        m_icon.paint(&p, m_iconRect, Qt::AlignCenter, active ? QIcon::Normal : QIcon::Disabled);
         x += 20;
+    } else {
+        m_iconRect = QRect();
     }
+    m_titleRect = QRect(titleStart, 0, total, m_titleHeight);
     p.setPen(active ? c.titleText : c.titleTextInactive);
     if (!c.dark && active) {
         p.save();
@@ -576,6 +589,21 @@ void TitleToolbar::paintEvent(QPaintEvent *)
 
 void TitleToolbar::mousePressEvent(QMouseEvent *e)
 {
+    const bool inTitle = !m_system && m_titleRect.isValid()
+        && m_titleRect.adjusted(-6, 0, 6, 0).contains(e->pos());
+    const bool contextClick = e->button() == Qt::RightButton
+        || (e->button() == Qt::LeftButton && (e->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)));
+    if (contextClick) {
+        if (inTitle) {
+            emit titlePathMenuRequested(mapToGlobal(QPoint(qMax(0, m_titleRect.left() - 22), 0)));
+            return;
+        }
+        if (e->button() == Qt::RightButton && lightAt(e->pos()) < 0) {
+            emit toolbarContextMenuRequested(mapToGlobal(e->pos()));
+            return;
+        }
+        return;
+    }
     if (e->button() != Qt::LeftButton)
         return;
     const int light = lightAt(e->pos());
@@ -585,6 +613,12 @@ void TitleToolbar::mousePressEvent(QMouseEvent *e)
         return;
     }
     m_pressPos = e->pos();
+    if (!m_proxyPath.isEmpty() && m_iconRect.isValid() && m_iconRect.adjusted(-2, -2, 2, 2).contains(e->pos())) {
+        m_proxyDragArmed = true;
+        m_dragArmed = false;
+        return;
+    }
+    m_proxyDragArmed = false;
     m_dragArmed = true;
 }
 
@@ -595,6 +629,18 @@ void TitleToolbar::mouseMoveEvent(QMouseEvent *e)
         m_hoverLights = hover;
         update(QRect(0, 0, 80, 22));
     }
+    if (m_proxyDragArmed && (e->buttons() & Qt::LeftButton)
+        && (e->pos() - m_pressPos).manhattanLength() >= QApplication::startDragDistance()) {
+        m_proxyDragArmed = false;
+        auto *drag = new QDrag(this);
+        auto *mime = new QMimeData;
+        mime->setUrls({QUrl::fromLocalFile(m_proxyPath)});
+        drag->setMimeData(mime);
+        if (!m_icon.isNull())
+            drag->setPixmap(m_icon.pixmap(16, 16));
+        drag->exec(Qt::CopyAction | Qt::MoveAction | Qt::LinkAction);
+        return;
+    }
     if (e->buttons() & Qt::LeftButton)
         startWindowMoveIfDragged(this, m_pressPos, e->pos(), m_dragArmed);
 }
@@ -602,6 +648,7 @@ void TitleToolbar::mouseMoveEvent(QMouseEvent *e)
 void TitleToolbar::mouseReleaseEvent(QMouseEvent *e)
 {
     m_dragArmed = false;
+    m_proxyDragArmed = false;
     const int pressed = m_pressedLight;
     m_pressedLight = -1;
     update(QRect(0, 0, 80, 22));

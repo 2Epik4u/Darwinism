@@ -55,6 +55,7 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStorageInfo>
+#include <QSysInfo>
 #include <QUrl>
 #include <QVariantAnimation>
 #include <QVBoxLayout>
@@ -582,6 +583,58 @@ void FinderWindow::buildUi()
         }
         else
             isFullScreen() ? showNormal() : showFullScreen();
+    });
+    connect(m_toolbar, &TitleToolbar::titlePathMenuRequested, this, [this](const QPoint &globalPos) {
+        const Location &loc = tab().loc;
+        if (loc.kind != Location::Folder)
+            return;
+        QMenu menu(this);
+        QAction *first = nullptr;
+        QString cur = QDir::cleanPath(loc.path);
+        const QString home = QDir::cleanPath(QDir::homePath());
+        while (true) {
+            const QFileInfo fi(cur);
+            const QString label = (cur == QLatin1String("/"))
+                ? FileUtil::rootDiskName()
+                : FileUtil::displayName(fi);
+            const QIcon icon = (cur == QLatin1String("/"))
+                ? FileUtil::themeIcon(QStringLiteral("drive-harddisk"), QStringLiteral("drive-harddisk"))
+                : (cur == home
+                       ? FileUtil::themeIcon(QStringLiteral("user-home"), QStringLiteral("folder"))
+                       : FileUtil::icon(fi));
+            QAction *act = menu.addAction(icon, label, this, [this, cur] { openFolder(cur); });
+            if (!first)
+                first = act;
+            if (cur == QLatin1String("/"))
+                break;
+            const QString parent = QDir::cleanPath(fi.absolutePath());
+            if (parent == cur)
+                break;
+            cur = parent;
+        }
+        const QString host = QSysInfo::machineHostName();
+        if (!host.isEmpty()) {
+            menu.addAction(FileUtil::themeIcon(QStringLiteral("computer"), QStringLiteral("drive-harddisk")),
+                           host, this, [this] { openFolder(QStringLiteral("/")); });
+        }
+        if (first)
+            menu.setActiveAction(first);
+        menu.exec(globalPos);
+    });
+    connect(m_toolbar, &TitleToolbar::toolbarContextMenuRequested, this, [this](const QPoint &globalPos) {
+        QMenu menu(this);
+        if (QAction *a = m_act.value(QStringLiteral("toolbar")))
+            menu.addAction(a);
+        if (QAction *a = m_act.value(QStringLiteral("pathBar")))
+            menu.addAction(a);
+        if (QAction *a = m_act.value(QStringLiteral("statusBar")))
+            menu.addAction(a);
+        if (QAction *a = m_act.value(QStringLiteral("sidebar")))
+            menu.addAction(a);
+        menu.addSeparator();
+        if (QAction *a = m_act.value(QStringLiteral("viewOptions")))
+            menu.addAction(a);
+        menu.exec(globalPos);
     });
     connect(m_toolbar->nav, &SegButton::clicked, this, [this](int seg) { seg == 0 ? goBack() : goForward(); });
     connect(m_toolbar->view, &SegButton::clicked, this, [this](int seg) { setViewMode(ViewMode(seg)); });
@@ -1688,6 +1741,7 @@ void FinderWindow::updateChrome()
     const TabState &t = tab();
     const QString title = locationTitle(t.loc);
     m_toolbar->setTitle(title, locationIcon(t.loc));
+    m_toolbar->setProxyPath(t.loc.kind == Location::Folder ? t.loc.path : QString());
     if (title != windowTitle()) {
         setWindowTitle(title);
         refreshAllWindowMenus();

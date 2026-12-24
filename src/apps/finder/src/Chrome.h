@@ -87,6 +87,7 @@ class TitleToolbar : public QWidget {
 public:
     explicit TitleToolbar(QWidget *parent = nullptr);
     void setTitle(const QString &title, const QIcon &icon);
+    void setProxyPath(const QString &path);
     void setTabsVisible(bool visible);
     void setSystemTitleBar(bool system);
     void setSquareCorners(bool square);
@@ -102,6 +103,8 @@ signals:
     void minimizeClicked();
     void zoomClicked();
     void fullscreenClicked();
+    void titlePathMenuRequested(const QPoint &globalPos);
+    void toolbarContextMenuRequested(const QPoint &globalPos);
 
 protected:
     void paintEvent(QPaintEvent *e) override;
@@ -123,6 +126,9 @@ private:
 
     QString m_title;
     QIcon m_icon;
+    QString m_proxyPath;
+    QRect m_titleRect;
+    QRect m_iconRect;
     bool m_tabs = false;
     bool m_system = false;
     bool m_barHidden = false;
@@ -132,6 +138,7 @@ private:
     int m_pressedLight = -1;
     QPoint m_pressPos;
     bool m_dragArmed = false;
+    bool m_proxyDragArmed = false;
 };
 
 class TabBar : public QWidget {
