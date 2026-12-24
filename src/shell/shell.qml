@@ -108,6 +108,17 @@ ShellRoot {
         }
     }
 
+    TouchIdDialog {
+        screen: shell.mainScreen
+        id: touchIdDialog
+        settings: shell.settings
+        onRequestChanged: {
+            if (request !== null) {
+                sounds.play("dialog-question")
+            }
+        }
+    }
+
     ForceQuitDialog {
         screen: shell.mainScreen
         id: forceQuitDialog
@@ -347,7 +358,7 @@ ShellRoot {
 
     Authentication {
         settings: shell.settings
-        dialog: confirmDialog
+        dialog: touchIdDialog
     }
 
     BluetoothPairing {

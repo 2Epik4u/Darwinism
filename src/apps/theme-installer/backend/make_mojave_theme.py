@@ -861,6 +861,16 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
                 save_pair(pair[0], pair[1], dialog_dir / name)
                 dialog_icons[name] = f"images/dialog/{name}.png"
 
+    # Touch ID prompt icon from TouchID.prefPane (used directly by TouchIdDialog.qml).
+    touchid_pair = find_icon_asset(
+        root,
+        ["System/Library/PreferencePanes/TouchID.prefPane/Contents/Resources/touchid_icon.icns"],
+        64,
+    )
+    if touchid_pair is not None:
+        save_pair(touchid_pair[0], touchid_pair[1], dialog_dir / "touchid")
+        dialog_icons["touchid"] = "images/dialog/touchid.png"
+
     # Panel status icons at native menu-extra point sizes (1x and @2x).
     battery_dir = root / "System/Library/PrivateFrameworks/BatteryUIKit.framework/Versions/A/Resources"
     pdf_status_sources = {
