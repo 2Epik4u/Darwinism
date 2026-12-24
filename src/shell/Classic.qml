@@ -66,6 +66,7 @@ Scope {
     })
     readonly property var asExtension: ({
         directory: directory,
+        classicImagesDir: classicImagesDir,
         looks: looks,
         settings: chosen,
         manifest: { words: words }

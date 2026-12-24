@@ -56,6 +56,11 @@ PanelWindow {
     property bool open: false
     property bool searchEngaged: false
     readonly property bool showSearchBar: grid.choices.value("app_grid", "show_search") ?? true
+    readonly property bool linenFolders: grid.choices.value("app_grid", "linen_folders") ?? false
+    readonly property string linenFolderTile: {
+        const td = grid.themeDirectory
+        return td !== "" && !td.endsWith("/plain") ? "file://" + td + "/app-assets/classic-images/linen.png" : ""
+    }
 
     // The shell's dock, for "Keep in Dock" in a program's menu; may be null.
     property var dock: null
@@ -1367,16 +1372,103 @@ PanelWindow {
                         onPressed: mouse => mouse.accepted = true
                     }
 
-                    // Mavericks / Sea-Lion Launchpad drawer using extracted ecsb_* depth art
+                    // Mavericks / Sea-Lion Launchpad drawer (with optional Mountain Lion tiled linen)
                     Item {
                         visible: grid.isSeaLion
                         anchors.fill: parent
 
                         readonly property string agBase: "file://" + grid.themeDirectory + "/images/app_grid/"
                         readonly property real arrowX: Math.max(24, Math.min(parent.width - 83, Math.round(grid.lastFolderIconX - 29.5)))
+                        readonly property bool useLinen: grid.linenFolders && folderLinenImg.status === Image.Ready
+
+                        // Mountain Lion tiled linen drawer with subtle recessed inner shadows & notch
+                        Item {
+                            visible: parent.useLinen
+                            x: 0
+                            y: 22
+                            width: parent.width
+                            height: Math.max(0, parent.height - 44)
+                            clip: true
+
+                            Image {
+                                id: folderLinenImg
+                                anchors.fill: parent
+                                source: grid.linenFolders ? grid.linenFolderTile : ""
+                                fillMode: Image.Tile
+                                asynchronous: false
+                            }
+                            // Subtle dark glaze to match Mountain Lion's recessed folder linen tone
+                            Rectangle {
+                                anchors.fill: parent
+                                color: "#28000000"
+                            }
+                            // Recessed top inner shadow & bottom inner shadow
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 18
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: "#80000000" }
+                                    GradientStop { position: 1.0; color: "#00000000" }
+                                }
+                            }
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 16
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: "#00000000" }
+                                    GradientStop { position: 1.0; color: "#68000000" }
+                                }
+                            }
+                            // Crisp 1px top/bottom bevel seams
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 1
+                                color: "#4dffffff"
+                            }
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 1
+                                color: "#38ffffff"
+                            }
+                        }
+
+                        // Upward linen notch pointing at the opened folder icon
+                        Canvas {
+                            visible: parent.useLinen
+                            x: parent.arrowX + 14
+                            y: 8
+                            width: 30
+                            height: 15
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.reset()
+                                ctx.beginPath()
+                                ctx.moveTo(0, 15)
+                                ctx.lineTo(15, 1)
+                                ctx.lineTo(30, 15)
+                                ctx.closePath()
+                                ctx.fillStyle = "#4d5662"
+                                ctx.fill()
+                                ctx.strokeStyle = "rgba(255,255,255,0.28)"
+                                ctx.lineWidth = 1
+                                ctx.beginPath()
+                                ctx.moveTo(0.5, 14.5)
+                                ctx.lineTo(15, 1)
+                                ctx.lineTo(29.5, 14.5)
+                                ctx.stroke()
+                            }
+                        }
 
                         Rectangle {
-                            visible: folderGradientImg.status === Image.Ready
+                            visible: !parent.useLinen && folderGradientImg.status === Image.Ready
                             x: 0
                             y: 22
                             width: parent.width
@@ -1385,6 +1477,7 @@ PanelWindow {
                         }
                         Image {
                             id: folderGradientImg
+                            visible: !parent.useLinen
                             x: 0
                             y: 22
                             width: parent.width
@@ -1393,32 +1486,32 @@ PanelWindow {
                             asynchronous: false
                         }
                         Image {
-                            visible: folderGradientImg.status === Image.Ready
+                            visible: !parent.useLinen && folderGradientImg.status === Image.Ready
                             x: 0; y: 0; width: parent.arrowX; height: 58
                             source: parent.agBase + "folder-border-top.png"
                             asynchronous: false
                         }
                         Image {
-                            visible: folderGradientImg.status === Image.Ready
+                            visible: !parent.useLinen && folderGradientImg.status === Image.Ready
                             x: parent.arrowX; y: 0; width: 59; height: 58
                             source: parent.agBase + "folder-arrow-top.png"
                             asynchronous: false
                         }
                         Image {
-                            visible: folderGradientImg.status === Image.Ready
+                            visible: !parent.useLinen && folderGradientImg.status === Image.Ready
                             x: parent.arrowX + 59; y: 0; width: Math.max(0, parent.width - (parent.arrowX + 59)); height: 58
                             source: parent.agBase + "folder-border-top.png"
                             asynchronous: false
                         }
                         Image {
-                            visible: folderGradientImg.status === Image.Ready
+                            visible: !parent.useLinen && folderGradientImg.status === Image.Ready
                             anchors.bottom: parent.bottom
                             width: parent.width; height: 52
                             source: parent.agBase + "folder-border-bottom.png"
                             asynchronous: false
                         }
                         Rectangle {
-                            visible: folderGradientImg.status !== Image.Ready
+                            visible: !parent.useLinen && folderGradientImg.status !== Image.Ready
                             anchors.fill: parent
                             color: ThemeValues.color("#181b20e6")
                             border.width: 1

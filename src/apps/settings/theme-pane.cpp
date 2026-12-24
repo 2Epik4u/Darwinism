@@ -381,4 +381,17 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
             choices.set(QStringLiteral("app_grid"), QStringLiteral("show_search"), checked);
         });
     form->addRow(QString(), show_grid_search);
+
+    if (choices.themeDirectory().section(QLatin1Char('/'), -1).toLower().startsWith(QLatin1String("sea-lion")))
+    {
+        auto* linen_folders = new QCheckBox(
+            word("app_grid_linen_folders", "Use linen backdrop for %1 folders (Mountain Lion)").arg(grid_label));
+        const QVariant cur_linen = choices.value(QStringLiteral("app_grid"), QStringLiteral("linen_folders"));
+        linen_folders->setChecked(cur_linen.isValid() ? cur_linen.toBool() : false);
+        connect(linen_folders, &QCheckBox::toggled, this,
+            [&choices](bool checked) {
+                choices.set(QStringLiteral("app_grid"), QStringLiteral("linen_folders"), checked);
+            });
+        form->addRow(QString(), linen_folders);
+    }
 }
