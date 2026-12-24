@@ -1081,12 +1081,30 @@ PanelWindow {
             readonly property real targetScale: dragged
                 ? (overview.isSeaLion ? (grabScale + (thumbScale - grabScale) * dragProgress) : thumbScale)
                 : overview.between(startScale, 1)
-            property real shownDragScale: targetScale
-            Behavior on shownDragScale {
-                enabled: windowItem.dragged
-                NumberAnimation {
-                    duration: overview.isSeaLion ? 75 : 120
-                    easing.type: Easing.OutCubic
+            property real shownDragScale: 1
+            NumberAnimation {
+                id: dragScaleAnim
+                target: windowItem
+                property: "shownDragScale"
+                easing.type: Easing.OutCubic
+            }
+            onDraggedChanged: {
+                dragScaleAnim.stop()
+                if (dragged) {
+                    shownDragScale = 1
+                    dragScaleAnim.from = 1
+                    dragScaleAnim.to = targetScale
+                    dragScaleAnim.duration = overview.isSeaLion ? 75 : 220
+                    dragScaleAnim.start()
+                }
+            }
+            onTargetScaleChanged: {
+                if (dragged && overview.isSeaLion) {
+                    dragScaleAnim.stop()
+                    dragScaleAnim.from = shownDragScale
+                    dragScaleAnim.to = targetScale
+                    dragScaleAnim.duration = 75
+                    dragScaleAnim.start()
                 }
             }
             x: dragged
