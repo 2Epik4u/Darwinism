@@ -396,14 +396,18 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
     connect(forward_button, &QToolButton::clicked, this, [this]() { stepInHistory(1); });
     if (!seaLion)
     {
-        // Put Back and Forward in a tight 1px-spaced container so QToolBar
-        // spacing never widens the gap past a crisp hairline.
+        // tool-button.png carries transparent outer padding (2px dark, 1px light),
+        // so position Back and Forward directly with the exact overlap that leaves
+        // a 1px visual hairline gap between the two painted button edges.
+        const int edgePad = dark ? 2 : 1;
+        const int overlap = 2 * edgePad - 1;
+        const QSize btnSize = back_button->sizeHint().expandedTo(forward_button->sizeHint());
         auto* nav_pair = new QWidget;
-        auto* nav_layout = new QHBoxLayout(nav_pair);
-        nav_layout->setContentsMargins(0, 0, 0, 0);
-        nav_layout->setSpacing(1);
-        nav_layout->addWidget(back_button);
-        nav_layout->addWidget(forward_button);
+        back_button->setParent(nav_pair);
+        forward_button->setParent(nav_pair);
+        back_button->setGeometry(0, 0, btnSize.width(), btnSize.height());
+        forward_button->setGeometry(btnSize.width() - overlap, 0, btnSize.width(), btnSize.height());
+        nav_pair->setFixedSize(btnSize.width() * 2 - overlap, btnSize.height());
         tool_bar->addWidget(nav_pair);
     }
     else
