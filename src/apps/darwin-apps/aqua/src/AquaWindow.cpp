@@ -464,6 +464,22 @@ void BottomBar::paintEvent(QPaintEvent *)
     const Colors &c = Theme::c();
     const bool active = Theme::isActive(this);
     const QRectF r = rect();
+    const QWidget *win = window();
+    const bool square = !win || win->isFullScreen() ||
+                        (win->layout() && win->layout()->contentsMargins().isNull());
+    if (!square) {
+        const qreal rad = 5.0;
+        QPainterPath clip;
+        clip.moveTo(r.left(), r.top());
+        clip.lineTo(r.right() + 1, r.top());
+        clip.lineTo(r.right() + 1, r.bottom() + 1 - rad);
+        clip.quadTo(QPointF(r.right() + 1, r.bottom() + 1), QPointF(r.right() + 1 - rad, r.bottom() + 1));
+        clip.lineTo(r.left() + rad, r.bottom() + 1);
+        clip.quadTo(QPointF(r.left(), r.bottom() + 1), QPointF(r.left(), r.bottom() + 1 - rad));
+        clip.closeSubpath();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setClipPath(clip);
+    }
     if (m_top.isValid() && !c.dark) {
         vgradient(p, r, active ? m_top : m_top.lighter(104), active ? m_bottom : m_top);
         p.fillRect(QRectF(0, 0, r.width(), 1), active ? m_line : m_line.lighter(130));
@@ -542,6 +558,22 @@ protected:
     }
 };
 
+static QRegion bottomRoundedRegion(const QSize &sz, qreal rad)
+{
+    if (sz.isEmpty() || rad <= 0)
+        return {};
+    QPainterPath p;
+    const QRectF r(0, 0, sz.width(), sz.height());
+    p.moveTo(r.left(), r.top());
+    p.lineTo(r.right(), r.top());
+    p.lineTo(r.right(), r.bottom() - rad);
+    p.quadTo(r.bottomRight(), QPointF(r.right() - rad, r.bottom()));
+    p.lineTo(r.left() + rad, r.bottom());
+    p.quadTo(r.bottomLeft(), QPointF(r.left(), r.bottom() - rad));
+    p.closeSubpath();
+    return QRegion(p.toFillPolygon().toPolygon());
+}
+
 class InnerRimOverlay : public QWidget {
 public:
     explicit InnerRimOverlay(QWidget *frame, bool shadowOn)
@@ -596,12 +628,19 @@ protected:
         p.setPen(QPen(topCol, 1));
         p.drawPath(top);
 
-        p.setPen(QPen(sideCol, 1));
-        p.drawLine(QPointF(r.left(), r.top() + rad), QPointF(r.left(), r.bottom()));
-        p.drawLine(QPointF(r.right(), r.top() + rad), QPointF(r.right(), r.bottom()));
+        if (r.bottom() - rad > r.top() + rad) {
+            p.setPen(QPen(sideCol, 1));
+            p.drawLine(QPointF(r.left(), r.top() + rad), QPointF(r.left(), r.bottom() - rad));
+            p.drawLine(QPointF(r.right(), r.top() + rad), QPointF(r.right(), r.bottom() - rad));
+        }
 
+        QPainterPath bot;
+        bot.moveTo(r.left(), r.bottom() - rad);
+        bot.quadTo(r.bottomLeft(), QPointF(r.left() + rad, r.bottom()));
+        bot.lineTo(r.right() - rad, r.bottom());
+        bot.quadTo(r.bottomRight(), QPointF(r.right(), r.bottom() - rad));
         p.setPen(QPen(botCol, 1));
-        p.drawLine(QPointF(r.left(), r.bottom()), QPointF(r.right(), r.bottom()));
+        p.drawPath(bot);
     }
 
 private:
@@ -609,6 +648,17 @@ private:
     {
         if (!m_frame)
             return;
+        const bool square = !m_shadowOn || (window() && window()->isFullScreen());
+        for (QObject *child : m_frame->children()) {
+            auto *w = qobject_cast<QWidget *>(child);
+            if (!w || w == this || qobject_cast<TitleBar *>(w) || qobject_cast<QMenuBar *>(w) ||
+                qobject_cast<BottomBar *>(w) || dynamic_cast<ResizeGrip *>(w))
+                continue;
+            if (!square && w->isVisible() && w->geometry().bottom() >= m_frame->rect().bottom() - 1)
+                w->setMask(bottomRoundedRegion(w->size(), 5.0));
+            else if (!w->mask().isEmpty())
+                w->clearMask();
+        }
         const bool show = m_shadowOn && Theme::dark() && Theme::mojave() &&
                           (!window() || !window()->isFullScreen());
         if (geometry() != m_frame->rect())
@@ -633,15 +683,13 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         QPainterPath path;
-        const QRectF r = rect();
+        const QRectF r(0, 0, width(), height());
         const qreal rad = square ? 0 : 5;
-        path.moveTo(r.left(), r.bottom() + 1);
-        path.lineTo(r.left(), r.top() + rad);
-        path.quadTo(r.topLeft(), QPointF(r.left() + rad, r.top()));
-        path.lineTo(r.right() + 1 - rad, r.top());
-        path.quadTo(QPointF(r.right() + 1, r.top()), QPointF(r.right() + 1, r.top() + rad));
-        path.lineTo(r.right() + 1, r.bottom() + 1);
-        path.closeSubpath();
+        if (rad > 0) {
+            path.addRoundedRect(r, rad, rad);
+        } else {
+            path.addRect(r);
+        }
         p.fillPath(path, Theme::c().window);
     }
 };
@@ -892,8 +940,10 @@ void Window::paintEvent(QPaintEvent *)
     const qreal rad = 5.5;
     QPainterPath sides;
     sides.moveTo(fr.left(), fr.top() + rad);
-    sides.lineTo(fr.left(), fr.bottom());
-    sides.lineTo(fr.right(), fr.bottom());
+    sides.lineTo(fr.left(), fr.bottom() - rad);
+    sides.quadTo(fr.bottomLeft(), QPointF(fr.left() + rad, fr.bottom()));
+    sides.lineTo(fr.right() - rad, fr.bottom());
+    sides.quadTo(fr.bottomRight(), QPointF(fr.right(), fr.bottom() - rad));
     sides.lineTo(fr.right(), fr.top() + rad);
     QPainterPath top;
     top.moveTo(fr.left(), fr.top() + rad);
