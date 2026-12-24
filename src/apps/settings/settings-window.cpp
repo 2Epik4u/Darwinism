@@ -394,15 +394,23 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
     forward_button->setIconSize(QSize(16, 16));
     connect(back_button, &QToolButton::clicked, this, [this]() { stepInHistory(-1); });
     connect(forward_button, &QToolButton::clicked, this, [this]() { stepInHistory(1); });
-    tool_bar->addWidget(back_button);
     if (!seaLion)
     {
-        // Post-Yosemite toolbars show Back and Forward as two separate rounded buttons.
-        auto* nav_gap = new QWidget;
-        nav_gap->setFixedWidth(2);
-        tool_bar->addWidget(nav_gap);
+        // Put Back and Forward in a tight 1px-spaced container so QToolBar
+        // spacing never widens the gap past a crisp hairline.
+        auto* nav_pair = new QWidget;
+        auto* nav_layout = new QHBoxLayout(nav_pair);
+        nav_layout->setContentsMargins(0, 0, 0, 0);
+        nav_layout->setSpacing(1);
+        nav_layout->addWidget(back_button);
+        nav_layout->addWidget(forward_button);
+        tool_bar->addWidget(nav_pair);
     }
-    tool_bar->addWidget(forward_button);
+    else
+    {
+        tool_bar->addWidget(back_button);
+        tool_bar->addWidget(forward_button);
+    }
 
     // A gap between the pair and "Show All", so that a style which joins
     // neighbouring tool buttons into one control joins only the pair.

@@ -72,7 +72,7 @@ SegButton::SegButton(const QVector<Glyph::Id> &glyphs, int segWidth, QWidget *pa
 
 QSize SegButton::sizeHint() const
 {
-    const int gap = m_separated && m_glyphs.size() > 1 ? 2 : 0;
+    const int gap = m_separated && m_glyphs.size() > 1 ? 1 : 0;
     return QSize(m_glyphs.size() * m_segWidth + (m_glyphs.size() - 1) * gap + 1, 23);
 }
 
@@ -113,7 +113,7 @@ void SegButton::setToolTips(const QStringList &tips)
 
 int SegButton::segmentAt(int x) const
 {
-    const int step = m_segWidth + (m_separated ? 2 : 0);
+    const int step = m_segWidth + (m_separated ? 1 : 0);
     return qBound(0, x / qMax(1, step), m_glyphs.size() - 1);
 }
 
@@ -141,7 +141,7 @@ void SegButton::paintEvent(QPaintEvent *)
 
     const int n = m_glyphs.size();
     if (m_separated && n > 1) {
-        const int gap = 2;
+        const int gap = 1;
         for (int i = 0; i < n; ++i) {
             const qreal bx = i * (m_segWidth + gap);
             const QRectF bRect(bx, 0, m_segWidth, H);
