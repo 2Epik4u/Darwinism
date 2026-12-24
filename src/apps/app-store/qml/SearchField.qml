@@ -27,10 +27,42 @@ Item {
         visible: source != ""
     }
 
+    // Vector magnifier fallback when the theme has no search_icon picture (Mojave).
+    Item {
+        id: vecIcon
+        visible: !icon.visible
+        x: 8
+        width: 12
+        height: 12
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: 0.65
+
+        Rectangle {
+            x: 0.5
+            y: 0.5
+            width: 8
+            height: 8
+            radius: width / 2
+            color: "transparent"
+            border.width: 1.4
+            border.color: field.looks.color("search_text_color")
+        }
+        Rectangle {
+            x: 7.4
+            y: 8.2
+            width: 4
+            height: 1.4
+            radius: 0.7
+            rotation: 45
+            transformOrigin: Item.Left
+            color: field.looks.color("search_text_color")
+        }
+    }
+
     TextInput {
         id: input
-        anchors.left: icon.visible ? icon.right : parent.left
-        anchors.leftMargin: icon.visible ? 4 : field.height / 2
+        anchors.left: icon.visible ? icon.right : vecIcon.right
+        anchors.leftMargin: 5
         anchors.right: parent.right
         anchors.rightMargin: field.height / 2
         anchors.verticalCenter: parent.verticalCenter

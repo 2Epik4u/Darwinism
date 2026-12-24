@@ -173,6 +173,9 @@ Item {
     }
 
     // Curated Featured + Category Sections view.
+    readonly property bool isSidebarLayout: page.looks.value("layout") === "sidebar"
+    readonly property bool showQuickLinks: !page.isSidebarLayout && !page.isFlatList && page.categorySections.length > 0
+
     Flickable {
         id: featuredFlick
         visible: !page.isFlatList
@@ -180,7 +183,8 @@ Item {
             top: filterBar.bottom
             topMargin: filterBar.visible ? 12 : page.margin
             left: parent.left
-            right: parent.right
+            right: quickLinks.visible ? quickLinks.left : parent.right
+            rightMargin: quickLinks.visible ? 12 : 0
             bottom: parent.bottom
         }
         contentHeight: content.height + page.margin
@@ -209,8 +213,81 @@ Item {
         Column {
             id: content
             x: page.margin
-            width: page.width - 2 * x
+            width: page.width - (quickLinks.visible ? quickLinks.width + 12 : 0) - 2 * x
             spacing: 18
+
+            // Mojave Discover hero banner card.
+            Rectangle {
+                visible: page.isSidebarLayout && page.featuredPicks.length > 0
+                width: parent.width
+                height: 168
+                radius: 10
+                border.width: 1
+                border.color: page.looks.color("card_border")
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "#2b4f8c" }
+                    GradientStop { position: 0.55; color: "#4c3f8a" }
+                    GradientStop { position: 1.0; color: "#7c4789" }
+                }
+
+                readonly property var heroApp: page.featuredPicks.length > 0 ? page.featuredPicks[0] : null
+
+                AppIcon {
+                    visible: parent.heroApp !== null
+                    anchors.right: parent.right
+                    anchors.rightMargin: 36
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 104
+                    height: 104
+                    app: parent.heroApp ?? ({})
+                }
+
+                Column {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 28
+                    anchors.right: parent.right
+                    anchors.rightMargin: 170
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+
+                    StoreText {
+                        looks: page.looks
+                        kind: "small"
+                        color: "#ffffffb8"
+                        text: "FEATURED"
+                    }
+                    Text {
+                        width: parent.width
+                        color: "#ffffff"
+                        font.family: page.looks.font("heading").family
+                        font.pixelSize: 22
+                        font.bold: true
+                        elide: Text.ElideRight
+                        text: parent.parent.heroApp ? parent.parent.heroApp.title : ""
+                    }
+                    Text {
+                        width: parent.width
+                        color: "#ffffffcc"
+                        font.family: page.looks.font("text").family
+                        font.pixelSize: 13
+                        maximumLineCount: 2
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        text: parent.parent.heroApp ? (parent.parent.heroApp.summary || "") : ""
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (parent.heroApp) {
+                            page.appChosen(parent.heroApp.name)
+                        }
+                    }
+                }
+            }
 
             SectionHeading {
                 width: parent.width
@@ -272,6 +349,67 @@ Item {
             TileGrid {
                 visible: page.extensions.length > 0
                 tiles: page.extensions
+            }
+        }
+    }
+
+    // Mavericks / Sea-Lion classic right-hand Quick Links / Categories sidebar.
+    Rectangle {
+        id: quickLinks
+        visible: page.showQuickLinks
+        anchors {
+            top: filterBar.bottom
+            topMargin: filterBar.visible ? 12 : page.margin
+            right: parent.right
+            rightMargin: page.margin
+        }
+        width: visible ? 184 : 0
+        height: qlCol.implicitHeight + 20
+        radius: 6
+        color: page.looks.color("card_bg")
+        border.width: 1
+        border.color: page.looks.color("card_border")
+
+        Column {
+            id: qlCol
+            x: 12
+            y: 10
+            width: parent.width - 24
+            spacing: 6
+
+            StoreText {
+                width: parent.width
+                looks: page.looks
+                kind: "name"
+                text: page.looks.word("quick_links")
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: page.looks.color("separator_color")
+            }
+
+            Repeater {
+                model: page.categorySections
+
+                StoreText {
+                    required property var modelData
+                    width: parent.width
+                    looks: page.looks
+                    kind: "small"
+                    color: page.looks.color("text_color")
+                    font.underline: qlArea.containsMouse
+                    text: modelData.name + " (" + modelData.total + ")"
+
+                    MouseArea {
+                        id: qlArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: page.categoryChosen(modelData.name)
+                    }
+                }
             }
         }
     }

@@ -39,6 +39,7 @@ from pathlib import Path
 import web
 
 LISTING_FILE = "darwinism-app.toml"
+LEGACY_LISTING_FILE = "mavernix-app.toml"
 
 # What a listing must say, and what it may. Without an icon, the store shows
 # the icon theme's plain program.
@@ -337,7 +338,13 @@ def describe_app(repository):
     def release_file(file_name):
         return fetch_release_file(assets, tag, files, file_name)
 
-    listing = read_listing(release_file(LISTING_FILE).read_text(), f"{name}'s {LISTING_FILE}")
+    if LISTING_FILE in assets:
+        listing_name = LISTING_FILE
+    elif LEGACY_LISTING_FILE in assets:
+        listing_name = LEGACY_LISTING_FILE
+    else:
+        listing_name = LISTING_FILE
+    listing = read_listing(release_file(listing_name).read_text(), f"{name}'s {listing_name}")
     bundle = assets.get(bundle_name(name))
     if bundle is None:
         raise web.StoreProblem(f"its release {tag} has no {bundle_name(name)}")

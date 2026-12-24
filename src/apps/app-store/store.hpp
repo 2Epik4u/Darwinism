@@ -58,6 +58,8 @@ class Store : public QObject
     Q_INVOKABLE void searchRemote(const QString& query);
     // Installs the app, or updates it to the version offered.
     Q_INVOKABLE void install(const QString& name);
+    Q_INVOKABLE void update(const QString& name);
+    Q_INVOKABLE void updateAll(const QStringList& names);
     Q_INVOKABLE void remove(const QString& name);
     // Starts the installed app.
     Q_INVOKABLE void open(const QString& name);
@@ -74,8 +76,9 @@ class Store : public QObject
   private:
     struct Job
     {
-        QString action; // "install" or "remove"
+        QString action; // "install", "update", "update_all", or "remove"
         QString name;
+        QStringList names;
     };
 
     QProcess* startBackEnd(const QStringList& arguments);

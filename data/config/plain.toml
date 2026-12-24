@@ -509,13 +509,13 @@ more = "More…"
 # and where it finds apps: the repositories of this GitHub organisation that
 # carry this topic (docs/app-store.md says how to publish one).
 name = "App Store"
-organisation = "Darwinism"
-topic = "darwinism-app"
+organisation = "Mavernix"
+topic = "mavernix-app"
 # The organisation's repository whose releases offer extensions; empty for none.
-extensions_repository = "darwinism-extensions"
+extensions_repository = "mavernix-extensions"
 # The organisation's repository whose releases offer more apps, one folder each
 # in a single repository; empty for none (docs/app-store.md).
-apps_repository = "darwinism-apps"
+apps_repository = "mavernix-apps"
 
 # A fact can be fixed here instead of asked of the machine:
 # [about.values]
