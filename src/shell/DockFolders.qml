@@ -103,15 +103,36 @@ QtObject {
     }
 
     // When a program's desktop entry file lives on disk, return its path (or "").
+    property var _desktopFileCache: ({})
     function programDesktopFile(id) {
         if (!id) {
             return ""
         }
+        if (_desktopFileCache[id] !== undefined) {
+            return _desktopFileCache[id]
+        }
+        let found = ""
         for (const directory of programDirectories) {
             const candidate = directory + "/" + id + ".desktop"
             if (fileKinds.momentOf(candidate, "modified") > 0) {
-                return candidate
+                found = candidate
+                break
             }
+        }
+        _desktopFileCache[id] = found
+        return found
+    }
+
+    function dragPathOf(folder, file) {
+        if (file === null || file === undefined || file.entries !== undefined) {
+            return ""
+        }
+        const raw = file.path ?? ""
+        if (raw.startsWith("/")) {
+            return raw
+        }
+        if (isProgramFolder(folder)) {
+            return programDesktopFile(raw)
         }
         return ""
     }
@@ -142,8 +163,7 @@ QtObject {
                                                       genericIcon: "folder", entries: [] }))
         const top = []
         for (const entry of shown) {
-            const desktopFile = programDesktopFile(entry.id)
-            const asEntry = { name: name(entry), path: entry.id, dragPath: desktopFile,
+            const asEntry = { name: name(entry), path: entry.id,
                               icon: icons.nameFor(entry),
                               genericIcon: "application-x-executable" }
             const inside = wanted.findIndex(

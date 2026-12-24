@@ -30,6 +30,7 @@ Item {
     // { name, path, icon, genericIcon } each; `entries` too for a folder inside.
     property var entries: []
     property string openLabel: ""
+    property var resolveDragPath: null
     // The pointer tip's distance from the box's left edge.
     property real pointerX: -1
     // The free part of the screen: its width, and its height between the

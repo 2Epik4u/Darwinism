@@ -22,6 +22,7 @@ Item {
     // The last entry's name when all files show, and when some do not.
     property string openLabel: ""
     property string moreLabel: "%1"
+    property var resolveDragPath: null
     // How far the fan has risen out of its tile, from 0 to 1.
     property real shown: 1
     property real freeHeight: 800
@@ -160,6 +161,7 @@ Item {
             }
 
             property string dragPicture: ""
+            property string resolvedDragPath: ""
             function resetDragProxy() {
                 dragProxy.x = -entry.pictureSize / 2
                 dragProxy.y = -entry.pictureSize / 2
@@ -171,15 +173,12 @@ Item {
                 y: -entry.pictureSize / 2
                 width: entry.pictureSize
                 height: entry.pictureSize
-                readonly property string filePath: {
-                    const candidate = entry.file?.dragPath ?? entry.file?.path ?? ""
-                    return candidate.startsWith("/") ? candidate : ""
-                }
-                readonly property bool draggable: filePath !== "" && entry.file?.entries === undefined
-                Drag.active: press.drag.active && draggable
+                readonly property string filePath: entry.resolvedDragPath
+                readonly property bool draggable: entry.file !== null && entry.file.entries === undefined
+                Drag.active: press.drag.active && filePath !== ""
                 Drag.dragType: Drag.Automatic
                 Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
-                Drag.mimeData: draggable ? ({
+                Drag.mimeData: filePath !== "" ? ({
                     "text/uri-list": "file://" + encodeURI(filePath).replace(/#/g, "%23").replace(/\?/g, "%3F") + "\r\n",
                     "text/plain": filePath
                 }) : ({})
@@ -211,7 +210,15 @@ Item {
                     entry.resetDragProxy()
                     entry.dragPicture = ""
                     if (dragProxy.draggable) {
-                        entryVisual.grabToImage(result => { entry.dragPicture = result.url })
+                        const candidate = fan.resolveDragPath
+                            ? fan.resolveDragPath(entry.file)
+                            : (entry.file?.path ?? "")
+                        entry.resolvedDragPath = candidate.startsWith("/") ? candidate : ""
+                        if (entry.resolvedDragPath !== "") {
+                            entryVisual.grabToImage(result => { entry.dragPicture = result.url })
+                        }
+                    } else {
+                        entry.resolvedDragPath = ""
                     }
                 }
                 onClicked: {

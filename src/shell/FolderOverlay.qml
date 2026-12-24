@@ -22,6 +22,7 @@ PanelWindow {
     property string openLabel: ""
     property string moreLabel: "%1"
     property string folderPath: ""
+    property var resolveDragPath: null
     property bool draggingOut: false
 
     // The middle of the folder tile's top edge, on the screen.
@@ -48,13 +49,13 @@ PanelWindow {
         if (motion.kind === "none" || motion.curve !== undefined) {
             return rawOpenDuration
         }
-        return view === "fan" ? Math.min(rawOpenDuration, 210) : Math.max(rawOpenDuration, 340)
+        return view === "fan" ? Math.min(rawOpenDuration, 210) : Math.max(rawOpenDuration, 380)
     }
     readonly property int closeDuration: {
         if (motion.kind === "none" || motion.curve !== undefined) {
             return rawCloseDuration
         }
-        return view === "fan" ? Math.min(rawCloseDuration, 150) : Math.max(rawCloseDuration, 220)
+        return view === "fan" ? Math.min(rawCloseDuration, 150) : Math.max(rawCloseDuration, 260)
     }
     property real shown: open ? 1 : 0
     onOpenChanged: {
@@ -78,33 +79,20 @@ PanelWindow {
         }
     }
 
-    // The window stays until the going-away motion is over, and then for a
-    // minute, empty and letting the pointer through: made anew, it took
-    // most of the time a folder needed to open (on an NVIDIA card, a grid's
-    // first frame came 110 to 180 ms after the click, against 50 to 90 ms
-    // with the window already made). warmUp() makes it ahead of time, when
-    // the pointer comes to rest on a folder.
-    //
-    // Keep this full-screen / 60s keptMade surface unblurred; the blurred
-    // FolderGrid lives in gridWindow below, which unmaps as soon as it closes.
+    // Once created (by warmUp() on hover or the first click), keep this empty,
+    // unblurred, click-through overlay surface alive for the session so stacks
+    // don't hit a cold-open delay again after sitting idle for a minute.
+    // The blurred FolderGrid lives in gridWindow below, which unmaps as soon
+    // as it closes.
     readonly property bool showing: open || shown > 0
     visible: (showing || keptMade) && keepShown.canShow
     KeepShown {
         id: keepShown
         target: overlay
     }
-    // Not the timer's `running`: restarting a running timer stops it first,
-    // which took the window down and made it anew at every pass of the
-    // pointer.
     property bool keptMade: false
     function warmUp() {
         keptMade = true
-        staysMade.restart()
-    }
-    Timer {
-        id: staysMade
-        interval: 60000
-        onTriggered: overlay.keptMade = false
     }
     mask: Region {
         item: overlay.showing ? pressesOutside : null
@@ -160,6 +148,7 @@ PanelWindow {
         entries: overlay.entries
         openLabel: overlay.openLabel
         moreLabel: overlay.moreLabel
+        resolveDragPath: overlay.resolveDragPath
         freeHeight: Math.max(200, overlay.anchorY - (overlay.settings.theme.panel?.height ?? 0) - 24)
         freeWidth: overlay.width
         anchorScreenX: overlay.anchorX
@@ -253,6 +242,7 @@ PanelWindow {
             title: overlay.title
             entries: overlay.entries
             openLabel: overlay.openLabel
+            resolveDragPath: overlay.resolveDragPath
 
             x: gridWindow.gridScreenX - gridWindow.margins.left
             y: gridWindow.gridScreenY - gridWindow.margins.top

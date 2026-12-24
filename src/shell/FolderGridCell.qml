@@ -89,6 +89,7 @@ Item {
     }
 
     property string dragPicture: ""
+    property string resolvedDragPath: ""
     function resetDragProxy() {
         dragProxy.x = Math.round((cell.width - cell.pictureSize) / 2)
         dragProxy.y = Math.round((cell.folderGrid.shownIconSize - cell.pictureSize) / 2)
@@ -100,15 +101,12 @@ Item {
         y: Math.round((cell.folderGrid.shownIconSize - cell.pictureSize) / 2)
         width: cell.pictureSize
         height: cell.pictureSize
-        readonly property string filePath: {
-            const candidate = cell.file?.dragPath ?? cell.file?.path ?? ""
-            return candidate.startsWith("/") ? candidate : ""
-        }
-        readonly property bool draggable: filePath !== "" && cell.file?.entries === undefined
-        Drag.active: press.drag.active && draggable
+        readonly property string filePath: cell.resolvedDragPath
+        readonly property bool draggable: cell.file !== null && cell.file.entries === undefined
+        Drag.active: press.drag.active && filePath !== ""
         Drag.dragType: Drag.Automatic
         Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
-        Drag.mimeData: draggable ? ({
+        Drag.mimeData: filePath !== "" ? ({
             "text/uri-list": "file://" + encodeURI(filePath).replace(/#/g, "%23").replace(/\?/g, "%3F") + "\r\n",
             "text/plain": filePath
         }) : ({})
@@ -138,7 +136,15 @@ Item {
             cell.resetDragProxy()
             cell.dragPicture = ""
             if (dragProxy.draggable) {
-                entryVisual.grabToImage(result => { cell.dragPicture = result.url })
+                const candidate = cell.folderGrid.resolveDragPath
+                    ? cell.folderGrid.resolveDragPath(cell.file)
+                    : (cell.file?.path ?? "")
+                cell.resolvedDragPath = candidate.startsWith("/") ? candidate : ""
+                if (cell.resolvedDragPath !== "") {
+                    entryVisual.grabToImage(result => { cell.dragPicture = result.url })
+                }
+            } else {
+                cell.resolvedDragPath = ""
             }
         }
         onClicked: cell.folderGrid.open(cell.index)

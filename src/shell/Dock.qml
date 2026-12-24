@@ -1985,6 +1985,7 @@ PanelWindow {
         entries: folders.listedEntries
         openLabel: folders.openWholeLabel(folders.listedFolder)
         moreLabel: dock.words.more_in_file_manager ?? "%1 more"
+        resolveDragPath: file => folders.dragPathOf(folders.listedFolder, file)
         folderPath: (folders.listedFolder !== null && !folders.isProgramFolder(folders.listedFolder)
                      && (folders.listedFolder?.folder ?? "") !== "")
             ? folders.expandedPath(folders.listedFolder.folder) : ""
