@@ -63,6 +63,9 @@ class Desktops : public QObject
     void titlebarHoveredChanged();
     void swipeChanged();
 
+  private slots:
+    void onClientTitlebarHover(const QString& output, bool hovered);
+
   private:
     void startWatching();
     void takeScreen(const QJsonObject& screen);
@@ -77,7 +80,8 @@ class Desktops : public QObject
     qreal width = 0;
     QVariantList fullscreenSpaceList;
     bool hasFullscreenOnCurrent = false;
-    bool fullscreenTitlebarHovered = false;
+    bool compositorTitlebarHovered = false;
+    bool clientTitlebarHovered = false;
     bool m_swipeActive = false;
     qreal m_swipeDockSunk = 0.0;
 };

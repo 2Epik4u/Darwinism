@@ -769,6 +769,7 @@ void Window::updateMargins()
                 qApp->installEventFilter(this);
         }
     } else if (m_titleHiddenForFs) {
+        sendFullscreenTitlebarHover(false);
         m_titleHiddenForFs = false;
         m_fsBarShown = false;
         m_fsPendingHide = false;
@@ -833,6 +834,8 @@ void Window::changeEvent(QEvent *e)
                 windowHandle()->setProperty("_darwinism_moving", false);
             releaseTitle();
             registerMenus();
+        } else {
+            sendFullscreenTitlebarHover(false);
         }
         update();
         for (QWidget *w : findChildren<QWidget *>())
@@ -862,6 +865,26 @@ void Window::showEvent(QShowEvent *e)
     QTimer::singleShot(1000, this, &Window::registerMenus);
 }
 
+void Window::sendFullscreenTitlebarHover(bool hovered)
+{
+#ifdef HAVE_DBUS
+    if (m_fsHoverSent == hovered)
+        return;
+    m_fsHoverSent = hovered;
+    const QString output = (windowHandle() && windowHandle()->screen())
+        ? windowHandle()->screen()->name()
+        : QString();
+    QDBusMessage sig = QDBusMessage::createSignal(
+        QStringLiteral("/org/darwinism/Shell/FullscreenBar"),
+        QStringLiteral("org.darwinism.Shell.FullscreenBar"),
+        QStringLiteral("TitlebarHover"));
+    sig << output << hovered;
+    QDBusConnection::sessionBus().send(sig);
+#else
+    Q_UNUSED(hovered);
+#endif
+}
+
 void Window::setFullscreenTitleShown(bool shown, int panelHeight, int durationMs, const QString &curve)
 {
     if (!isFullScreen() || !m_titleHiddenForFs || m_title->parent() != m_frame)
@@ -880,6 +903,8 @@ void Window::setFullscreenTitleShown(bool shown, int panelHeight, int durationMs
             m_title->raise();
             m_title->show();
         }
+    } else {
+        sendFullscreenTitlebarHover(false);
     }
     if (m_fsDurationMs <= 0 || startY == endY) {
         m_fsAnim->stop();
@@ -915,6 +940,7 @@ void Window::onFullscreenBarChanged(const QString &output, bool shown, int panel
         return;
     if (!shown && (m_title->underMouse() || QApplication::activePopupWidget())) {
         m_fsPendingHide = true;
+        sendFullscreenTitlebarHover(true);
         return;
     }
     setFullscreenTitleShown(shown, panelHeight, durationMs, curve);
@@ -933,7 +959,10 @@ bool Window::eventFilter(QObject *o, QEvent *e)
                 : static_cast<QHoverEvent *>(e)->position().toPoint();
             const int y = w->mapTo(this, local).y();
             const int barH = m_title->sizeHint().height();
-            if (m_fsPendingHide && y > m_fsPanelHeight + barH + 8) {
+            const bool overTitle = m_fsBarShown && y >= 0 && y <= m_fsPanelHeight + barH + 2;
+            const bool keepOpen = overTitle || (m_fsBarShown && QApplication::activePopupWidget());
+            sendFullscreenTitlebarHover(keepOpen);
+            if (m_fsPendingHide && !keepOpen && y > m_fsPanelHeight + barH + 8) {
                 m_fsPendingHide = false;
                 setFullscreenTitleShown(false, m_fsPanelHeight, m_fsDurationMs, m_fsCurve);
             } else if (!m_fsBarShown && y <= 4) {
@@ -946,6 +975,7 @@ bool Window::eventFilter(QObject *o, QEvent *e)
 
 void Window::closeEvent(QCloseEvent *e)
 {
+    sendFullscreenTitlebarHover(false);
 #ifdef HAVE_DBUS
     if (m_menuOnShell && testAttribute(Qt::WA_WState_Created) &&
         !QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {

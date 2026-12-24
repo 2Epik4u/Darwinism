@@ -29,13 +29,23 @@ int mapMoveColumn(int oldCol, int from, int to)
 
 Desktops::Desktops(QObject* parent) : QObject(parent)
 {
+    QDBusConnection::sessionBus().connect(
+        QString(),
+        QStringLiteral("/org/darwinism/Shell/FullscreenBar"),
+        QStringLiteral("org.darwinism.Shell.FullscreenBar"),
+        QStringLiteral("TitlebarHover"),
+        this,
+        SLOT(onClientTitlebarHover(QString,bool)));
+
     connect(&compositor, &CompositorSocket::connected, this, &Desktops::startWatching);
     connect(&compositor, &CompositorSocket::disconnected, this, [this] {
         fullscreenSpaceList.clear();
         hasFullscreenOnCurrent = false;
-        if (fullscreenTitlebarHovered)
+        const bool wasHovered = titlebarHovered();
+        compositorTitlebarHovered = false;
+        clientTitlebarHovered = false;
+        if (wasHovered)
         {
-            fullscreenTitlebarHovered = false;
             emit titlebarHoveredChanged();
         }
         emit changed();
@@ -93,13 +103,23 @@ Desktops::Desktops(QObject* parent) : QObject(parent)
             }
             fullscreenSpaceList = std::move(spaces);
             hasFullscreenOnCurrent = event.value("current-has-fullscreen").toBool(false);
+            if (!hasFullscreenOnCurrent && clientTitlebarHovered)
+            {
+                const bool wasHovered = titlebarHovered();
+                clientTitlebarHovered = false;
+                if (wasHovered != titlebarHovered())
+                {
+                    emit titlebarHoveredChanged();
+                }
+            }
             emit changed();
         } else if (name == "fullscreen-titlebar-hover")
         {
             const bool hovered = event.value("hovered").toBool(false);
-            if (hovered != fullscreenTitlebarHovered)
+            const bool wasHovered = titlebarHovered();
+            compositorTitlebarHovered = hovered;
+            if (wasHovered != titlebarHovered())
             {
-                fullscreenTitlebarHovered = hovered;
                 emit titlebarHoveredChanged();
             }
         }
@@ -152,7 +172,21 @@ bool Desktops::currentHasFullscreen() const
 
 bool Desktops::titlebarHovered() const
 {
-    return fullscreenTitlebarHovered;
+    return compositorTitlebarHovered || clientTitlebarHovered;
+}
+
+void Desktops::onClientTitlebarHover(const QString& output, bool hovered)
+{
+    if (!targetScreenName.isEmpty() && !output.isEmpty() && output != targetScreenName)
+    {
+        return;
+    }
+    const bool wasHovered = titlebarHovered();
+    clientTitlebarHovered = hovered;
+    if (wasHovered != titlebarHovered())
+    {
+        emit titlebarHoveredChanged();
+    }
 }
 
 void Desktops::startWatching()

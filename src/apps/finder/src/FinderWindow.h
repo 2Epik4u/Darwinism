@@ -11,6 +11,7 @@
 class CoverFlow;
 class QAction;
 class QMenuBar;
+class QVariantAnimation;
 class ViewOptions;
 class FinderColumnView;
 class FinderIconView;
@@ -231,10 +232,17 @@ private slots:
 #endif
 
 private:
+    void setFullscreenTitleShown(bool shown, int panelHeight, int durationMs, const QString &curve);
+    void sendFullscreenTitlebarHover(bool hovered);
     QMargins m_surfaceMargins;
     bool m_surfaceSet = false;
     bool m_fsBarShown = false;
     bool m_fsPendingHide = false;
     bool m_fsFilterInstalled = false;
+    bool m_fsTitleHidden = false;
+    bool m_fsHoverSent = false;
     int m_fsPanelHeight = 24;
+    int m_fsDurationMs = 220;
+    QString m_fsCurve = QStringLiteral("ease-in-out");
+    QVariantAnimation *m_fsAnim = nullptr;
 };
