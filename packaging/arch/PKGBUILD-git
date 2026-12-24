@@ -5,7 +5,7 @@ _reponame=Darwinism
 pkgver=0.9.7.r0.g0000000
 pkgrel=1
 pkgdesc='A lightweight Wayland desktop session with a classic look'
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 url='https://github.com/Davit-2100/Darwinism'
 license=('GPL-3.0-or-later' 'MIT')
 provides=('darwinism' 'mavernix' 'mavernix-darwinism')
@@ -15,7 +15,7 @@ install=darwinism.install
 depends=(
   'wayfire>=0.11.0' 'wayfire<0.12'
   'quickshell'
-  'qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-wayland' 'qt6-svg' 'qt6-imageformats'
+  'qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-wayland' 'qt6-svg' 'qt6-imageformats' 'qt6-websockets'
   'librsvg' 'glib2' 'tomlplusplus' 'libxcb'
   'python' 'python-pillow'
   'kvantum'
@@ -27,7 +27,6 @@ depends=(
 )
 makedepends=('git' 'meson' 'ninja' 'cmake' 'glm' 'vulkan-headers')
 optdepends=(
-  'foot: the terminal the dock and Super+Enter open'
   "pipewire: sound, and the panel's volume item"
   'wireplumber: sound'
   "networkmanager: the panel's network item"
