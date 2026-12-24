@@ -34,14 +34,13 @@ PanelWindow {
     // With window reflections the glass is a surface of its own in the
     // overlay layer, and the icons must stay above it there.
     //
-    // In the top layer the compositor puts a fullscreen window above the
-    // dock; the overlay layer is above it. Keep the dock on the overlay layer
-    // during fullscreen too so its bottom edge strip can receive hover events
-    // and the dock can slide up above the fullscreen window, without changing
-    // exclusiveZone (changing exclusiveZone would make Wayfire's grid take
-    // fullscreen windows out of full screen).
-    readonly property bool inOverlay: raised || windowReflections || fullscreenApplication
-    WlrLayershell.layer: inOverlay ? WlrLayer.Overlay : WlrLayer.Top
+    // Keep the dock on the overlay layer so it can reveal above fullscreen
+    // windows on bottom-edge hover AND never calls set_layer() mid-switch
+    // (reparenting between layers would pull it out of still-surfaces' holder
+    // during desktop slides). exclusiveZone is unchanged so Wayfire's grid
+    // never takes fullscreen windows out of full screen.
+    readonly property bool inOverlay: true
+    WlrLayershell.layer: WlrLayer.Overlay
     // Lets the compositor tell this surface from the shell's others.
     WlrLayershell.namespace: "darwinism-dock"
 
@@ -74,7 +73,7 @@ PanelWindow {
         return JSON.stringify({
             output: dock.screen?.name ?? "",
             x: Math.round(dock.shelfEdges.left),
-            y: Math.round(dock.screen.height - dock.shelfHeight + dock.sunk * dock.restingHeight),
+            y: Math.round(dock.screen.height - dock.shelfHeight + dock.sunk * dock.hideDistance),
             width: dock.visible && dock.shelfIsSlab ? Math.round(dock.shelfEdges.right - dock.shelfEdges.left) : 0,
             height: dock.visible && dock.sunk < 1 ? Math.round(dock.shelfHeight) : 0,
             opacity: dock.choices.value("dock", "window_reflection_opacity") ?? 0.35,
@@ -1054,6 +1053,10 @@ PanelWindow {
     // Windows keep clear of the resting dock only, and during a resize by
     // hand they keep the height from its start.
     readonly property real restingHeight: base + tileSize + looks.headroom
+    // Travel far enough to clear shelfHeight (which can exceed restingHeight
+    // by 1-2px due to borders/padding) and any subpixel rounding so zero pixels
+    // peek above the screen edge when sunk.
+    readonly property real hideDistance: Math.ceil(Math.max(restingHeight, shelfHeight)) + 2
     property real heldRestingHeight: 0
     exclusiveZone: hidesItself ? 0 : (draggedIconSize > 0 ? heldRestingHeight : restingHeight)
 
@@ -1062,6 +1065,9 @@ PanelWindow {
     property bool wasFullscreen: false
     onFullscreenApplicationChanged: {
         wasFullscreen = !fullscreenApplication
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
+            return
+        }
         comingOrGoing.stop()
         dock.inView = dock.keptInView
     }
@@ -1078,6 +1084,9 @@ PanelWindow {
         || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised)
     property bool inView: true
     onKeptInViewChanged: {
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
+            return
+        }
         if (switchingScreen || wasFullscreen) {
             wasFullscreen = false
             comingOrGoing.stop()
@@ -1177,10 +1186,13 @@ PanelWindow {
         }
         function onChanged() {
             // As soon as the compositor reports the new workspace's real
-            // fullscreen state, reconcile immediately instead of waiting 600ms.
+            // fullscreen state, reconcile only if our current target differs
+            // from it (comparing against dock.sunk would restart an animation
+            // that is already heading to realTarget mid-flight).
             if (!dockDesktops.swipeActive && dock.holdingSwipeTarget) {
                 const realTarget = dockDesktops.currentHasFullscreen ? 1.0 : 0.0
-                if (Math.abs(dock.sunk - realTarget) > 0.05) {
+                const currentTarget = dock.inView ? 0.0 : 1.0
+                if (Math.abs(currentTarget - realTarget) > 0.05) {
                     postSwipeHold.stop()
                     dock.holdingSwipeTarget = false
                     comingOrGoing.stop()
@@ -1195,7 +1207,7 @@ PanelWindow {
     Binding {
         target: dock.contentItem
         property: "y"
-        value: dock.sunk * dock.restingHeight
+        value: dock.sunk * dock.hideDistance
     }
 
     Item {
@@ -1203,7 +1215,7 @@ PanelWindow {
         readonly property real rows: 4
         width: parent.width
         height: rows
-        y: parent.height - dock.sunk * dock.restingHeight - rows
+        y: parent.height - dock.sunk * dock.hideDistance - rows
 
         Rectangle {
             anchors.fill: parent
@@ -1362,7 +1374,7 @@ PanelWindow {
         Binding {
             target: glassWindow.contentItem
             property: "y"
-            value: dock.sunk * dock.restingHeight
+            value: dock.sunk * dock.hideDistance
         }
         Repeater {
             model: placeModel
