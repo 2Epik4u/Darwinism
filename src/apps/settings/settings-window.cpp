@@ -395,6 +395,13 @@ SettingsWindow::SettingsWindow(Choices& choices) : choices(choices)
     connect(back_button, &QToolButton::clicked, this, [this]() { stepInHistory(-1); });
     connect(forward_button, &QToolButton::clicked, this, [this]() { stepInHistory(1); });
     tool_bar->addWidget(back_button);
+    if (!seaLion)
+    {
+        // Post-Yosemite toolbars show Back and Forward as two separate rounded buttons.
+        auto* nav_gap = new QWidget;
+        nav_gap->setFixedWidth(2);
+        tool_bar->addWidget(nav_gap);
+    }
     tool_bar->addWidget(forward_button);
 
     // A gap between the pair and "Show All", so that a style which joins

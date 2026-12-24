@@ -72,7 +72,17 @@ SegButton::SegButton(const QVector<Glyph::Id> &glyphs, int segWidth, QWidget *pa
 
 QSize SegButton::sizeHint() const
 {
-    return QSize(m_glyphs.size() * m_segWidth + 1, 23);
+    const int gap = m_separated && m_glyphs.size() > 1 ? 2 : 0;
+    return QSize(m_glyphs.size() * m_segWidth + (m_glyphs.size() - 1) * gap + 1, 23);
+}
+
+void SegButton::setSeparated(bool on)
+{
+    if (m_separated == on)
+        return;
+    m_separated = on;
+    setFixedSize(sizeHint());
+    update();
 }
 
 void SegButton::setChecked(int seg)
@@ -103,7 +113,8 @@ void SegButton::setToolTips(const QStringList &tips)
 
 int SegButton::segmentAt(int x) const
 {
-    return qBound(0, x / m_segWidth, m_glyphs.size() - 1);
+    const int step = m_segWidth + (m_separated ? 2 : 0);
+    return qBound(0, x / qMax(1, step), m_glyphs.size() - 1);
 }
 
 bool SegButton::event(QEvent *e)
@@ -128,6 +139,50 @@ void SegButton::paintEvent(QPaintEvent *)
     const bool active = windowActive(this);
     const qreal radius = 3.5;
 
+    const int n = m_glyphs.size();
+    if (m_separated && n > 1) {
+        const int gap = 2;
+        for (int i = 0; i < n; ++i) {
+            const qreal bx = i * (m_segWidth + gap);
+            const QRectF bRect(bx, 0, m_segWidth, H);
+            const bool on = i == m_pressed || (m_exclusive && i == m_checked);
+            p.fillPath(roundedRect(bRect.translated(0, 1), radius), c.btnUnderHighlight);
+            const QPainterPath bOuter = roundedRect(bRect, radius);
+            const QPainterPath bInner = roundedRect(bRect.adjusted(1, 1, -1, -1), radius - 1);
+            if (on) {
+                p.fillPath(bOuter, c.btnPressedBorder);
+                QLinearGradient pressed(0, 1, 0, H - 1);
+                pressed.setColorAt(0, c.btnPressedTop);
+                pressed.setColorAt(1, c.btnPressedBottom);
+                p.fillPath(bInner, pressed);
+            } else {
+                QLinearGradient border(0, 0, 0, H);
+                border.setColorAt(0, c.btnBorderTop);
+                border.setColorAt(1, c.btnBorderBottom);
+                p.fillPath(bOuter, border);
+                QLinearGradient fill(0, 1, 0, H - 1);
+                fill.setColorAt(0, c.btnTop);
+                fill.setColorAt(1, c.btnBottom);
+                p.fillPath(bInner, fill);
+            }
+        }
+        if (!active)
+            p.setOpacity(0.55);
+        for (int i = 0; i < n; ++i) {
+            const qreal bx = i * (m_segWidth + gap);
+            const bool on = i == m_pressed || (m_exclusive && i == m_checked);
+            QColor col = on ? c.glyphOn : c.glyph;
+            QColor emb = on ? c.glyphOnEmboss : c.glyphEmboss;
+            if (!m_enabled[i]) {
+                col.setAlphaF(0.38);
+                emb.setAlphaF(emb.alphaF() * 0.5);
+            }
+            const qreal cx = bx + m_segWidth / 2.0 + 0.5;
+            Glyph::paintEmbossed(p, m_glyphs[i], QRectF(cx - 8, H / 2.0 - 8, 16, 16), col, emb);
+        }
+        return;
+    }
+
     p.fillPath(roundedRect(QRectF(0, 1, W, H), radius), c.btnUnderHighlight);
     QLinearGradient border(0, 0, 0, H);
     border.setColorAt(0, c.btnBorderTop);
@@ -140,7 +195,6 @@ void SegButton::paintEvent(QPaintEvent *)
     fill.setColorAt(1, c.btnBottom);
     p.fillPath(inner, fill);
 
-    const int n = m_glyphs.size();
     for (int i = 0; i < n; ++i) {
         const bool on = i == m_pressed || (m_exclusive && i == m_checked);
         if (!on)
@@ -372,6 +426,7 @@ TitleToolbar::TitleToolbar(QWidget *parent)
 {
     setMouseTracking(true);
     nav = new SegButton({Glyph::Back, Glyph::Forward}, 26, this);
+    nav->setSeparated(Theme::mojave());
     nav->setToolTips({tr("Back"), tr("Forward")});
     view = new SegButton({Glyph::ViewIcons, Glyph::ViewList, Glyph::ViewColumns, Glyph::ViewCoverFlow}, Theme::mojave() ? 27 : 28, this);
     view->setExclusive(true);

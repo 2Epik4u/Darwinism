@@ -116,6 +116,10 @@ def blur_section(config, theme):
         if key in ("iterations", "degrade") and not isinstance(value, int):
             fail(f"blur.{key} must be a whole number")
         values[key] = value
+    # Pre-Yosemite Sea Lion should never inherit high-saturation vibrancy boosts.
+    theme_name = str(config.get("theme", "")).lower()
+    if theme_name.startswith("sea-lion"):
+        values["saturation"] = min(values["saturation"], 1.0)
     return ["[blur]", f"blur_by_default = {matcher}", "toggle = none", f"method = {method}",
             f"{method}_iterations = {values['iterations']}", f"{method}_degrade = {values['degrade']}",
             f"{method}_offset = {values['offset']}", f"saturation = {values['saturation']}",

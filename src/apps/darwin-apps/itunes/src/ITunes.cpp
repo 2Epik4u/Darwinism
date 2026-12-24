@@ -593,8 +593,8 @@ protected:
         p.setRenderHint(QPainter::Antialiasing);
         const QColor text = dk ? QColor(223, 223, 225) : QColor(38, 38, 38);
         const QPen hair(dk ? QColor(0, 0, 0, 0) : QColor(200, 200, 200), 1);
-        m_back = QRectF(8.5, 5.5, 22, 20);
-        m_fwd = QRectF(31.5, 5.5, 22, 20);
+        m_back = QRectF(8.5, 4.5, 26, 22);
+        m_fwd = QRectF(36.5, 4.5, 26, 22);
         for (const QRectF &r : {m_back, m_fwd}) {
             p.setPen(dk ? QPen(Qt::NoPen) : hair);
             p.setBrush(dk ? QColor(255, 255, 255, 28) : QColor(255, 255, 255));
@@ -605,7 +605,7 @@ protected:
         p.drawPolyline(QPolygonF{b + QPointF(2, -5), b + QPointF(-2.5, 0), b + QPointF(2, 5)});
         p.drawPolyline(QPolygonF{f + QPointF(-2, -5), f + QPointF(2.5, 0), f + QPointF(-2, 5)});
         const QFont bf = Theme::font(14);
-        m_source = QRectF(63.5, 5.5, 124, 20);
+        m_source = QRectF(72.5, 5.5, 124, 20);
         p.setPen(dk ? QPen(Qt::NoPen) : hair);
         p.setBrush(dk ? QColor(106, 107, 109) : QColor(255, 255, 255));
         p.drawRoundedRect(m_source, 4, 4);

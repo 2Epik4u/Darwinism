@@ -26,6 +26,7 @@ class SegButton : public QWidget {
 public:
     SegButton(const QVector<Glyph::Id> &glyphs, int segWidth, QWidget *parent = nullptr);
     void setExclusive(bool on) { m_exclusive = on; }
+    void setSeparated(bool on);
     void setChecked(int seg);
     int checked() const { return m_checked; }
     void setSegmentEnabled(int seg, bool on);
@@ -53,6 +54,7 @@ private:
     int m_checked = -1;
     int m_pressed = -1;
     bool m_exclusive = false;
+    bool m_separated = false;
     bool m_arrow = false;
     QPointer<QMenu> m_menu;
 };

@@ -183,6 +183,8 @@ QString hardDiskIcon()
     const QString own = QSettings().value(QStringLiteral("General/HardDiskIcon")).toString();
     if (iconUsable(own))
         return own;
+    if (iconUsable(QStringLiteral("drive-harddisk")))
+        return QStringLiteral("drive-harddisk");
     return iconUsable(QStringLiteral("darwinism-macintosh-hd")) ? QStringLiteral("darwinism-macintosh-hd") : QStringLiteral("drive-harddisk");
 }
 
