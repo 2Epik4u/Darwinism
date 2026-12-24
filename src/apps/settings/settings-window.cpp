@@ -324,7 +324,7 @@ static const KnownPane known_panes[] = {
     {"startup", "preferences-system-startup", "Startup", "login autostart start programs items"},
     {"locale", "preferences-desktop-locale", "Language & Region", "language region locale celsius fahrenheit week"},
     {"security", "preferences-system-privacy", "Security & Privacy",
-        "security privacy password lock firewall ufw touch id fingerprint biometric sddm sudo polkit"},
+        "security privacy password lock firewall ufw fingerprint biometric sddm sudo polkit"},
     {"spotlight", "preferences-system-search", "Spotlight", "spotlight search categories exclude privacy"},
     {"update", "system-software-update", "Software Update", "software update packages pacman system"},
     {"sharing", "preferences-system-sharing", "Sharing", "sharing hostname ssh samba remote login"},
