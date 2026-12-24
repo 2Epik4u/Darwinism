@@ -1197,6 +1197,8 @@ void CoverFlow::paintEvent(QPaintEvent *)
     const int texSize = qMin(size, 220);
     const qreal texReflect = texSize * kReflection;
     const qreal floorY = qMin(height() - textRoom - 6.0, qMax(size + 12.0, height() * 0.72));
+    const qreal half = size / 2.0, reflect = size * kReflection;
+    const qreal midY = floorY - half;
     const qreal cx = width() / 2.0;
     const qreal focal = kFocal * size;
     const int lo = qMax(0, int(std::floor(m_pos)) - 9);
@@ -1209,7 +1211,6 @@ void CoverFlow::paintEvent(QPaintEvent *)
 
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
     p.setRenderHint(QPainter::Antialiasing, true);
-    const qreal half = size / 2.0, reflect = size * kReflection;
     const QPolygonF source({QPointF(0, 0), QPointF(texSize, 0), QPointF(texSize, texSize + texReflect), QPointF(0, texSize + texReflect)});
     for (int i : order) {
         const qreal d = i - m_pos;
@@ -1222,9 +1223,9 @@ void CoverFlow::paintEvent(QPaintEvent *)
             const qreal x = xc + lx * std::cos(theta);
             const qreal z = zc - lx * std::sin(theta);
             const qreal k = focal / (focal + z);
-            return QPointF(cx + x * k, floorY + y * k);
+            return QPointF(cx + x * k, midY + y * k);
         };
-        const QPolygonF quad({project(-half, -size), project(half, -size), project(half, reflect), project(-half, reflect)});
+        const QPolygonF quad({project(-half, -half), project(half, -half), project(half, half + reflect), project(-half, half + reflect)});
         if (quad.boundingRect().right() < -50 || quad.boundingRect().left() > width() + 50)
             continue;
         const QImage img = card(itemAt(i), texSize);
@@ -1237,7 +1238,7 @@ void CoverFlow::paintEvent(QPaintEvent *)
         p.drawImage(QRectF(0, 0, texSize, texSize + texReflect), img);
         p.setOpacity(1.0);
         p.resetTransform();
-        m_slots.prepend({i, QPolygonF({project(-half, -size), project(half, -size), project(half, 0), project(-half, 0)})});
+        m_slots.prepend({i, QPolygonF({project(-half, -half), project(half, -half), project(half, half), project(-half, half)})});
     }
 
     const QModelIndex cur = itemAt(qBound(0, qRound(m_pos), n - 1));
