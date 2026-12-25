@@ -46,7 +46,10 @@ PanelWindow {
     readonly property var separatorColors: looks.separator ?? []
 
     // One-pixel lines along the outer edge, over the fill (panel.highlight).
-    readonly property var highlightColors: looks.highlight ?? []
+    readonly property bool isSeaLion: themeDirectory.toLowerCase().includes("sea-lion")
+    readonly property var highlightColors: (isSeaLion && translucentMenuBar)
+        ? (looks.highlight ?? []).map(c => c === "#ffffff4d" ? "#ffffff20" : c)
+        : (looks.highlight ?? [])
 
     readonly property bool atBottom: layout.position === "bottom"
 

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=iCal
+Name=Calendar
 GenericName=Calendar
 Comment=Keep track of your events and appointments
 Exec=darwinism-ical %F

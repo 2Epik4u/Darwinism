@@ -15,11 +15,13 @@
 #include <QDropEvent>
 #include <QUrl>
 #include <QPainter>
+#include <QPaintEvent>
 #include <QProcessEnvironment>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSocketNotifier>
 #include <QStandardPaths>
+#include <QStyle>
 #include <QTimer>
 #include <QVariantAnimation>
 
@@ -67,14 +69,23 @@ TermView::TermView(const Profile &profile, QWidget *parent)
     m_blink->setInterval(530);
     connect(m_blink, &QTimer::timeout, this, [this] {
         m_cursorBlinkOn = !m_cursorBlinkOn;
-        update();
+        if (m_cursorVisible && m_focused && m_scroll == 0)
+            update(cellPixelRect(m_cursor.row, m_cursor.col, m_cursor.col + 2));
     });
     m_paintTimer = new QTimer(this);
     m_paintTimer->setSingleShot(true);
     m_paintTimer->setInterval(8);
     connect(m_paintTimer, &QTimer::timeout, this, [this] {
         updateScrollBar();
-        update();
+        if (m_dirtyAll) {
+            m_dirtyAll = false;
+            m_dirtyRect = QRect();
+            update();
+        } else if (!m_dirtyRect.isEmpty()) {
+            const QRect r = m_dirtyRect;
+            m_dirtyRect = QRect();
+            update(r);
+        }
     });
     m_titleTimer = new QTimer(this);
     m_titleTimer->setInterval(800);
@@ -136,25 +147,35 @@ TermView::~TermView()
         vterm_free(m_vt);
 }
 
-int TermView::cbDamage(VTermRect, void *u)
-{
-    static_cast<TermView *>(u)->scheduleUpdate();
-    return 1;
-}
-
-int TermView::cbMoveRect(VTermRect, VTermRect, void *u)
-{
-    static_cast<TermView *>(u)->scheduleUpdate();
-    return 1;
-}
-
-int TermView::cbMoveCursor(VTermPos pos, VTermPos, int visible, void *u)
+int TermView::cbDamage(VTermRect r, void *u)
 {
     auto *t = static_cast<TermView *>(u);
+    if (t->m_scroll == 0)
+        t->scheduleUpdate(t->cellPixelRect(r.start_row, r.start_col, r.end_col));
+    return 1;
+}
+
+int TermView::cbMoveRect(VTermRect dest, VTermRect src, void *u)
+{
+    auto *t = static_cast<TermView *>(u);
+    if (t->m_scroll == 0) {
+        const QRect d = t->cellPixelRect(dest.start_row, dest.start_col, dest.end_col);
+        const QRect s = t->cellPixelRect(src.start_row, src.start_col, src.end_col);
+        t->scheduleUpdate(d.united(s));
+    }
+    return 1;
+}
+
+int TermView::cbMoveCursor(VTermPos pos, VTermPos old, int visible, void *u)
+{
+    auto *t = static_cast<TermView *>(u);
+    const QRect dirty = t->cellPixelRect(old.row, old.col, old.col + 2)
+                            .united(t->cellPixelRect(pos.row, pos.col, pos.col + 2));
     t->m_cursor = pos;
     t->m_cursorVisible = visible;
     t->m_cursorBlinkOn = true;
-    t->scheduleUpdate();
+    if (t->m_scroll == 0)
+        t->scheduleUpdate(dirty);
     return 1;
 }
 
@@ -642,7 +663,9 @@ void TermView::applyFont()
 
 QSize TermView::sizeForGrid(int cols, int rows) const
 {
-    return QSize(qCeil(cols * m_cw) + 2 * m_pad + m_bar->sizeHint().width() + 2, rows * m_ch + 2 * m_pad);
+    const bool overlayBar = m_bar->style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr, m_bar) != 0;
+    const int barReserve = overlayBar ? 0 : (m_bar->sizeHint().width() + 2);
+    return QSize(qCeil(cols * m_cw) + 2 * m_pad + barReserve, rows * m_ch + 2 * m_pad);
 }
 
 void TermView::setGrid(int cols, int rows)
@@ -669,7 +692,9 @@ void TermView::resizeGrid()
 {
     const int barW = m_bar->sizeHint().width();
     m_bar->setGeometry(width() - barW, 0, barW, height());
-    const int cols = int((width() - 2 * m_pad - barW - 2) / m_cw);
+    const bool overlayBar = m_bar->style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr, m_bar) != 0;
+    const int barReserve = overlayBar ? 0 : (barW + 2);
+    const int cols = int((width() - 2 * m_pad - barReserve) / m_cw);
     const int rows = (height() - 2 * m_pad) / m_ch;
     if (cols > 1 && rows > 0 && (cols != m_cols || rows != m_rows))
         setGrid(cols, rows);
@@ -711,8 +736,24 @@ void TermView::updateScrollBar()
     m_bar->setValue(n - m_scroll);
 }
 
-void TermView::scheduleUpdate()
+QRect TermView::cellPixelRect(int screenRow, int startCol, int endCol) const
 {
+    const int row = screenRow + m_scroll;
+    const int x0 = qMax(0, int(std::floor(m_pad + startCol * m_cw)) - 2);
+    const int x1 = qMin(width(), int(std::ceil(m_pad + qMax(startCol + 1, endCol) * m_cw)) + 2);
+    const int y0 = qMax(0, m_pad + row * m_ch - 2);
+    const int y1 = qMin(height(), m_pad + (row + 1) * m_ch + 2);
+    if (x1 <= x0 || y1 <= y0)
+        return QRect();
+    return QRect(x0, y0, x1 - x0, y1 - y0);
+}
+
+void TermView::scheduleUpdate(const QRect &rect)
+{
+    if (rect.isNull())
+        m_dirtyAll = true;
+    else if (!m_dirtyAll)
+        m_dirtyRect = m_dirtyRect.isEmpty() ? rect : m_dirtyRect.united(rect);
     if (!m_paintTimer->isActive())
         m_paintTimer->start();
 }
@@ -799,6 +840,26 @@ TermView::Line TermView::lineAt(qint64 abs) const
     return line;
 }
 
+const TermView::Line &TermView::lineRef(qint64 abs) const
+{
+    static const Line emptyLine;
+    const qint64 sbIndex = abs - m_dropped;
+    if (sbIndex < 0)
+        return emptyLine;
+    if (sbIndex < qint64(m_scrollback.size()))
+        return m_scrollback[size_t(sbIndex)];
+    const int row = int(sbIndex - qint64(m_scrollback.size()));
+    if (row >= m_rows)
+        return emptyLine;
+    m_rowBuf.resize(m_cols);
+    VTermScreenCell c;
+    for (int col = 0; col < m_cols; ++col) {
+        vterm_screen_get_cell(m_screen, VTermPos{row, col}, &c);
+        m_rowBuf[col] = fromVTerm(c);
+    }
+    return m_rowBuf;
+}
+
 static bool inSel(QPair<qint64, int> a, QPair<qint64, int> b, qint64 line, int col)
 {
     if (a > b)
@@ -807,12 +868,14 @@ static bool inSel(QPair<qint64, int> a, QPair<qint64, int> b, qint64 line, int c
     return !(p < a) && p < b;
 }
 
-void TermView::paintEvent(QPaintEvent *)
+void TermView::paintEvent(QPaintEvent *e)
 {
     QPainter p(this);
     const QColor pageBg = m_reverse ? m_shown.text : m_shown.background;
-    const int textW = width() - m_bar->width();
-    p.fillRect(QRect(0, 0, textW, height()), pageBg);
+    const bool overlayBar = m_bar->style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr, m_bar) != 0;
+    const int textW = overlayBar ? width() : (width() - m_bar->width());
+    const QRect clip = e ? e->rect() : rect();
+    p.fillRect(clip.intersected(QRect(0, 0, textW, height())), pageBg);
     const bool selActive = hasSelection();
     QColor selColor = m_shown.selection;
     if (!m_focused || !window()->isActiveWindow())
@@ -820,10 +883,12 @@ void TermView::paintEvent(QPaintEvent *)
                                     selColor.lightnessF());
     const qint64 top = topAbs();
     const qint64 cursorAbs = screenAbs() + m_cursor.row;
+    const int firstRow = qMax(0, (clip.top() - m_pad) / m_ch);
+    const int lastRow = qMin(m_rows - 1, (clip.bottom() - m_pad) / m_ch);
 
-    for (int row = 0; row < m_rows; ++row) {
+    for (int row = firstRow; row <= lastRow; ++row) {
         const qint64 abs = top + row;
-        const Line line = lineAt(abs);
+        const Line &line = lineRef(abs);
         const int y = m_pad + row * m_ch;
         int col = 0;
         while (col < m_cols) {
@@ -905,7 +970,7 @@ void TermView::paintEvent(QPaintEvent *)
     }
 
     const int crow = int(cursorAbs - top);
-    if (m_cursorVisible && m_pid > 0 && crow >= 0 && crow < m_rows && m_cursorBlinkOn) {
+    if (m_cursorVisible && m_pid > 0 && crow >= firstRow && crow <= lastRow && m_cursorBlinkOn) {
         const QRectF cell(m_pad + m_cursor.col * m_cw, m_pad + crow * m_ch, m_cw, m_ch);
         int shape = m_cursorShape == 0 ? int(m_profile.cursorShape) + 1 : m_cursorShape;
         p.setRenderHint(QPainter::Antialiasing, false);
@@ -915,7 +980,7 @@ void TermView::paintEvent(QPaintEvent *)
             p.drawRect(cell.adjusted(0, 0, -1, -1));
         } else if (shape == 1) {
             p.fillRect(cell, m_shown.cursor);
-            const Line line = lineAt(cursorAbs);
+            const Line &line = lineRef(cursorAbs);
             if (m_cursor.col < line.size() && line[m_cursor.col].ch > ' ') {
                 p.setFont(line[m_cursor.col].attrs & 1 ? m_boldFont : m_font);
                 p.setPen(readable(m_shown.background, m_shown.cursor));
@@ -928,7 +993,7 @@ void TermView::paintEvent(QPaintEvent *)
         }
     }
 
-    if (!m_preedit.isEmpty() && crow >= 0 && crow < m_rows) {
+    if (!m_preedit.isEmpty() && crow >= firstRow && crow <= lastRow) {
         QFont f = m_font;
         f.setUnderline(true);
         p.setFont(f);
@@ -941,9 +1006,10 @@ void TermView::paintEvent(QPaintEvent *)
     if (m_flash > 0) {
         QColor c = lum(m_shown.background) > 0.5 ? QColor(0, 0, 0) : QColor(255, 255, 255);
         c.setAlphaF(float(0.25 * m_flash));
-        p.fillRect(QRect(0, 0, textW, height()), c);
+        p.fillRect(clip.intersected(QRect(0, 0, textW, height())), c);
     }
-    p.fillRect(QRect(textW - 1, 0, 1, height()), Aqua::Theme::c().hairline);
+    if (clip.right() >= textW - 1)
+        p.fillRect(QRect(textW - 1, clip.top(), 1, clip.height()), Aqua::Theme::c().hairline);
 }
 
 void TermView::flashBell()

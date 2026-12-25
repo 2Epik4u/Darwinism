@@ -76,7 +76,8 @@ protected:
     void paintEvent(QPaintEvent *) override
     {
         static const QPixmap torn = [] {
-            QPixmap pm(QStringLiteral(":/ical/ml-torn@2x.png"));
+            const QString tp = Theme::assetPath(QStringLiteral("ical/ml-torn@2x.png"));
+            QPixmap pm = tp.isEmpty() ? QPixmap() : QPixmap(tp);
             pm.setDevicePixelRatio(2);
             return pm;
         }();
@@ -610,7 +611,8 @@ void ICalWindow::buildToolbar()
             titleBar()->setBackground(
                 [](QPainter &p, const QRectF &r, bool active) {
                     static const QPixmap hide = [] {
-                        QPixmap pm(QStringLiteral(":/ical/ml-leather@2x.png"));
+                        const QString lp = Theme::assetPath(QStringLiteral("ical/ml-leather@2x.png"));
+                        QPixmap pm = lp.isEmpty() ? QPixmap() : QPixmap(lp);
                         pm.setDevicePixelRatio(2);
                         return pm;
                     }();

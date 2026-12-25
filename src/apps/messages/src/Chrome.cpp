@@ -210,18 +210,44 @@ void Glyphs::trafficLight(QPainter &p, const QRectF &r, Light which, bool active
     const char *state = disabled ? "disabled" : pressed ? "pressed" : symbol ? "hover" : active ? "normal" : "inactive";
     const QString key = QStringLiteral("%1-%2").arg(QLatin1String(names[int(which)]), QLatin1String(state));
     static QHash<QString, QIcon> cache;
+    static QString cachedDir;
+    const QString curDir = Style::themeDirectory();
+    if (curDir != cachedDir) {
+        cache.clear();
+        cachedDir = curDir;
+    }
     auto it = cache.constFind(key);
-    if (it == cache.constEnd()) {
-        QIcon icon;
-        icon.addFile(QStringLiteral(":/caption/%1.png").arg(key), QSize(16, 16));
-        icon.addFile(QStringLiteral(":/caption/%1@2x.png").arg(key), QSize(32, 32));
-        it = cache.insert(key, icon);
+    QIcon icon;
+    if (it != cache.constEnd()) {
+        icon = *it;
+    } else {
+        const QString p1 = Style::assetPath(QStringLiteral("messages/caption/%1.png").arg(key));
+        const QString p2 = Style::assetPath(QStringLiteral("messages/caption/%1@2x.png").arg(key));
+        if (!p1.isEmpty())
+            icon.addFile(p1, QSize(16, 16));
+        if (!p2.isEmpty())
+            icon.addFile(p2, QSize(32, 32));
+        if (!icon.isNull())
+            cache.insert(key, icon);
+    }
+    if (icon.isNull()) {
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        static const QColor fills[3] = {QColor(210, 96, 96), QColor(180, 180, 180), QColor(160, 160, 160)};
+        QColor fill = (active || symbol) && !disabled ? fills[qBound(0, int(which), 2)] : QColor(200, 200, 200);
+        if (pressed)
+            fill = fill.darker(120);
+        p.setPen(QPen(fill.darker(125), 0.7));
+        p.setBrush(fill);
+        p.drawEllipse(r.adjusted(0.5, 0.5, -0.5, -0.5));
+        p.restore();
+        return;
     }
     const qreal scale = r.width() / 12.0;
     const QRectF box(r.left() - 2 * scale, r.top() - 2 * scale, 16 * scale, 16 * scale);
     p.save();
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    it->paint(&p, box.toRect());
+    icon.paint(&p, box.toRect());
     p.restore();
 }
 
@@ -633,16 +659,48 @@ void TitleBar::paintEvent(QPaintEvent *)
         for (int i = 0; i < 3; ++i)
             Glyphs::trafficLight(p, lightRect(i), Glyphs::Light(i), active, m_hoverLights, m_pressedLight == i);
         static QIcon fsIcons[2];
+        static QString fsCachedDir;
+        const QString fsCurDir = Style::themeDirectory();
+        if (fsCurDir != fsCachedDir) {
+            fsIcons[0] = QIcon();
+            fsIcons[1] = QIcon();
+            fsCachedDir = fsCurDir;
+        }
         QIcon &fsIcon = fsIcons[Style::dark() ? 1 : 0];
         if (fsIcon.isNull()) {
-            const QString prefix = Style::dark() ? QStringLiteral(":/caption/dark/fullscreen") : QStringLiteral(":/caption/fullscreen");
-            fsIcon.addFile(prefix + QStringLiteral(".png"), QSize(15, 16));
-            fsIcon.addFile(prefix + QStringLiteral("@2x.png"), QSize(30, 32));
+            const QString prefix = Style::dark() ? QStringLiteral("messages/caption/dark/fullscreen") : QStringLiteral("messages/caption/fullscreen");
+            const QString fp1 = Style::assetPath(prefix + QStringLiteral(".png"));
+            const QString fp2 = Style::assetPath(prefix + QStringLiteral("@2x.png"));
+            if (!fp1.isEmpty())
+                fsIcon.addFile(fp1, QSize(15, 16));
+            if (!fp2.isEmpty())
+                fsIcon.addFile(fp2, QSize(30, 32));
         }
         p.save();
         if (m_pressedLight == 3)
             p.setOpacity(0.6);
-        fsIcon.paint(&p, QRect(width() - 22, 3, 15, 16));
+        if (!fsIcon.isNull())
+            fsIcon.paint(&p, QRect(width() - 22, 3, 15, 16));
+        else {
+            const QPointF ctr(width() - 14.5, 11);
+            const qreal s = 4.4;
+            const qreal head = 3.9;
+            const QColor col = Style::dark() ? QColor(200, 200, 200) : QColor(78, 78, 78);
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setPen(Qt::NoPen);
+            p.setBrush(col);
+            QPolygonF tr;
+            tr << ctr + QPointF(s, -s) << ctr + QPointF(s - head, -s) << ctr + QPointF(s, -s + head);
+            QPolygonF bl;
+            bl << ctr + QPointF(-s, s) << ctr + QPointF(-s + head, s) << ctr + QPointF(-s, s - head);
+            p.drawPolygon(tr);
+            p.drawPolygon(bl);
+            QPen pen(col, 1.35);
+            pen.setCapStyle(Qt::RoundCap);
+            p.setPen(pen);
+            p.drawLine(ctr + QPointF(s * 0.56, -s * 0.56), ctr + QPointF(s * 0.14, -s * 0.14));
+            p.drawLine(ctr + QPointF(-s * 0.56, s * 0.56), ctr + QPointF(-s * 0.14, s * 0.14));
+        }
         p.restore();
         p.setFont(Style::font(13));
         p.setPen(Style::dark() ? QColor(0, 0, 0, 110) : QColor(255, 255, 255, 190));

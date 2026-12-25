@@ -34,19 +34,17 @@ PanelWindow {
     // With window reflections the glass is a surface of its own in the
     // overlay layer, and the icons must stay above it there.
     //
-    // In the top layer the compositor puts a fullscreen window above the
-    // dock; the overlay layer is above it. So for a fullscreen window the
-    // dock goes back to the top layer (and the glass away), rather than
-    // hiding: a hidden dock gives its space back, and Wayfire's grid
-    // (0.11) then fits maximized windows to the larger space and, doing
-    // so, takes them out of full screen. A browser's video left full
-    // screen as soon as it got there.
-    readonly property bool inOverlay: raised || (windowReflections && !fullscreenApplication)
-    WlrLayershell.layer: inOverlay ? WlrLayer.Overlay : WlrLayer.Top
+    // Keep the dock on the overlay layer so it can reveal above fullscreen
+    // windows on bottom-edge hover AND never calls set_layer() mid-switch
+    // (reparenting between layers would pull it out of still-surfaces' holder
+    // during desktop slides). exclusiveZone is unchanged so Wayfire's grid
+    // never takes fullscreen windows out of full screen.
+    readonly property bool inOverlay: true
+    WlrLayershell.layer: WlrLayer.Overlay
     // Lets the compositor tell this surface from the shell's others.
     WlrLayershell.namespace: "darwinism-dock"
 
-    readonly property bool fullscreenApplication: ToplevelManager.toplevels.values.some(window =>
+    readonly property bool fullscreenApplication: dockDesktops.currentHasFullscreen || ToplevelManager.toplevels.values.some(window =>
         window.fullscreen && window.activated && window.screens.some(screen => screen.name === dock.screen?.name))
     visible: keepShown.canShow
     KeepShown {
@@ -69,18 +67,22 @@ PanelWindow {
 
     // Publish shelf geometry as its size, screen or visibility changes.
     readonly property bool windowReflections: choices.value("dock", "window_reflections") ?? false
-    readonly property string reflectedShelf: JSON.stringify({
-        output: dock.screen?.name ?? "",
-        x: Math.round(dock.shelfEdges.left),
-        y: Math.round(dock.screen.height - dock.shelfHeight + dock.sunk * dock.restingHeight),
-        width: dock.visible && dock.shelfIsSlab ? Math.round(dock.shelfEdges.right - dock.shelfEdges.left) : 0,
-        height: dock.visible && dock.sunk < 1 ? Math.round(dock.shelfHeight) : 0,
-        opacity: dock.choices.value("dock", "window_reflection_opacity") ?? 0.35,
-        compression: dock.choices.value("dock", "window_reflection_compression") ?? 0.32,
-        slant: dock.looks.shelf.slant ?? 0.6,
-        // A whole number: the compositor reads it as one.
-        face: Math.round((dock.looks.shelf.face_height ?? 3) + (dock.looks.shelf.line_height ?? 1))
-    })
+    readonly property string reflectedShelf: {
+        if (!windowReflections)
+            return ""
+        return JSON.stringify({
+            output: dock.screen?.name ?? "",
+            x: Math.round(dock.shelfEdges.left),
+            y: Math.round(dock.screen.height - dock.shelfHeight + dock.sunk * dock.hideDistance),
+            width: dock.visible && dock.shelfIsSlab ? Math.round(dock.shelfEdges.right - dock.shelfEdges.left) : 0,
+            height: dock.visible && dock.sunk < 1 ? Math.round(dock.shelfHeight) : 0,
+            opacity: dock.choices.value("dock", "window_reflection_opacity") ?? 0.35,
+            compression: dock.choices.value("dock", "window_reflection_compression") ?? 0.32,
+            slant: dock.looks.shelf.slant ?? 0.6,
+            // A whole number: the compositor reads it as one.
+            face: Math.round((dock.looks.shelf.face_height ?? 3) + (dock.looks.shelf.line_height ?? 1))
+        })
+    }
     // Settle related bindings once per event-loop turn, including during continuous resizing.
     function sendReflectedShelf() {
         if (reflectionBridge.running) reflectionBridge.write(dock.reflectedShelf + "\n")
@@ -1051,21 +1053,57 @@ PanelWindow {
     // Windows keep clear of the resting dock only, and during a resize by
     // hand they keep the height from its start.
     readonly property real restingHeight: base + tileSize + looks.headroom
+    // Travel far enough to clear shelfHeight (which can exceed restingHeight
+    // by 1-2px due to borders/padding) and any subpixel rounding so zero pixels
+    // peek above the screen edge when sunk.
+    readonly property real hideDistance: Math.ceil(Math.max(restingHeight, shelfHeight)) + 2
     property real heldRestingHeight: 0
     exclusiveZone: hidesItself ? 0 : (draggedIconSize > 0 ? heldRestingHeight : restingHeight)
 
     // --- Hiding ----------------------------------------------------------------------
-    // With [dock] autohide the dock sinks below the screen's edge until the pointer
-    // reaches it; waits and motion are the theme's [animation.dock_hide].
+    property bool switchingScreen: false
+    property bool wasFullscreen: false
+    property bool fullscreenTransitioning: false
+    onFullscreenApplicationChanged: {
+        wasFullscreen = !fullscreenApplication
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
+            return
+        }
+        // keptInView has not re-evaluated yet inside this handler in Qt 6, so
+        // mark the transition so onKeptInViewChanged acts immediately instead
+        // of starting comingOrGoing (hide_delay_ms).
+        fullscreenTransitioning = true
+        Qt.callLater(() => {
+            dock.fullscreenTransitioning = false
+            if (!dockDesktops.swipeActive && !dock.holdingSwipeTarget) {
+                comingOrGoing.stop()
+                dock.inView = dock.keptInView
+            }
+        })
+    }
+    // With [dock] autohide or a fullscreen window, the dock sinks below the
+    // screen's edge until the pointer reaches it; waits and motion are the
+    // theme's [animation.dock_hide].
 
     readonly property bool hidesItself: choices.value("dock", "autohide") ?? false
     readonly property var hideMotion: (settings.theme.animation ?? ({})).dock_hide ?? ({})
     // What keeps the dock in view: the pointer, a menu or folder, a drag, a
     // resize, or the shell raising it.
-    readonly property bool keptInView: !hidesItself || pointerInside || atScreenEdge.hovered
-        || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised
+    readonly property bool keptInView: !switchingScreen && ((!hidesItself && !fullscreenApplication)
+        || pointerInside || atScreenEdge.hovered || edgeMouse.containsMouse
+        || menuIndex >= 0 || folderIndex >= 0 || dragged !== null || draggedIconSize > 0 || raised)
     property bool inView: true
     onKeptInViewChanged: {
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget) {
+            return
+        }
+        if (switchingScreen || wasFullscreen || fullscreenTransitioning) {
+            wasFullscreen = false
+            fullscreenTransitioning = false
+            comingOrGoing.stop()
+            dock.inView = dock.keptInView
+            return
+        }
         comingOrGoing.interval = keptInView ? (hideMotion.show_delay_ms ?? 0) : (hideMotion.hide_delay_ms ?? 0)
         comingOrGoing.restart()
     }
@@ -1073,12 +1111,106 @@ PanelWindow {
         id: comingOrGoing
         onTriggered: dock.inView = dock.keptInView
     }
-    // 0 in view, 1 out of sight.
-    property real sunk: inView ? 0 : 1
-    Behavior on sunk {
-        NumberAnimation {
-            duration: dock.hideMotion.duration_ms ?? 0
-            easing.type: ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
+    Desktops {
+        id: dockDesktops
+        screenName: dock.screen?.name ?? ""
+    }
+
+    // 0 in view, 1 out of sight. Driven imperatively (never via a toggled
+    // Behavior binding) so it always starts from the exact current position
+    // and can never jump or pop up/down at the end of a swipe.
+    property real sunk: 0
+    property bool holdingSwipeTarget: false
+    property real swipeStartSunk: -1
+    property double swipeStartMs: 0
+    Timer {
+        id: postSwipeHold
+        interval: 600
+        onTriggered: {
+            dock.holdingSwipeTarget = false
+            comingOrGoing.stop()
+            dock.inView = dock.keptInView
+            dock.animateSunkTo(dock.inView ? 0.0 : 1.0, false)
+        }
+    }
+    NumberAnimation {
+        id: sunkAnim
+        target: dock
+        property: "sunk"
+        easing.type: Easing.OutCubic
+    }
+    function animateSunkTo(target, fromSwipe) {
+        if (Math.abs(dock.sunk - target) < 0.002) {
+            sunkAnim.stop()
+            dock.sunk = target
+            return
+        }
+        sunkAnim.stop()
+        sunkAnim.from = dock.sunk
+        sunkAnim.to = target
+        sunkAnim.duration = fromSwipe
+            ? Math.max(dock.hideMotion.duration_ms ?? 220, 260)
+            : ((dock.fullscreenApplication || dock.wasFullscreen)
+                ? Math.max(dock.hideMotion.duration_ms ?? 220, 380)
+                : (dock.hideMotion.duration_ms ?? 220))
+        sunkAnim.easing.type = (fromSwipe || dock.fullscreenApplication || dock.wasFullscreen)
+            ? Easing.OutCubic
+            : ThemeValues.easing(dock.hideMotion.curve ?? "ease-in-out")
+        sunkAnim.start()
+    }
+    onInViewChanged: {
+        if (dockDesktops.swipeActive || dock.holdingSwipeTarget)
+            return
+        dock.animateSunkTo(inView ? 0.0 : 1.0, false)
+    }
+    Connections {
+        target: dockDesktops
+        function onSwipeChanged() {
+            if (dockDesktops.swipeActive) {
+                if (dock.swipeStartSunk < 0) {
+                    dock.swipeStartSunk = dockDesktops.swipeDockSunk >= 0.5 ? 1.0 : 0.0
+                    dock.swipeStartMs = Date.now()
+                }
+                sunkAnim.stop()
+                postSwipeHold.stop()
+                comingOrGoing.stop()
+                dock.holdingSwipeTarget = false
+                dock.sunk = dockDesktops.swipeDockSunk
+            } else if (dockDesktops.swipeDockSunk >= 0.0) {
+                const elapsed = Date.now() - dock.swipeStartMs
+                const start = dock.swipeStartSunk >= 0 ? dock.swipeStartSunk : (dock.sunk >= 0.5 ? 1.0 : 0.0)
+                const delta = dockDesktops.swipeDockSunk - start
+                // Quick flick (< 220ms with noticeable travel) follows swipe direction
+                // instead of snapping back when travel < 35%.
+                let target
+                if (elapsed < 220 && Math.abs(delta) > 0.06) {
+                    target = delta > 0 ? 1.0 : 0.0
+                } else {
+                    target = dockDesktops.swipeDockSunk >= 0.35 ? 1.0 : 0.0
+                }
+                dock.swipeStartSunk = -1
+                dock.holdingSwipeTarget = true
+                dock.inView = (target < 0.5)
+                dock.animateSunkTo(target, true)
+                postSwipeHold.restart()
+            }
+        }
+        function onChanged() {
+            // As soon as the compositor reports the new workspace's real
+            // fullscreen state, reconcile only if our current target differs
+            // from it (comparing against dock.sunk would restart an animation
+            // that is already heading to realTarget mid-flight).
+            if (!dockDesktops.swipeActive && dock.holdingSwipeTarget) {
+                const realTarget = dockDesktops.currentHasFullscreen ? 1.0 : 0.0
+                const currentTarget = dock.inView ? 0.0 : 1.0
+                if (Math.abs(currentTarget - realTarget) > 0.05) {
+                    postSwipeHold.stop()
+                    dock.holdingSwipeTarget = false
+                    comingOrGoing.stop()
+                    dock.inView = (realTarget < 0.5)
+                    dock.animateSunkTo(realTarget, true)
+                }
+            }
         }
     }
     // The contents move down, not the window: moving the window by a negative
@@ -1086,28 +1218,51 @@ PanelWindow {
     Binding {
         target: dock.contentItem
         property: "y"
-        value: dock.sunk * dock.restingHeight
+        value: dock.sunk * dock.hideDistance
     }
 
     Item {
         id: screenEdge
-        readonly property real rows: 2
+        readonly property real rows: 4
         width: parent.width
         height: rows
-        y: parent.height - dock.sunk * dock.restingHeight - rows
+        y: parent.height - dock.sunk * dock.hideDistance - rows
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+        }
 
         HoverHandler {
             id: atScreenEdge
+        }
+        MouseArea {
+            id: edgeMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
         }
     }
 
     // The window spans the screen's width but is clear; only the shelf and icons
     // take the pointer, so whatever is behind the room above stays in reach.
     color: "transparent"
-    // A sunk dock takes the pointer only on the screen's last rows.
-    mask: Region {
-        item: dock.sunk > 0 ? screenEdge : pointerArea
+    // A sunk dock takes the pointer only on the screen's last rows. Once it
+    // starts rising, combine pointerArea with screenEdge so triggering from a
+    // bottom corner stays alive and moving up onto an icon never slips off.
+    Region {
+        id: edgeMask
+        item: screenEdge
     }
+    Region {
+        id: activeMask
+        item: pointerArea
+        Region {
+            item: screenEdge
+            intersection: Intersection.Combine
+        }
+    }
+    mask: (!dock.inView && dock.sunk >= 0.99) ? edgeMask : activeMask
 
     // The pointer's x in window coordinates, not the watching item's: that item
     // moves with the shelf's end as icons grow.
@@ -1224,13 +1379,13 @@ PanelWindow {
         WlrLayershell.layer: WlrLayer.Overlay
         color: "transparent"
         mask: Region {}
-        // With the dock: under a fullscreen window, unless the dock is raised above it.
-        visible: dock.visible && dock.windowReflections && dock.inOverlay && glassKeepShown.canShow
+        // Hidden while a fullscreen window fills the screen and the dock is sunk.
+        visible: dock.visible && dock.windowReflections && dock.inOverlay && (!dock.fullscreenApplication || dock.sunk < 1) && glassKeepShown.canShow
         KeepShown { id: glassKeepShown; target: glassWindow }
         Binding {
             target: glassWindow.contentItem
             property: "y"
-            value: dock.sunk * dock.restingHeight
+            value: dock.sunk * dock.hideDistance
         }
         Repeater {
             model: placeModel
@@ -1517,7 +1672,14 @@ PanelWindow {
                 ? dock.largestIconSize : 0
             restingIconSize: dock.tileSize - 2 * dock.tileMargin
             maxIconSize: dock.magnifies ? dock.largestIconSize : 0
-            name: place.isTrash ? (dock.config.trash_label ?? "") : (custom?.name ?? "")
+            name: {
+                if (place.isTrash) return dock.config.trash_label ?? ""
+                if (custom !== null) return custom.name ?? ""
+                const names = dock.settings.theme.apps?.names ?? ({})
+                const id = place.entry?.id ?? ""
+                if (id !== "" && names[id] !== undefined) return names[id]
+                return ""
+            }
             command: place.isTrash ? (dock.config.trash_command ?? []) : (custom?.command ?? [])
             shellAction: custom?.shell ?? ""
             onShellActionWanted: action => dock.shell?.run(action)
@@ -1870,6 +2032,8 @@ PanelWindow {
         entries: folders.listedEntries
         openLabel: folders.openWholeLabel(folders.listedFolder)
         moreLabel: dock.words.more_in_file_manager ?? "%1 more"
+        sharedIcons: themeIcons
+        resolveDragPath: file => folders.dragPathOf(folders.listedFolder, file)
         folderPath: (folders.listedFolder !== null && !folders.isProgramFolder(folders.listedFolder)
                      && (folders.listedFolder?.folder ?? "") !== "")
             ? folders.expandedPath(folders.listedFolder.folder) : ""

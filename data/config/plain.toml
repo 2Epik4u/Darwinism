@@ -17,7 +17,7 @@ fullscreen_spaces = true
 
 # A window dragged to a side takes that half, to a corner that quarter, to
 # the top the whole screen. The distances are in pixels from the edge.
-snap_to_edges = true
+snap_to_edges = false
 snap_distance = 12
 snap_corner_distance = 60
 # Held, lets a window be moved (main button) or resized (secondary button)
@@ -509,13 +509,13 @@ more = "More…"
 # and where it finds apps: the repositories of this GitHub organisation that
 # carry this topic (docs/app-store.md says how to publish one).
 name = "App Store"
-organisation = "Darwinism"
-topic = "darwinism-app"
+organisation = "Mavernix"
+topic = "mavernix-app"
 # The organisation's repository whose releases offer extensions; empty for none.
-extensions_repository = "darwinism-extensions"
+extensions_repository = "mavernix-extensions"
 # The organisation's repository whose releases offer more apps, one folder each
 # in a single repository; empty for none (docs/app-store.md).
-apps_repository = "darwinism-apps"
+apps_repository = "mavernix-apps"
 
 # A fact can be fixed here instead of asked of the machine:
 # [about.values]

@@ -13,6 +13,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickImageProvider>
+#include <QQuickWindow>
 
 #include <cstdio>
 #include <cstdlib>
@@ -72,14 +73,16 @@ int main(int argc, char** argv)
     QGuiApplication app(argc, argv);
     // The dock and the panel recognise the window by its desktop entry.
     QGuiApplication::setDesktopFileName(QStringLiteral("darwinism-app-store"));
+    // Enable an alpha buffer so the Mojave sidebar can show compositor vibrancy blur.
+    QQuickWindow::setDefaultAlphaBuffer(true);
 
     const QVariantMap settings = read_settings();
     const QVariantMap wishes =
         settings.value(QStringLiteral("config")).toMap().value(QStringLiteral("app_store")).toMap();
-    Store store(wishes.value(QStringLiteral("organisation"), QStringLiteral("Darwinism")).toString(),
-        wishes.value(QStringLiteral("topic"), QStringLiteral("darwinism-app")).toString(),
-        wishes.value(QStringLiteral("extensions_repository"), QStringLiteral("darwinism-extensions")).toString(),
-        wishes.value(QStringLiteral("apps_repository"), QStringLiteral("darwinism-apps")).toString());
+    Store store(wishes.value(QStringLiteral("organisation"), QStringLiteral("Mavernix")).toString(),
+        wishes.value(QStringLiteral("topic"), QStringLiteral("mavernix-app")).toString(),
+        wishes.value(QStringLiteral("extensions_repository"), QStringLiteral("mavernix-extensions")).toString(),
+        wishes.value(QStringLiteral("apps_repository"), QStringLiteral("mavernix-apps")).toString());
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(QStringLiteral("theme-icon"), new ThemeIconProvider);

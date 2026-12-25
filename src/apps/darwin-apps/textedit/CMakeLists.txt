@@ -6,8 +6,7 @@ add_executable(darwinism-textedit
     src/TextEdit.cpp
     src/Panels.cpp
     src/Ruler.cpp
-    src/Formats.cpp
-    data/art.qrc)
+    src/Formats.cpp)
 target_link_libraries(darwinism-textedit PRIVATE Qt6::PrintSupport)
 if(TARGET Qt6::GuiPrivate)
     target_link_libraries(darwinism-textedit PRIVATE Qt6::GuiPrivate)

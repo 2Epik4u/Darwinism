@@ -128,7 +128,31 @@ def main(arguments):
     include_system = "--system" in arguments
     args = [arg for arg in arguments if arg != "--system"]
     command, *rest = args or [""]
-    if command == "catalog" and len(rest) in (2, 3, 4):
+    if command == "update_all":
+        last_report = 0.0
+
+        def on_progress(step, fraction):
+            nonlocal last_report
+            now = time.monotonic()
+            if step != "downloading" or now - last_report >= PROGRESS_INTERVAL_SECONDS:
+                report("progress", step=step, fraction=round(min(fraction, 1.0), 3))
+                last_report = now
+
+        pkg_sources.update_all_system(rest, on_progress)
+        report("done")
+    elif command == "update" and len(rest) == 1:
+        last_report = 0.0
+
+        def on_progress(step, fraction):
+            nonlocal last_report
+            now = time.monotonic()
+            if step != "downloading" or now - last_report >= PROGRESS_INTERVAL_SECONDS:
+                report("progress", step=step, fraction=round(min(fraction, 1.0), 3))
+                last_report = now
+
+        pkg_sources.update_system_package(rest[0], on_progress)
+        report("done")
+    elif command == "catalog" and len(rest) in (2, 3, 4):
         # Without GitHub (offline, or past its limit) the installed apps still
         # show, so they can be opened and removed.
         try:

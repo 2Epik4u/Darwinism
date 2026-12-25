@@ -428,6 +428,9 @@ PanelWindow {
     // -1 for none.
     property int draggedId: -1
     property point dragOffset: Qt.point(0, 0)
+    property point dragCursor: Qt.point(0, 0)
+    property point dragAnchor: Qt.point(0, 0)
+    property real dragStartY: 0
     property int dragTarget: -1
     property bool dragInStrip: false
     property int draggedSpace: -1
@@ -1061,13 +1064,60 @@ PanelWindow {
                 || (ApplicationName.of(ApplicationEntry.of(DesktopEntries, modelData.appId), overview.userChoices)
                     ?? modelData.appId)
             readonly property real startScale: place.width > 0 ? modelData.width / place.width : 1
-            x: overview.between(modelData.x, place.x) + (dragged ? overview.dragOffset.x : 0)
-            y: overview.between(modelData.y, place.y) + (dragged ? overview.dragOffset.y : 0)
+            readonly property real stripScale: overview.baseStripScale * overview.stripFit
+            // Exact size this window has inside a Space preview thumbnail in the strip.
+            readonly property real thumbScale: place.width > 0
+                ? Math.max(0.05, Math.min(1.0, (modelData.width * stripScale) / place.width))
+                : stripScale
+            readonly property real grabScale: Math.min(1.0, Math.max(thumbScale, 0.92))
+            readonly property real dragProgress: {
+                if (!dragged) {
+                    return 0
+                }
+                const targetY = (overview.stripLooks.top ?? 22) + overview.stripPictureHeight / 2
+                const startY = Math.max(targetY + 1, overview.dragStartY)
+                return Math.max(0, Math.min(1, (startY - overview.dragCursor.y) / (startY - targetY)))
+            }
+            readonly property real targetScale: dragged
+                ? (overview.isSeaLion ? (grabScale + (thumbScale - grabScale) * dragProgress) : thumbScale)
+                : overview.between(startScale, 1)
+            property real shownDragScale: 1
+            NumberAnimation {
+                id: dragScaleAnim
+                target: windowItem
+                property: "shownDragScale"
+                easing.type: Easing.OutCubic
+            }
+            onDraggedChanged: {
+                dragScaleAnim.stop()
+                if (dragged) {
+                    shownDragScale = 1
+                    dragScaleAnim.from = 1
+                    dragScaleAnim.to = overview.isSeaLion ? grabScale : thumbScale
+                    dragScaleAnim.duration = overview.isSeaLion ? 75 : 220
+                    dragScaleAnim.start()
+                }
+            }
+            onTargetScaleChanged: {
+                if (dragged && overview.isSeaLion) {
+                    dragScaleAnim.stop()
+                    dragScaleAnim.from = shownDragScale
+                    dragScaleAnim.to = grabScale + (thumbScale - grabScale) * dragProgress
+                    dragScaleAnim.duration = 75
+                    dragScaleAnim.start()
+                }
+            }
+            x: dragged
+                ? overview.dragCursor.x - overview.dragAnchor.x * shownDragScale
+                : overview.between(modelData.x, place.x)
+            y: dragged
+                ? overview.dragCursor.y - overview.dragAnchor.y * shownDragScale
+                : overview.between(modelData.y, place.y)
             width: place.width
             height: place.height
             transformOrigin: Item.TopLeft
-            scale: overview.between(startScale, 1)
-            z: dragged ? 2 : (hovered ? 1 : 0)
+            scale: dragged ? shownDragScale : targetScale
+            z: dragged ? 10 : (hovered ? 1 : 0)
 
             Fill {
                 readonly property real reach: overview.looks.selection_reach ?? 4
@@ -1094,15 +1144,21 @@ PanelWindow {
                         overview.hoveredId = -1
                     }
                 }
-                // Movement beyond this makes a press a drag.
-                readonly property real dragStart: 8
+                // Scale-drag starts on the first pixel moved (post-Yosemite behavior);
+                // a tiny release outside the strip still activates the window.
+                readonly property real dragStart: 1
+                readonly property real clickSlop: 4
                 // In screen coordinates, since the item itself moves with the drag.
                 property point pressedAt: Qt.point(0, 0)
+                property point pressedLocal: Qt.point(0, 0)
                 property bool wasDragged: false
+                property real maxMoved: 0
 
                 onPressed: mouse => {
                     pressedAt = mapToItem(null, mouse.x, mouse.y)
+                    pressedLocal = Qt.point(mouse.x, mouse.y)
                     wasDragged = false
+                    maxMoved = 0
                 }
                 onPositionChanged: mouse => {
                     if (!pressed) {
@@ -1110,29 +1166,41 @@ PanelWindow {
                     }
                     const now = mapToItem(null, mouse.x, mouse.y)
                     const moved = Qt.point(now.x - pressedAt.x, now.y - pressedAt.y)
-                    if (!wasDragged && Math.hypot(moved.x, moved.y) < dragStart) {
+                    const dist = Math.hypot(moved.x, moved.y)
+                    if (dist > maxMoved) {
+                        maxMoved = dist
+                    }
+                    if (!wasDragged && dist < dragStart) {
                         return
+                    }
+                    if (!wasDragged) {
+                        overview.dragStartY = pressedAt.y
+                        overview.dragAnchor = pressedLocal
                     }
                     wasDragged = true
                     overview.draggedId = windowItem.modelData.id
+                    overview.dragCursor = now
                     overview.dragOffset = moved
-                    overview.dragInStrip = now.y <= overview.stripExpandedHeight
+                    overview.dragInStrip = now.y <= overview.stripExpandedHeight + 120 || moved.y < -12
                     overview.dragTarget = overview.desktopPictureAt(now.x, now.y)
                 }
                 onReleased: {
+                    const shouldChoose = !wasDragged || (overview.dragTarget === -1 && maxMoved < clickSlop)
                     if (wasDragged && overview.dragTarget !== -1) {
                         overview.sendToDesktop(windowItem.modelData, overview.dragTarget)
                     }
                     overview.draggedId = -1
                     overview.dragOffset = Qt.point(0, 0)
+                    overview.dragCursor = Qt.point(0, 0)
+                    overview.dragAnchor = Qt.point(0, 0)
+                    overview.dragStartY = 0
                     overview.dragInStrip = false
                     overview.dragTarget = -1
-                }
-                onClicked: {
-                    if (!wasDragged) {
+                    if (shouldChoose) {
                         overview.choose(windowItem.modelData.id)
                     }
                 }
+                onClicked: {}
             }
             // Under the pointer, a button on the corner closes the window
             // without going to it first.

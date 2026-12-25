@@ -24,6 +24,7 @@ import argparse
 import base64
 import configparser
 import io
+import os
 import re
 import shutil
 import sys
@@ -549,6 +550,7 @@ def write_kvantum_theme(theme, theme_directory, output_directory):
         settings["%General"]["check_size"] = str(box[0])
 
     settings.setdefault("%General", {})["iconless_pushbutton"] = "true"
+    settings["%General"]["transient_scrollbar"] = "true" if _scroll_bars_when_scrolling() else "false"
 
     kvantum_directory = output_directory / "share" / "themes" / APP_THEME_NAME / "Kvantum"
     kvantum_directory.mkdir(parents=True, exist_ok=True)
@@ -1064,6 +1066,21 @@ def write_kde_settings(theme, output_directory):
     (settings_directory / "kdeglobals").write_text("\n".join(lines))
 
 
+def _scroll_bars_when_scrolling():
+    """Returns True when user chose auto-hiding overlay scrollbars (default)."""
+    cfg_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    plain_json = Path(cfg_home) / "darwinism" / "plain.json"
+    if plain_json.is_file():
+        try:
+            import json
+            data = json.loads(plain_json.read_text())
+            mode = data.get("interface", {}).get("scroll_bars", "when_scrolling")
+            return mode != "always"
+        except (OSError, ValueError):
+            pass
+    return True
+
+
 def write_gtk_settings(theme, output_directory):
     """Writes GTK's settings.ini (read from every XDG config dir).
 
@@ -1086,12 +1103,46 @@ def write_gtk_settings(theme, output_directory):
     if theme["controls"].get("dark", False):
         # Editors and terminals pick their own colours from this.
         lines.append("gtk-application-prefer-dark-theme=true")
+    lines.append(f"gtk-overlay-scrolling={'1' if _scroll_bars_when_scrolling() else '0'}")
     if len(lines) == 1:
         return
     for version in GTK_BASE_IMPORT:
         settings_directory = output_directory / "xdg" / version
         settings_directory.mkdir(parents=True, exist_ok=True)
         (settings_directory / "settings.ini").write_text("\n".join(lines) + "\n")
+
+    write_fontconfig_isolation(theme, output_directory)
+
+
+def write_fontconfig_isolation(theme, output_directory):
+    """Prevents inactive macOS theme fonts (e.g. sea-lion's LucidaGrande.ttc)
+    from colliding with the active theme's 'System Font' family (SFNSText/SFNSDisplay)."""
+    fonts_root = Path(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")) / "fonts"
+    theme_name = str(theme.get("theme", {}).get("name", "")).lower()
+    active_family = ""
+    if "mojave" in theme_name:
+        active_family = "mojave"
+    elif "sea lion" in theme_name or "sea-lion" in theme_name or "mavericks" in theme_name:
+        active_family = "sea-lion"
+    reject_dirs = [fonts_root / name for name in ("mojave", "sea-lion") if name != active_family]
+    if active_family == "mojave":
+        reject_dirs.append(fonts_root / "lucida-grande")
+    globs = "\n".join(f"      <glob>{d}/*</glob>" for d in reject_dirs if d.exists())
+    if not globs:
+        return
+    conf = f"""<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <selectfont>
+    <rejectfont>
+{globs}
+    </rejectfont>
+  </selectfont>
+</fontconfig>
+"""
+    conf_dir = output_directory / "xdg" / "fontconfig" / "conf.d"
+    conf_dir.mkdir(parents=True, exist_ok=True)
+    (conf_dir / "99-darwinism-fonts.conf").write_text(conf)
 
 
 def write_gtk_themes(theme, theme_directory, output_directory):

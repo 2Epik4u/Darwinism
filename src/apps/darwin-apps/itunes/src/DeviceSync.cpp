@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QSet>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QTemporaryDir>
@@ -1929,6 +1930,7 @@ void DeviceManager::startSync(const QString &deviceId,
                     root.insert(QStringLiteral("version"), 1);
                     root.insert(QStringLiteral("source"), QStringLiteral("Darwinism iTunes"));
                     root.insert(QStringLiteral("mimport"), stageForMImport);
+                    root.insert(QStringLiteral("prune"), pruneMissing);
                     root.insert(QStringLiteral("tracks"), manifestTracks);
                     const QString manifestPath = baseDir + QStringLiteral("/darwinism-sync-manifest.json");
                     afcUploadBytes(afc, QJsonDocument(root).toJson(QJsonDocument::Indented), manifestPath);
@@ -2069,7 +2071,10 @@ DevicePage::DevicePage(QWidget *parent)
     m_transcode->setChecked(true);
     opts->addRow(QString(), m_transcode);
     m_pruneMissing = new QCheckBox(tr("Remove songs on iPod that are not in the sync selection"));
-    m_pruneMissing->setChecked(false);
+    m_pruneMissing->setChecked(QSettings().value(QStringLiteral("DeviceSync/PruneMissing"), true).toBool());
+    connect(m_pruneMissing, &QCheckBox::toggled, this, [](bool on) {
+        QSettings().setValue(QStringLiteral("DeviceSync/PruneMissing"), on);
+    });
     opts->addRow(QString(), m_pruneMissing);
     root->addWidget(optsBox);
 
@@ -2170,7 +2175,9 @@ void DevicePage::reloadDevice()
     const bool isIOS = d.kind == IDeviceInfo::IOS;
     m_mimportMode->setVisible(isIOS);
     m_targetApp->setVisible(isIOS);
-    m_pruneMissing->setVisible(d.kind == IDeviceInfo::ClassicIPod);
+    m_pruneMissing->setVisible(d.kind == IDeviceInfo::ClassicIPod || isIOS);
+    m_pruneMissing->setText(isIOS ? tr("Remove songs on iPhone that are not in the sync selection")
+                                  : tr("Remove songs on iPod that are not in the sync selection"));
     m_restoreBtn->setVisible(d.kind == IDeviceInfo::ClassicIPod);
     m_restoreBtn->setEnabled(d.kind == IDeviceInfo::ClassicIPod &&
                              !DeviceManager::instance().latestIPodBackup(d.mountPath).isEmpty());

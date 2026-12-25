@@ -8,6 +8,8 @@
 #import <Foundation/Foundation.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import <UIKit/UIKit.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 #include <notify.h>
 
 static NSString *const kManifestPath = @"/var/mobile/Media/DarwinismSync/Music/darwinism-sync-manifest.json";
@@ -39,12 +41,13 @@ static NSSet<NSString *> *existingKeys(void) {
     return keys;
 }
 
-static void writeStatus(NSInteger total, NSInteger done, NSInteger imported, NSInteger skipped, NSString *current, BOOL finished) {
+static void writeStatus(NSInteger total, NSInteger done, NSInteger imported, NSInteger skipped, NSInteger removed, NSString *current, BOOL finished) {
     NSDictionary *dict = @{
         @"total": @(total),
         @"done": @(done),
         @"imported": @(imported),
         @"skipped": @(skipped),
+        @"removed": @(removed),
         @"current": current ?: @"",
         @"finished": @(finished),
     };
@@ -54,14 +57,88 @@ static void writeStatus(NSInteger total, NSInteger done, NSInteger imported, NSI
     }
 }
 
+static NSInteger pruneMissingTracks(NSArray<NSDictionary *> *wantedTracks) {
+    NSMutableSet<NSString *> *wantedKeys = [NSMutableSet set];
+    for (NSDictionary *t in wantedTracks) {
+        NSString *title = t[@"title"] ?: @"Unknown";
+        NSString *artist = t[@"artist"] ?: @"Unknown";
+        NSString *album = t[@"album"] ?: @"";
+        [wantedKeys addObject:normalizeKey(title, artist, album)];
+    }
+
+    NSMutableArray<MPMediaItem *> *toDeleteItems = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *toDeletePids = [NSMutableArray array];
+    @try {
+        MPMediaQuery *q = [MPMediaQuery songsQuery];
+        for (MPMediaItem *it in q.items) {
+            NSString *t = [it valueForProperty:MPMediaItemPropertyTitle];
+            NSString *a = [it valueForProperty:MPMediaItemPropertyArtist];
+            NSString *al = [it valueForProperty:MPMediaItemPropertyAlbumTitle];
+            if (![wantedKeys containsObject:normalizeKey(t, a, al)]) {
+                [toDeleteItems addObject:it];
+                [toDeletePids addObject:@(it.persistentID)];
+            }
+        }
+    } @catch (NSException *ex) {
+        (void)ex;
+        return 0;
+    }
+
+    if (toDeletePids.count == 0) {
+        return 0;
+    }
+
+    NSInteger removed = 0;
+    @try {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+        Class libCls = NSClassFromString(@"ML3MusicLibrary");
+        if (libCls) {
+            SEL sharedSel = NSSelectorFromString(@"autoupdatingSharedLibrary");
+            id lib = [libCls respondsToSelector:sharedSel] ? [libCls performSelector:sharedSel] : nil;
+            SEL delSel = NSSelectorFromString(@"deleteTracksWithPersistentIDs:");
+            if (lib && [lib respondsToSelector:delSel]) {
+                BOOL (*delFn)(id, SEL, id) = (BOOL (*)(id, SEL, id))objc_msgSend;
+                if (delFn(lib, delSel, toDeletePids)) {
+                    removed = toDeletePids.count;
+                }
+            }
+        }
+        if (removed == 0) {
+            MPMediaLibrary *mpLib = [MPMediaLibrary defaultMediaLibrary];
+            SEL remSel = NSSelectorFromString(@"removeItems:completionBlock:");
+            if ([mpLib respondsToSelector:remSel]) {
+                void (*fn)(id, SEL, id, void (^)(BOOL, NSError *)) = (void (*)(id, SEL, id, void (^)(BOOL, NSError *)))objc_msgSend;
+                fn(mpLib, remSel, toDeleteItems, ^(BOOL ok, NSError *err) {
+                    (void)ok;
+                    (void)err;
+                });
+                removed = toDeleteItems.count;
+            } else {
+                SEL removeSel = NSSelectorFromString(@"removeItems:");
+                if ([mpLib respondsToSelector:removeSel]) {
+                    void (*remFn)(id, SEL, id) = (void (*)(id, SEL, id))objc_msgSend;
+                    remFn(mpLib, removeSel, toDeleteItems);
+                    removed = toDeleteItems.count;
+                }
+            }
+        }
+#pragma clang diagnostic pop
+    } @catch (NSException *ex) {
+        (void)ex;
+    }
+    return removed;
+}
+
 static void importNext(NSArray<NSDictionary *> *queue,
                        NSUInteger index,
                        NSInteger imported,
                        NSInteger skipped,
+                       NSInteger removed,
                        NSSet<NSString *> *existing,
                        NSString *baseDir) {
     if (index >= queue.count) {
-        writeStatus(queue.count, queue.count, imported, skipped, @"", YES);
+        writeStatus(queue.count, queue.count, imported, skipped, removed, @"", YES);
         gImporting = NO;
         return;
     }
@@ -75,21 +152,21 @@ static void importNext(NSArray<NSDictionary *> *queue,
 
     if (![[NSFileManager defaultManager] fileExistsAtPath:fullPath] ||
         [existing containsObject:normalizeKey(title, artist, album)]) {
-        writeStatus(queue.count, index + 1, imported, skipped + 1, title, NO);
+        writeStatus(queue.count, index + 1, imported, skipped + 1, removed, title, NO);
         dispatch_async(dispatch_get_main_queue(), ^{
-            importNext(queue, index + 1, imported, skipped + 1, existing, baseDir);
+            importNext(queue, index + 1, imported, skipped + 1, removed, existing, baseDir);
         });
         return;
     }
 
     Class cls = NSClassFromString(@"MImportEditTagListController");
     if (!cls) {
-        writeStatus(queue.count, index, imported, skipped, @"MImportEditTagListController not found", YES);
+        writeStatus(queue.count, index, imported, skipped, removed, @"MImportEditTagListController not found", YES);
         gImporting = NO;
         return;
     }
 
-    writeStatus(queue.count, index, imported, skipped, [NSString stringWithFormat:@"%@ - %@", artist, title], NO);
+    writeStatus(queue.count, index, imported, skipped, removed, [NSString stringWithFormat:@"%@ - %@", artist, title], NO);
     NSURL *fileURL = [NSURL fileURLWithPath:fullPath];
     BOOL didImport = NO;
     @try {
@@ -182,10 +259,10 @@ static void importNext(NSArray<NSDictionary *> *queue,
 
     NSInteger nextImp = imported + (didImport ? 1 : 0);
     NSInteger nextSkip = skipped + (didImport ? 0 : 1);
-    writeStatus(queue.count, index + 1, nextImp, nextSkip, title, NO);
+    writeStatus(queue.count, index + 1, nextImp, nextSkip, removed, title, NO);
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.55 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        importNext(queue, index + 1, nextImp, nextSkip, existing, baseDir);
+        importNext(queue, index + 1, nextImp, nextSkip, removed, existing, baseDir);
     });
 }
 
@@ -203,10 +280,14 @@ static void startManifestImport(void) {
         return;
 
     gImporting = YES;
+    NSInteger removed = 0;
+    if ([root[@"prune"] boolValue]) {
+        removed = pruneMissingTracks(tracks);
+    }
     NSString *baseDir = [kManifestPath stringByDeletingLastPathComponent];
     NSSet<NSString *> *existing = existingKeys();
-    writeStatus(tracks.count, 0, 0, 0, @"Starting…", NO);
-    importNext(tracks, 0, 0, 0, existing, baseDir);
+    writeStatus(tracks.count, 0, 0, 0, removed, @"Starting…", NO);
+    importNext(tracks, 0, 0, 0, removed, existing, baseDir);
 }
 
 __attribute__((constructor))

@@ -472,7 +472,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent)
     tabs->setCurrent(0);
 }
 
-ViewOptions::ViewOptions(Mode mode, const QString &folderName, QWidget *parent)
+ViewOptions::ViewOptions(Mode mode, const QString &folderName, int sortColumn, int iconSize, QWidget *parent)
     : MacDialog(parent)
 {
     setAttribute(Qt::WA_DeleteOnClose);
@@ -480,18 +480,16 @@ ViewOptions::ViewOptions(Mode mode, const QString &folderName, QWidget *parent)
     setWindowTitle(folderName);
     auto *v = new QVBoxLayout(body());
     v->setContentsMargins(16, 10, 16, 14);
-    QSettings s;
 
     if (mode == Icons) {
         auto *f = new QFormLayout;
         auto *size = new QSlider(Qt::Horizontal, this);
         size->setRange(16, 256);
-        size->setValue(s.value(QStringLiteral("View/IconSize"), 64).toInt());
+        size->setValue(qBound(16, iconSize, 256));
         auto *label = new QLabel(tr("%1 × %1").arg(size->value()), this);
-        connect(size, &QSlider::valueChanged, this, [label](int px) {
+        connect(size, &QSlider::valueChanged, this, [this, label](int px) {
             label->setText(tr("%1 × %1").arg(px));
-            QSettings().setValue(QStringLiteral("View/IconSize"), px);
-            PrefsNotifier::instance().notify();
+            emit iconSizeChanged(px);
         });
         f->addRow(tr("Icon size:"), label);
         f->addRow(size);
@@ -512,13 +510,11 @@ ViewOptions::ViewOptions(Mode mode, const QString &folderName, QWidget *parent)
     const QPair<int, QString> cols[] = {{0, tr("Name")}, {2, tr("Kind")}, {3, tr("Date Modified")}, {1, tr("Size")}};
     for (const auto &c : cols)
         sort->addItem(c.second, c.first);
-    sort->setCurrentIndex(sort->findData(s.value(QStringLiteral("View/SortColumn"), 0)));
-    connect(sort, QOverload<int>::of(&QComboBox::activated), this, [sort](int i) {
+    const int sortIdx = sort->findData(sortColumn);
+    sort->setCurrentIndex(sortIdx >= 0 ? sortIdx : 0);
+    connect(sort, QOverload<int>::of(&QComboBox::activated), this, [this, sort](int i) {
         const int col = sort->itemData(i).toInt();
-        QSettings st;
-        st.setValue(QStringLiteral("View/SortColumn"), col);
-        st.setValue(QStringLiteral("View/SortOrder"), int(col == 3 || col == 1 ? Qt::DescendingOrder : Qt::AscendingOrder));
-        PrefsNotifier::instance().notify();
+        emit sortChanged(col, col == 3 || col == 1 ? Qt::DescendingOrder : Qt::AscendingOrder);
     });
     f->addRow(tr("Sort by:"), sort);
     v->addLayout(f);
@@ -537,6 +533,9 @@ ViewOptions::ViewOptions(Mode mode, const QString &folderName, QWidget *parent)
     v->addWidget(settingBox(tr("Keep folders on top"), QStringLiteral("View/FoldersFirst"), false, this));
     v->addWidget(settingBox(tr("Show hidden files"), QStringLiteral("View/ShowHidden"), false, this));
     v->addStretch(1);
+    auto *defaultsBtn = new AquaButton(tr("Use as Defaults"), this);
+    connect(defaultsBtn, &QPushButton::clicked, this, [this] { emit useAsDefaultsRequested(); });
+    v->addWidget(defaultsBtn, 0, Qt::AlignHCenter);
     setMinimumWidth(240);
 }
 

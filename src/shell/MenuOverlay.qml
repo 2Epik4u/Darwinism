@@ -67,7 +67,7 @@ PanelWindow {
 
     // { kind: "fade" | "none", duration_ms, curve, blink_ms }
     readonly property var closeMotion: (settings.theme.animation ?? ({})).menu_close ?? ({})
-    readonly property bool fades: closeMotion.kind !== "none" || true
+    readonly property bool fades: closeMotion.kind !== "none"
     readonly property int fadeDurationMs: (closeMotion.duration_ms ?? 0) > 0 ? closeMotion.duration_ms : 200
     readonly property int blinkMs: (closeMotion.blink_ms ?? 0) > 0 ? closeMotion.blink_ms : 70
 
@@ -95,6 +95,8 @@ PanelWindow {
                 blinkingMenu.blinking = true
             }
             goingAway.start()
+        } else if (justChosen) {
+            blinkFinished()
         }
         justChosen = false
     }

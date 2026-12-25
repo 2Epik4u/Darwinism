@@ -30,7 +30,12 @@ class ViewOptions : public MacDialog {
     Q_OBJECT
 public:
     enum Mode { Icons, List, Columns, CoverFlow };
-    ViewOptions(Mode mode, const QString &folderName, QWidget *parent);
+    ViewOptions(Mode mode, const QString &folderName, int sortColumn, int iconSize, QWidget *parent);
+
+signals:
+    void sortChanged(int column, Qt::SortOrder order);
+    void iconSizeChanged(int px);
+    void useAsDefaultsRequested();
 };
 
 class ConnectDialog : public MacDialog {

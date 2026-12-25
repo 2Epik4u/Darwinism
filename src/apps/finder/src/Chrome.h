@@ -26,6 +26,7 @@ class SegButton : public QWidget {
 public:
     SegButton(const QVector<Glyph::Id> &glyphs, int segWidth, QWidget *parent = nullptr);
     void setExclusive(bool on) { m_exclusive = on; }
+    void setSeparated(bool on);
     void setChecked(int seg);
     int checked() const { return m_checked; }
     void setSegmentEnabled(int seg, bool on);
@@ -53,6 +54,7 @@ private:
     int m_checked = -1;
     int m_pressed = -1;
     bool m_exclusive = false;
+    bool m_separated = false;
     bool m_arrow = false;
     QPointer<QMenu> m_menu;
 };
@@ -87,6 +89,7 @@ class TitleToolbar : public QWidget {
 public:
     explicit TitleToolbar(QWidget *parent = nullptr);
     void setTitle(const QString &title, const QIcon &icon);
+    void setProxyPath(const QString &path);
     void setTabsVisible(bool visible);
     void setSystemTitleBar(bool system);
     void setSquareCorners(bool square);
@@ -102,6 +105,8 @@ signals:
     void minimizeClicked();
     void zoomClicked();
     void fullscreenClicked();
+    void titlePathMenuRequested(const QPoint &globalPos);
+    void toolbarContextMenuRequested(const QPoint &globalPos);
 
 protected:
     void paintEvent(QPaintEvent *e) override;
@@ -123,6 +128,9 @@ private:
 
     QString m_title;
     QIcon m_icon;
+    QString m_proxyPath;
+    QRect m_titleRect;
+    QRect m_iconRect;
     bool m_tabs = false;
     bool m_system = false;
     bool m_barHidden = false;
@@ -132,6 +140,7 @@ private:
     int m_pressedLight = -1;
     QPoint m_pressPos;
     bool m_dragArmed = false;
+    bool m_proxyDragArmed = false;
 };
 
 class TabBar : public QWidget {

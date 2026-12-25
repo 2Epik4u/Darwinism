@@ -35,6 +35,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileSystemModel>
@@ -45,6 +46,7 @@
 #include <QMenuBar>
 #include <QMimeData>
 #include <QPainter>
+#include <QPainterPath>
 #include <QProcess>
 #include <QPushButton>
 #include <QScreen>
@@ -53,17 +55,118 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStorageInfo>
+#include <QSysInfo>
 #include <QUrl>
+#include <QVariantAnimation>
 #include <QVBoxLayout>
 #include <QWidgetAction>
 #include <QWindow>
 
+#include <cmath>
 #include <unistd.h>
 
 namespace {
 using Frame::drawNinePatch;
 using Frame::makeShadow;
 using Frame::shadowMargins;
+
+class InnerRimOverlay : public QWidget {
+public:
+    explicit InnerRimOverlay(QWidget *frame, bool enabled)
+        : QWidget(frame)
+        , m_frame(frame)
+        , m_enabled(enabled)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAttribute(Qt::WA_TranslucentBackground, true);
+        setObjectName(QStringLiteral("darwinismInnerRim"));
+        frame->installEventFilter(this);
+        connect(&Theme::instance(), &Theme::changed, this, [this] {
+            sync();
+            update();
+        });
+        sync();
+    }
+
+    void setEnabledForFrame(bool enabled)
+    {
+        m_enabled = enabled;
+        sync();
+        update();
+    }
+
+protected:
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (o == m_frame && (e->type() == QEvent::Resize || e->type() == QEvent::Show ||
+                             e->type() == QEvent::ChildAdded || e->type() == QEvent::LayoutRequest)) {
+            sync();
+        }
+        return false;
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        if (!m_enabled || !Theme::dark() || !Theme::mojave())
+            return;
+        const QWidget *win = window();
+        if (!win || win->isFullScreen())
+            return;
+        const bool active = win->isActiveWindow();
+        const QColor topCol = active ? QColor(255, 255, 255, 0x38) : QColor(255, 255, 255, 0x24);
+        const QColor sideCol = active ? QColor(255, 255, 255, 0x2e) : QColor(255, 255, 255, 0x1c);
+        const QColor botCol = active ? QColor(255, 255, 255, 0x29) : QColor(255, 255, 255, 0x18);
+
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setBrush(Qt::NoBrush);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        constexpr qreal rad = 4.5;
+
+        // Top line + rounded upper corners
+        QPainterPath top;
+        top.moveTo(r.left(), r.top() + rad);
+        top.quadTo(r.topLeft(), QPointF(r.left() + rad, r.top()));
+        top.lineTo(r.right() - rad, r.top());
+        top.quadTo(r.topRight(), QPointF(r.right(), r.top() + rad));
+        p.setPen(QPen(topCol, 1));
+        p.drawPath(top);
+
+        // Left & right straight edges
+        if (r.bottom() - rad > r.top() + rad) {
+            p.setPen(QPen(sideCol, 1));
+            p.drawLine(QPointF(r.left(), r.top() + rad), QPointF(r.left(), r.bottom() - rad));
+            p.drawLine(QPointF(r.right(), r.top() + rad), QPointF(r.right(), r.bottom() - rad));
+        }
+
+        // Bottom line + rounded lower corners
+        QPainterPath bot;
+        bot.moveTo(r.left(), r.bottom() - rad);
+        bot.quadTo(r.bottomLeft(), QPointF(r.left() + rad, r.bottom()));
+        bot.lineTo(r.right() - rad, r.bottom());
+        bot.quadTo(r.bottomRight(), QPointF(r.right(), r.bottom() - rad));
+        p.setPen(QPen(botCol, 1));
+        p.drawPath(bot);
+    }
+
+private:
+    void sync()
+    {
+        if (!m_frame)
+            return;
+        const bool show = m_enabled && Theme::dark() && Theme::mojave() &&
+                          (!window() || !window()->isFullScreen());
+        if (geometry() != m_frame->rect())
+            setGeometry(m_frame->rect());
+        setVisible(show);
+        if (show)
+            raise();
+    }
+
+    QWidget *m_frame;
+    bool m_enabled;
+};
 
 class LineHandle : public QSplitterHandle {
 public:
@@ -208,9 +311,6 @@ FinderWindow::FinderWindow(const QString &path, const WindowOptions &opts, QWidg
     connect(QApplication::clipboard(), &QClipboard::dataChanged, this, &FinderWindow::updateMenus);
     connect(&PrefsNotifier::instance(), &PrefsNotifier::menuBarModeChanged, this, &FinderWindow::buildMenuBar);
     m_model->setShowHidden(s.value(QStringLiteral("View/ShowHidden"), false).toBool());
-    m_icons->setIconPixels(m_iconSize);
-    m_status->setSliderValue(m_iconSize);
-    applySort(m_sortColumn, m_sortOrder);
 
     QString start = path.isEmpty() ? QDir::homePath() : QDir::cleanPath(QDir(path).absolutePath());
     QString selectAfter;
@@ -222,8 +322,9 @@ FinderWindow::FinderWindow(const QString &path, const WindowOptions &opts, QWidg
         start = QDir::homePath();
     TabState first;
     first.loc = {Location::Folder, start, QString(), 1};
-    first.mode = m_mode;
     m_tabs.append(first);
+    applyFolderViewSettings(first.loc);
+    m_tabs[0].mode = m_mode;
 
     connect(&Theme::instance(), &Theme::changed, this, &FinderWindow::applyTheme);
     FileOps::Notifier &n = FileOps::Notifier::instance();
@@ -250,6 +351,17 @@ FinderWindow::FinderWindow(const QString &path, const WindowOptions &opts, QWidg
         scheduleStatus();
     });
 
+    m_fsAnim = new QVariantAnimation(this);
+    connect(m_fsAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+        if (isFullScreen() && m_fsTitleHidden && m_toolbar->parent() == m_frame) {
+            const int barH = qMax(22, m_toolbar->height());
+            m_toolbar->setGeometry(0, v.toInt(), m_frame->width(), barH);
+        }
+    });
+    connect(m_fsAnim, &QVariantAnimation::finished, this, [this] {
+        if (isFullScreen() && m_fsTitleHidden && !m_fsBarShown)
+            m_toolbar->hide();
+    });
 #ifdef HAVE_DBUS
     QDBusConnection::sessionBus().connect(
         QString(),
@@ -300,6 +412,7 @@ void FinderWindow::buildUi()
     auto *v = new QVBoxLayout(m_frame);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
+    new InnerRimOverlay(m_frame, !m_opts.systemTitleBar && m_opts.shadow);
     m_toolbar = new TitleToolbar(m_frame);
     m_toolbar->setSystemTitleBar(m_opts.systemTitleBar);
     v->addWidget(m_toolbar);
@@ -360,9 +473,11 @@ void FinderWindow::buildUi()
         col->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(col, &QWidget::customContextMenuRequested, this,
                 [this, col](const QPoint &pos) { showContextMenu(col, pos); });
-        connect(col, &QAbstractItemView::doubleClicked, this, [this](const QModelIndex &i) {
-            if (!ViewKit::isDir(i))
+        connect(col, &QAbstractItemView::doubleClicked, this, [this, col](const QModelIndex &i) {
+            if (!ViewKit::isDir(i)) {
+                playIconLaunchEffect(i, col);
                 openPaths({ViewKit::pathOf(i)}, false);
+            }
         });
         auto *drops = new DropHandler(col, [col] { return ViewKit::pathOf(col->rootIndex()); });
         connect(drops, &DropHandler::dropped, this,
@@ -377,8 +492,8 @@ void FinderWindow::buildUi()
                                     static_cast<QAbstractItemView *>(m_coverList)})
         watchView(view);
     m_cover->installEventFilter(this);
-    connect(m_list, &FinderListView::sortRequested, this, &FinderWindow::applySort);
-    connect(m_coverList, &FinderListView::sortRequested, this, &FinderWindow::applySort);
+    connect(m_list, &FinderListView::sortRequested, this, [this](int col, Qt::SortOrder ord) { applySort(col, ord, true); });
+    connect(m_coverList, &FinderListView::sortRequested, this, [this](int col, Qt::SortOrder ord) { applySort(col, ord, true); });
     connect(m_results, &QAbstractItemModel::modelReset, this, [this] {
         for (FinderListView *lv : {m_list, m_coverList}) {
             if (lv->model() != m_results)
@@ -469,6 +584,58 @@ void FinderWindow::buildUi()
         else
             isFullScreen() ? showNormal() : showFullScreen();
     });
+    connect(m_toolbar, &TitleToolbar::titlePathMenuRequested, this, [this](const QPoint &globalPos) {
+        const Location &loc = tab().loc;
+        if (loc.kind != Location::Folder)
+            return;
+        QMenu menu(this);
+        QAction *first = nullptr;
+        QString cur = QDir::cleanPath(loc.path);
+        const QString home = QDir::cleanPath(QDir::homePath());
+        while (true) {
+            const QFileInfo fi(cur);
+            const QString label = (cur == QLatin1String("/"))
+                ? FileUtil::rootDiskName()
+                : FileUtil::displayName(fi);
+            const QIcon icon = (cur == QLatin1String("/"))
+                ? FileUtil::themeIcon(QStringLiteral("drive-harddisk"), QStringLiteral("drive-harddisk"))
+                : (cur == home
+                       ? FileUtil::themeIcon(QStringLiteral("user-home"), QStringLiteral("folder"))
+                       : FileUtil::icon(fi));
+            QAction *act = menu.addAction(icon, label, this, [this, cur] { openFolder(cur); });
+            if (!first)
+                first = act;
+            if (cur == QLatin1String("/"))
+                break;
+            const QString parent = QDir::cleanPath(fi.absolutePath());
+            if (parent == cur)
+                break;
+            cur = parent;
+        }
+        const QString host = QSysInfo::machineHostName();
+        if (!host.isEmpty()) {
+            menu.addAction(FileUtil::themeIcon(QStringLiteral("computer"), QStringLiteral("drive-harddisk")),
+                           host, this, [this] { openFolder(QStringLiteral("/")); });
+        }
+        if (first)
+            menu.setActiveAction(first);
+        menu.exec(globalPos);
+    });
+    connect(m_toolbar, &TitleToolbar::toolbarContextMenuRequested, this, [this](const QPoint &globalPos) {
+        QMenu menu(this);
+        if (QAction *a = m_act.value(QStringLiteral("toolbar")))
+            menu.addAction(a);
+        if (QAction *a = m_act.value(QStringLiteral("pathBar")))
+            menu.addAction(a);
+        if (QAction *a = m_act.value(QStringLiteral("statusBar")))
+            menu.addAction(a);
+        if (QAction *a = m_act.value(QStringLiteral("sidebar")))
+            menu.addAction(a);
+        menu.addSeparator();
+        if (QAction *a = m_act.value(QStringLiteral("viewOptions")))
+            menu.addAction(a);
+        menu.exec(globalPos);
+    });
     connect(m_toolbar->nav, &SegButton::clicked, this, [this](int seg) { seg == 0 ? goBack() : goForward(); });
     connect(m_toolbar->view, &SegButton::clicked, this, [this](int seg) { setViewMode(ViewMode(seg)); });
     connect(m_toolbar->quickLook, &SegButton::clicked, this, &FinderWindow::toggleQuickLook);
@@ -555,8 +722,10 @@ void FinderWindow::buildUi()
     connect(m_tabBar, &TabBar::newTabClicked, this, [this] { addTab(tab().loc.kind == Location::Folder ? tab().loc.path : QDir::homePath()); });
     connect(m_pathBar, &PathBar::pathClicked, this, [this](const QString &p) { openFolder(p); });
     connect(m_status, &StatusBar::sliderMoved, this, [this](int px) {
-        m_iconSize = px;
-        m_icons->setIconPixels(px);
+        m_iconSize = qBound(16, px, 256);
+        m_icons->setIconPixels(m_iconSize);
+        if (!m_tabs.isEmpty())
+            QSettings().setValue(locationViewKey(tab().loc) + QStringLiteral("/IconSize"), m_iconSize);
     });
 }
 
@@ -565,7 +734,9 @@ void FinderWindow::watchView(QAbstractItemView *v)
     v->installEventFilter(this);
     v->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(v, &QWidget::customContextMenuRequested, this, [this, v](const QPoint &pos) { showContextMenu(v, pos); });
-    connect(v, &QAbstractItemView::doubleClicked, this, [this](const QModelIndex &i) {
+    connect(v, &QAbstractItemView::doubleClicked, this, [this, v](const QModelIndex &i) {
+        if (!ViewKit::isDir(i))
+            playIconLaunchEffect(i, v);
         openPaths({ViewKit::pathOf(i)}, QApplication::keyboardModifiers() & Qt::ControlModifier);
     });
     auto *drops = new DropHandler(v, [this] { return currentDir(); });
@@ -1228,13 +1399,14 @@ void FinderWindow::reloadPrefs()
         m_showStatusBar = showStatus;
         m_status->setVisible(m_showStatusBar);
     }
-    m_iconSize = qBound(16, s.value(QStringLiteral("View/IconSize"), m_iconSize).toInt(), 256);
+    const QString key = locationViewKey(tab().loc);
+    m_iconSize = qBound(16, s.value(key + QStringLiteral("/IconSize"), s.value(QStringLiteral("View/IconSize"), m_iconSize)).toInt(), 256);
     m_icons->setIconPixels(m_iconSize);
     m_status->setSliderValue(m_iconSize);
-    const int col = qBound(0, s.value(QStringLiteral("View/SortColumn"), m_sortColumn).toInt(), 3);
-    const auto order = Qt::SortOrder(s.value(QStringLiteral("View/SortOrder"), int(m_sortOrder)).toInt());
+    const int col = qBound(0, s.value(key + QStringLiteral("/SortColumn"), s.value(QStringLiteral("View/SortColumn"), m_sortColumn)).toInt(), 3);
+    const auto order = Qt::SortOrder(s.value(key + QStringLiteral("/SortOrder"), s.value(QStringLiteral("View/SortOrder"), int(m_sortOrder))).toInt());
     m_model->invalidate();
-    applySort(col, order);
+    applySort(col, order, false);
     for (FinderListView *lv : {m_list, m_coverList}) {
         lv->applyColumnLayout();
         lv->header()->setSectionHidden(Col::Date, !s.value(QStringLiteral("View/ShowDateColumn"), true).toBool());
@@ -1468,10 +1640,12 @@ void FinderWindow::applyLocation()
         m_results->sort(m_sortColumn, m_sortOrder);
     }
 
-    ViewMode mode = tab().mode;
+    applyFolderViewSettings(loc);
+    ViewMode mode = m_mode;
     if (!folder && mode == Columns)
         mode = List;
     m_mode = mode;
+    tab().mode = mode;
     m_stack->setCurrentIndex(mode);
     m_toolbar->view->setChecked(mode);
     m_status->setSliderVisible(mode == Icons);
@@ -1486,10 +1660,52 @@ void FinderWindow::applyLocation()
     }
 }
 
+QString FinderWindow::locationViewKey(const Location &loc)
+{
+    QString raw;
+    switch (loc.kind) {
+    case Location::Folder:
+        raw = QStringLiteral("dir:") + QDir::cleanPath(loc.path);
+        break;
+    case Location::Recents:
+        raw = QStringLiteral("special:recents");
+        break;
+    case Location::Smart:
+        raw = QStringLiteral("smart:") + QDir::cleanPath(loc.path);
+        break;
+    case Location::Tag:
+        raw = QStringLiteral("tag:") + loc.query;
+        break;
+    case Location::Search:
+        raw = QStringLiteral("special:search");
+        break;
+    }
+    return QStringLiteral("FolderViews/")
+        + QString::fromLatin1(QCryptographicHash::hash(raw.toUtf8(), QCryptographicHash::Sha1).toHex());
+}
+
+void FinderWindow::applyFolderViewSettings(const Location &loc)
+{
+    QSettings s;
+    const QString key = locationViewKey(loc);
+    const int defMode = qBound(0, s.value(QStringLiteral("View/Mode"), int(List)).toInt(), 3);
+    const int defCol = qBound(0, s.value(QStringLiteral("View/SortColumn"), int(Col::Name)).toInt(), 3);
+    const int defOrder = s.value(QStringLiteral("View/SortOrder"), int(Qt::AscendingOrder)).toInt();
+    const int defIcon = qBound(16, s.value(QStringLiteral("View/IconSize"), 64).toInt(), 256);
+
+    m_mode = ViewMode(qBound(0, s.value(key + QStringLiteral("/Mode"), defMode).toInt(), 3));
+    m_iconSize = qBound(16, s.value(key + QStringLiteral("/IconSize"), defIcon).toInt(), 256);
+    m_icons->setIconPixels(m_iconSize);
+    m_status->setSliderValue(m_iconSize);
+    const int col = qBound(0, s.value(key + QStringLiteral("/SortColumn"), defCol).toInt(), 3);
+    const auto order = Qt::SortOrder(s.value(key + QStringLiteral("/SortOrder"), defOrder).toInt());
+    applySort(col, order, false);
+}
+
 void FinderWindow::setViewMode(ViewMode mode)
 {
     tab().mode = mode;
-    QSettings().setValue(QStringLiteral("View/Mode"), int(mode));
+    QSettings().setValue(locationViewKey(tab().loc) + QStringLiteral("/Mode"), int(mode));
     const QStringList keep = selectedPaths();
     applyLocation();
     if (!keep.isEmpty())
@@ -1525,6 +1741,7 @@ void FinderWindow::updateChrome()
     const TabState &t = tab();
     const QString title = locationTitle(t.loc);
     m_toolbar->setTitle(title, locationIcon(t.loc));
+    m_toolbar->setProxyPath(t.loc.kind == Location::Folder ? t.loc.path : QString());
     if (title != windowTitle()) {
         setWindowTitle(title);
         refreshAllWindowMenus();
@@ -1546,8 +1763,11 @@ void FinderWindow::updateStatus()
     m_toolbar->share->setSegmentEnabled(0, !sel.isEmpty());
     m_toolbar->tags->setSegmentEnabled(0, !sel.isEmpty());
     m_toolbar->quickLook->setSegmentEnabled(0, !sel.isEmpty());
-    if (m_quickLook && m_quickLook->isVisible() && !sel.isEmpty() && m_quickLook->path() != sel.first())
-        m_quickLook->showPath(sel.first());
+    if (m_quickLook && m_quickLook->isOpen() && !sel.isEmpty() && m_quickLook->path() != sel.first()) {
+        QPixmap iconPix;
+        const QRect iconRect = selectedIconRectInWindow(&iconPix);
+        m_quickLook->showPath(sel.first(), iconRect, iconPix);
+    }
     if (!m_busyText.isEmpty()) {
         m_status->setText(m_busyText);
         return;
@@ -1573,7 +1793,7 @@ void FinderWindow::updateStatus()
     refreshDynamicMenus();
 }
 
-void FinderWindow::applySort(int column, Qt::SortOrder order)
+void FinderWindow::applySort(int column, Qt::SortOrder order, bool persist)
 {
     m_sortColumn = column;
     m_sortOrder = order;
@@ -1584,9 +1804,12 @@ void FinderWindow::applySort(int column, Qt::SortOrder order)
         lv->header()->setSortIndicator(column, order);
         lv->header()->viewport()->update();
     }
-    QSettings s;
-    s.setValue(QStringLiteral("View/SortColumn"), column);
-    s.setValue(QStringLiteral("View/SortOrder"), int(order));
+    if (persist && !m_tabs.isEmpty()) {
+        QSettings s;
+        const QString key = locationViewKey(tab().loc);
+        s.setValue(key + QStringLiteral("/SortColumn"), column);
+        s.setValue(key + QStringLiteral("/SortOrder"), int(order));
+    }
 }
 
 void FinderWindow::refreshTabBar()
@@ -1818,10 +2041,112 @@ void FinderWindow::deleteSelection()
     FileOps::deleteNow(this, paths);
 }
 
+namespace {
+class IconLaunchOverlay : public QWidget {
+public:
+    IconLaunchOverlay(QWidget *parent, const QRect &baseRect, const QPixmap &pixmap)
+        : QWidget(parent)
+        , m_base(baseRect)
+        , m_pixmap(pixmap)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAutoFillBackground(false);
+        setAttribute(Qt::WA_DeleteOnClose, true);
+        const qreal maxScale = 1.9;
+        const int w = int(std::ceil(baseRect.width() * maxScale)) + 8;
+        const int h = int(std::ceil(baseRect.height() * maxScale)) + 8;
+        setGeometry(baseRect.center().x() - w / 2, baseRect.center().y() - h / 2, w, h);
+        show();
+        raise();
+
+        auto *anim = new QVariantAnimation(this);
+        anim->setDuration(280);
+        anim->setStartValue(0.0);
+        anim->setEndValue(1.0);
+        anim->setEasingCurve(QEasingCurve::OutCubic);
+        connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+            m_t = v.toReal();
+            update();
+        });
+        connect(anim, &QVariantAnimation::finished, this, &QWidget::close);
+        anim->start(QAbstractAnimation::DeleteWhenStopped);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (m_pixmap.isNull())
+            return;
+        QPainter p(this);
+        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        const qreal scale = 1.0 + 0.9 * m_t;
+        const qreal alpha = qBound(0.0, 0.85 * (1.0 - m_t), 1.0);
+        p.setOpacity(alpha);
+        const qreal dw = m_base.width() * scale;
+        const qreal dh = m_base.height() * scale;
+        const QRectF dst((width() - dw) / 2.0, (height() - dh) / 2.0, dw, dh);
+        p.drawPixmap(dst, m_pixmap, m_pixmap.rect());
+    }
+
+private:
+    QRect m_base;
+    QPixmap m_pixmap;
+    qreal m_t = 0.0;
+};
+}
+
+QRect FinderWindow::itemIconRectInWindow(const QModelIndex &idx, QAbstractItemView *view, QPixmap *outIcon) const
+{
+    if (!idx.isValid() || !view || !view->viewport())
+        return QRect();
+    const QModelIndex nameIdx = idx.column() == 0 ? idx : idx.sibling(idx.row(), 0);
+    const QRect vr = view->visualRect(nameIdx);
+    if (!vr.isValid() || vr.isEmpty() || !view->viewport()->rect().intersects(vr))
+        return QRect();
+    QRect local;
+    int iconPx = 16;
+    if (view == m_icons) {
+        iconPx = m_icons->iconPixels();
+        local = QRect(vr.x() + (vr.width() - iconPx) / 2, vr.y() + 6, iconPx, iconPx);
+    } else if (m_stack->currentIndex() == Columns) {
+        local = QRect(vr.x() + 7, vr.y() + (vr.height() - 16) / 2, 16, 16);
+    } else {
+        local = QRect(vr.x() + 6, vr.y() + (vr.height() - 16) / 2, 16, 16);
+    }
+    if (outIcon) {
+        const QIcon ic = nameIdx.data(Qt::DecorationRole).value<QIcon>();
+        if (!ic.isNull())
+            *outIcon = ic.pixmap(QSize(iconPx, iconPx), devicePixelRatioF());
+    }
+    const QPoint tl = view->viewport()->mapTo(const_cast<FinderWindow *>(this), local.topLeft());
+    return QRect(tl, local.size());
+}
+
+QRect FinderWindow::selectedIconRectInWindow(QPixmap *outIcon) const
+{
+    QAbstractItemView *v = activeView();
+    if (!v || !v->selectionModel())
+        return QRect();
+    for (const QModelIndex &i : v->selectionModel()->selectedIndexes()) {
+        if (i.column() == 0)
+            return itemIconRectInWindow(i, v, outIcon);
+    }
+    return QRect();
+}
+
+void FinderWindow::playIconLaunchEffect(const QModelIndex &idx, QAbstractItemView *view)
+{
+    QPixmap pix;
+    const QRect r = itemIconRectInWindow(idx, view, &pix);
+    if (r.isEmpty() || pix.isNull())
+        return;
+    new IconLaunchOverlay(this, r, pix);
+}
+
 void FinderWindow::toggleQuickLook()
 {
-    if (m_quickLook && m_quickLook->isVisible()) {
-        m_quickLook->hide();
+    if (m_quickLook && m_quickLook->isOpen()) {
+        m_quickLook->closeAnimated(selectedIconRectInWindow());
         return;
     }
     const QStringList paths = selectedPaths();
@@ -1829,7 +2154,9 @@ void FinderWindow::toggleQuickLook()
         return;
     if (!m_quickLook)
         m_quickLook = new QuickLook(this);
-    m_quickLook->showPath(paths.first());
+    QPixmap iconPix;
+    const QRect iconRect = selectedIconRectInWindow(&iconPix);
+    m_quickLook->showPath(paths.first(), iconRect, iconPix);
 }
 
 void FinderWindow::showInfo()
@@ -2301,7 +2628,24 @@ void FinderWindow::showViewOptions()
         m_viewOptions->close();
         return;
     }
-    m_viewOptions = new ViewOptions(ViewOptions::Mode(m_mode), locationTitle(tab().loc), this);
+    m_viewOptions = new ViewOptions(ViewOptions::Mode(m_mode), locationTitle(tab().loc), m_sortColumn, m_iconSize, this);
+    connect(m_viewOptions, &ViewOptions::sortChanged, this, [this](int col, Qt::SortOrder order) {
+        applySort(col, order, true);
+    });
+    connect(m_viewOptions, &ViewOptions::iconSizeChanged, this, [this](int px) {
+        m_iconSize = qBound(16, px, 256);
+        m_icons->setIconPixels(m_iconSize);
+        m_status->setSliderValue(m_iconSize);
+        if (!m_tabs.isEmpty())
+            QSettings().setValue(locationViewKey(tab().loc) + QStringLiteral("/IconSize"), m_iconSize);
+    });
+    connect(m_viewOptions, &ViewOptions::useAsDefaultsRequested, this, [this] {
+        QSettings s;
+        s.setValue(QStringLiteral("View/Mode"), int(m_mode));
+        s.setValue(QStringLiteral("View/SortColumn"), m_sortColumn);
+        s.setValue(QStringLiteral("View/SortOrder"), int(m_sortOrder));
+        s.setValue(QStringLiteral("View/IconSize"), m_iconSize);
+    });
     m_viewOptions->move(mapToGlobal(QPoint(width() - 280, 90)));
     m_viewOptions->show();
 }
@@ -2384,26 +2728,87 @@ void FinderWindow::showContextMenu(QAbstractItemView *view, const QPoint &pos)
     menu.exec(view->viewport()->mapToGlobal(pos));
 }
 
-#ifdef HAVE_DBUS
-void FinderWindow::onFullscreenBarChanged(const QString &output, bool shown, int panelHeight, int, const QString &)
+void FinderWindow::sendFullscreenTitlebarHover(bool hovered)
 {
-    if (!isFullScreen())
+#ifdef HAVE_DBUS
+    if (m_fsHoverSent == hovered)
+        return;
+    m_fsHoverSent = hovered;
+    const QString output = (windowHandle() && windowHandle()->screen())
+        ? windowHandle()->screen()->name()
+        : QString();
+    QDBusMessage sig = QDBusMessage::createSignal(
+        QStringLiteral("/org/darwinism/Shell/FullscreenBar"),
+        QStringLiteral("org.darwinism.Shell.FullscreenBar"),
+        QStringLiteral("TitlebarHover"));
+    sig << output << hovered;
+    QDBusConnection::sessionBus().send(sig);
+#else
+    Q_UNUSED(hovered);
+#endif
+}
+
+void FinderWindow::setFullscreenTitleShown(bool shown, int panelHeight, int durationMs, const QString &curve)
+{
+    if (!isFullScreen() || !m_fsTitleHidden || m_toolbar->parent() != m_frame)
+        return;
+    m_fsPanelHeight = qMax(0, panelHeight);
+    m_fsDurationMs = qMax(0, durationMs);
+    m_fsCurve = curve;
+    const int barH = qMax(22, m_toolbar->height());
+    const int startY = m_toolbar->isVisible() ? m_toolbar->y() : -barH;
+    const int endY = shown ? m_fsPanelHeight : -barH;
+    m_fsBarShown = shown;
+    if (shown) {
+        m_fsPendingHide = false;
+        if (!m_toolbar->isVisible()) {
+            m_toolbar->setGeometry(0, startY, m_frame->width(), barH);
+            m_toolbar->raise();
+            m_toolbar->show();
+        } else {
+            m_toolbar->raise();
+        }
+    } else {
+        sendFullscreenTitlebarHover(false);
+    }
+    if (m_fsDurationMs <= 0 || startY == endY) {
+        m_fsAnim->stop();
+        m_toolbar->setGeometry(0, endY, m_frame->width(), barH);
+        if (!shown)
+            m_toolbar->hide();
+        return;
+    }
+    QEasingCurve::Type ec = QEasingCurve::InOutQuad;
+    if (curve.contains(QLatin1String("out-cubic"), Qt::CaseInsensitive))
+        ec = QEasingCurve::OutCubic;
+    else if (curve.contains(QLatin1String("out"), Qt::CaseInsensitive) && !curve.contains(QLatin1String("in-out"), Qt::CaseInsensitive))
+        ec = QEasingCurve::OutQuad;
+    else if (curve.contains(QLatin1String("linear"), Qt::CaseInsensitive))
+        ec = QEasingCurve::Linear;
+    m_fsAnim->stop();
+    m_fsAnim->setDuration(m_fsDurationMs);
+    m_fsAnim->setEasingCurve(ec);
+    m_fsAnim->setStartValue(startY);
+    m_fsAnim->setEndValue(endY);
+    m_fsAnim->start();
+}
+
+#ifdef HAVE_DBUS
+void FinderWindow::onFullscreenBarChanged(const QString &output, bool shown, int panelHeight, int durationMs, const QString &curve)
+{
+    if (!isFullScreen() || !m_fsTitleHidden)
         return;
     if (!output.isEmpty() && windowHandle() && windowHandle()->screen()
         && windowHandle()->screen()->name() != output)
         return;
     if (shown && !isActiveWindow())
         return;
-    m_fsPanelHeight = qMax(0, panelHeight);
     if (!shown && (m_toolbar->underMouse() || QApplication::activePopupWidget())) {
         m_fsPendingHide = true;
+        sendFullscreenTitlebarHover(true);
         return;
     }
-    m_fsPendingHide = false;
-    if (m_fsBarShown != shown) {
-        m_fsBarShown = shown;
-        updateMargins();
-    }
+    setFullscreenTitleShown(shown, panelHeight, durationMs, curve);
 }
 #endif
 
@@ -2411,21 +2816,21 @@ bool FinderWindow::eventFilter(QObject *o, QEvent *e)
 {
     if (o == windowHandle() && (e->type() == QEvent::PlatformSurface || e->type() == QEvent::Expose))
         QTimer::singleShot(0, this, &FinderWindow::registerMenusWithShell);
-    if (isFullScreen() && (e->type() == QEvent::MouseMove || e->type() == QEvent::HoverMove)) {
+    if (isFullScreen() && m_fsTitleHidden && (e->type() == QEvent::MouseMove || e->type() == QEvent::HoverMove)) {
         if (auto *w = qobject_cast<QWidget *>(o); w && w->window() == this) {
             const QPoint local = (e->type() == QEvent::MouseMove)
                 ? static_cast<QMouseEvent *>(e)->pos()
                 : static_cast<QHoverEvent *>(e)->position().toPoint();
             const int y = w->mapTo(this, local).y();
-            if (m_fsPendingHide && y > m_fsPanelHeight + 22 + 8) {
+            const int barH = qMax(22, m_toolbar->height());
+            const bool overTitle = m_fsBarShown && y >= 0 && y <= m_fsPanelHeight + barH + 2;
+            const bool keepOpen = overTitle || (m_fsBarShown && QApplication::activePopupWidget());
+            sendFullscreenTitlebarHover(keepOpen);
+            if (m_fsPendingHide && !keepOpen && y > m_fsPanelHeight + barH + 8) {
                 m_fsPendingHide = false;
-                if (m_fsBarShown) {
-                    m_fsBarShown = false;
-                    updateMargins();
-                }
+                setFullscreenTitleShown(false, m_fsPanelHeight, m_fsDurationMs, m_fsCurve);
             } else if (!m_fsBarShown && y <= 4) {
-                m_fsBarShown = true;
-                updateMargins();
+                setFullscreenTitleShown(true, m_fsPanelHeight, m_fsDurationMs, m_fsCurve);
             }
         }
     }
@@ -2483,8 +2888,8 @@ bool FinderWindow::eventFilter(QObject *o, QEvent *e)
         toggleQuickLook();
         return true;
     }
-    if (key == Qt::Key_Escape && m_quickLook && m_quickLook->isVisible()) {
-        m_quickLook->hide();
+    if (key == Qt::Key_Escape && m_quickLook && m_quickLook->isOpen()) {
+        m_quickLook->closeAnimated(selectedIconRectInWindow());
         return true;
     }
     if (mods == Qt::ControlModifier && (key == Qt::Key_Down || key == Qt::Key_O)) {
@@ -2546,33 +2951,53 @@ void FinderWindow::applySurfaceMargins(bool keepSize)
 void FinderWindow::updateMargins()
 {
     const bool fs = isFullScreen();
+    auto *frameLay = qobject_cast<QVBoxLayout *>(m_frame->layout());
     if (!fs) {
+        sendFullscreenTitlebarHover(false);
         m_fsBarShown = false;
         m_fsPendingHide = false;
+        if (m_fsAnim)
+            m_fsAnim->stop();
         if (m_fsFilterInstalled && qApp) {
             qApp->removeEventFilter(this);
             m_fsFilterInstalled = false;
         }
-    } else if (!m_fsFilterInstalled && qApp) {
-        qApp->installEventFilter(this);
-        m_fsFilterInstalled = true;
+        if (m_fsTitleHidden) {
+            m_fsTitleHidden = false;
+            if (frameLay && m_toolbar->parent() == m_frame) {
+                frameLay->insertWidget(0, m_toolbar);
+                m_toolbar->show();
+            }
+        }
+    } else {
+        if (!m_fsFilterInstalled && qApp) {
+            qApp->installEventFilter(this);
+            m_fsFilterInstalled = true;
+        }
+        if (!m_fsTitleHidden && m_toolbar->parent() == m_frame && frameLay) {
+            m_fsTitleHidden = true;
+            m_fsBarShown = false;
+            m_fsPendingHide = false;
+            frameLay->removeWidget(m_toolbar);
+            m_toolbar->hide();
+        }
     }
     const bool full = isMaximized() || fs;
     QMargins m;
-    if (fs && m_fsBarShown)
-        m = QMargins(0, m_fsPanelHeight, 0, 0);
-    else if (!m_opts.systemTitleBar && !full)
+    if (!m_opts.systemTitleBar && !full)
         m = m_opts.shadow ? shadowMargins() : QMargins(1, 1, 1, 1);
     layout()->setContentsMargins(m);
     const bool square = full || m_opts.systemTitleBar || !m_opts.shadow;
     const bool inWindowBar = m_menuBar && !m_menuBar->isNativeMenuBar() && !m_menuOnShell;
     if (inWindowBar)
         m_menuBar->setStyleSheet(Theme::menuBarStyleSheet(!square));
-    m_toolbar->setSystemTitleBar(m_opts.systemTitleBar || (fs && !m_fsBarShown));
+    m_toolbar->setSystemTitleBar(m_opts.systemTitleBar);
     m_toolbar->setSquareCorners(square || inWindowBar);
     m_status->setSquareCorners(square);
     if (m_surfaceSet)
         applySurfaceMargins(false);
+    if (auto *w = m_frame->findChild<QWidget *>(QStringLiteral("darwinismInnerRim"), Qt::FindDirectChildrenOnly))
+        static_cast<InnerRimOverlay *>(w)->setEnabledForFrame(!m_opts.systemTitleBar && m_opts.shadow && !full);
     update();
 }
 
@@ -2605,6 +3030,10 @@ void FinderWindow::paintEvent(QPaintEvent *)
 void FinderWindow::resizeEvent(QResizeEvent *e)
 {
     QWidget::resizeEvent(e);
+    if (isFullScreen() && m_fsTitleHidden && m_toolbar->parent() == m_frame && m_toolbar->isVisible())
+        m_toolbar->setGeometry(0, m_toolbar->y(), m_frame->width(), qMax(22, m_toolbar->height()));
+    if (m_quickLook)
+        m_quickLook->syncToParent();
 }
 
 void FinderWindow::changeEvent(QEvent *e)
@@ -2615,6 +3044,8 @@ void FinderWindow::changeEvent(QEvent *e)
             if (windowHandle())
                 windowHandle()->setProperty("_darwinism_moving", false);
             registerMenusWithShell();
+        } else {
+            sendFullscreenTitlebarHover(false);
         }
         update();
         for (QWidget *w : findChildren<QWidget *>())
@@ -2629,7 +3060,6 @@ void FinderWindow::saveSettings()
     QSettings s;
     if (!isMaximized() && !isFullScreen())
         s.setValue(QStringLiteral("Window/FrameGeometry"), QRect(m_frame->mapToGlobal(QPoint(0, 0)), m_frame->size()));
-    s.setValue(QStringLiteral("View/IconSize"), m_iconSize);
     s.setValue(QStringLiteral("View/SidebarWidth"), m_split->sizes().value(0));
 }
 
@@ -2648,6 +3078,7 @@ void FinderWindow::showEvent(QShowEvent *e)
 
 void FinderWindow::closeEvent(QCloseEvent *e)
 {
+    sendFullscreenTitlebarHover(false);
 #ifdef HAVE_DBUS
     if (m_menuOnShell && testAttribute(Qt::WA_WState_Created)) {
         QDBusMessage call = QDBusMessage::createMethodCall(QString::fromLatin1(kRegistrar),

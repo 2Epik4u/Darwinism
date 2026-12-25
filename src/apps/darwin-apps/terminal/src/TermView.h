@@ -112,6 +112,8 @@ private:
 
     static Cell fromVTerm(const VTermScreenCell &c);
     Line lineAt(qint64 abs) const;
+    const Line &lineRef(qint64 abs) const;
+    QRect cellPixelRect(int screenRow, int startCol, int endCol) const;
     qint64 firstAbs() const { return m_dropped; }
     qint64 screenAbs() const { return m_dropped + qint64(m_scrollback.size()); }
     qint64 topAbs() const { return screenAbs() - m_scroll; }
@@ -123,7 +125,7 @@ private:
     void writePty(const QByteArray &data);
     void childExited();
     void updateScrollBar();
-    void scheduleUpdate();
+    void scheduleUpdate(const QRect &rect = QRect());
     void applyFont();
     void resizeGrid();
     void clearSelection();
@@ -173,6 +175,9 @@ private:
     bool m_bellPending = false;
     qreal m_flash = 0;
     mutable QHash<quint64, QColor> m_contrastCache;
+    mutable Line m_rowBuf;
+    QRect m_dirtyRect;
+    bool m_dirtyAll = true;
     int m_exitCode = 0;
     qint64 m_doubleAt = 0;
     qint64 m_doubleLine = -1;

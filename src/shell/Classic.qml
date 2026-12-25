@@ -12,11 +12,15 @@ Scope {
     property var screen
 
     readonly property string directory: Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "").replace(/\/$/, "")
+    readonly property string classicImagesDir: {
+        const td = settings?.theme_directory ?? ""
+        return td !== "" && !td.endsWith("/plain") ? td + "/app-assets/classic-images" : ""
+    }
     readonly property var defaults: ({
         choose_launch_button: false,
         mountain_lion_notifications: base.startsWith("sea-lion"),
         snow_leopard_dock: false,
-        launch_button: "iTunes",
+        launch_button: "Music",
         browser: ""
     })
     function table(name, key) {
@@ -62,6 +66,7 @@ Scope {
     })
     readonly property var asExtension: ({
         directory: directory,
+        classicImagesDir: classicImagesDir,
         looks: looks,
         settings: chosen,
         manifest: { words: words }
@@ -69,7 +74,7 @@ Scope {
     readonly property bool notificationCenter: yes(chosen.mountain_lion_notifications)
     readonly property var listLooks: ({
         width: 300,
-        background: { image: directory + "/classic-images/list-linen.png", fit: "cover" },
+        background: classicImagesDir !== "" ? { image: classicImagesDir + "/list-linen.png", fit: "cover" } : { color: "#2c333a" },
         edge_shadow: ["#2c3035", "#33383f", "#3e434c", "#45495a"],
         show_heading: false,
         text_color: "#ffffff"
@@ -96,8 +101,10 @@ Scope {
     }
 
     function picture(themeDirectory, file) {
+        if (classicImagesDir === "")
+            return ""
         const depth = String(themeDirectory || "").split("/").filter(part => part !== "").length
-        return "../".repeat(depth) + directory.slice(1) + "/classic-images/" + file
+        return "../".repeat(depth) + classicImagesDir.slice(1) + "/" + file
     }
 
     function dockLooks(themeLooks, themeDirectory) {

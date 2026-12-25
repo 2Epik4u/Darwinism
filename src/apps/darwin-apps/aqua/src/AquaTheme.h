@@ -73,6 +73,10 @@ public:
     static void setClassicLayoutInMountainLion(bool on) { s_classicInLion = on; }
     static void setSnowLeopardInMountainLion(bool on) { s_snowLeopard = on; }
     static bool mojave() { return instance().m_colors.mojave; }
+    static bool plain();
+    static QString themeDirectory();
+    static QString assetPath(const QString &relative);
+    static QString appDisplayName(const QString &appId, const QString &plainFallback);
     static Design design() { return instance().m_design; }
     static bool designFileSaysMavericks(const QString &key, bool fallback);
     static QString designFile();

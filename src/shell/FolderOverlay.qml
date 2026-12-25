@@ -22,7 +22,46 @@ PanelWindow {
     property string openLabel: ""
     property string moreLabel: "%1"
     property string folderPath: ""
+    property var sharedIcons: null
+    property var resolveDragPath: null
     property bool draggingOut: false
+
+    // Keep grid and fan entries independent so switching between a grid stack
+    // (e.g. Applications) and a fan stack (e.g. Downloads) never tears down or
+    // rebuilds the inactive view.
+    property var gridEntries: []
+    property string gridTitle: ""
+    property string gridOpenLabel: ""
+    property string gridFolderPath: ""
+    property var fanEntries: []
+    property string fanOpenLabel: ""
+    property string fanMoreLabel: "%1"
+
+    function syncActiveView() {
+        if (!open) {
+            return
+        }
+        if (view === "grid") {
+            if (gridEntries !== entries) {
+                gridEntries = entries
+            }
+            gridTitle = title
+            gridOpenLabel = openLabel
+            gridFolderPath = folderPath
+        } else if (view === "fan") {
+            if (fanEntries !== entries) {
+                fanEntries = entries
+            }
+            fanOpenLabel = openLabel
+            fanMoreLabel = moreLabel
+        }
+    }
+    onEntriesChanged: syncActiveView()
+    onViewChanged: syncActiveView()
+    onTitleChanged: if (open && view === "grid") gridTitle = title
+    onOpenLabelChanged: syncActiveView()
+    onMoreLabelChanged: if (open && view === "fan") fanMoreLabel = moreLabel
+    onFolderPathChanged: if (open && view === "grid") gridFolderPath = folderPath
 
     // The middle of the folder tile's top edge, on the screen.
     property real anchorX: 0
@@ -48,20 +87,21 @@ PanelWindow {
         if (motion.kind === "none" || motion.curve !== undefined) {
             return rawOpenDuration
         }
-        return view === "fan" ? Math.min(rawOpenDuration, 210) : Math.max(rawOpenDuration, 220)
+        return view === "fan" ? Math.min(rawOpenDuration, 210) : Math.max(rawOpenDuration, 380)
     }
     readonly property int closeDuration: {
         if (motion.kind === "none" || motion.curve !== undefined) {
             return rawCloseDuration
         }
-        return view === "fan" ? Math.min(rawCloseDuration, 150) : Math.max(rawCloseDuration, 150)
+        return view === "fan" ? Math.min(rawCloseDuration, 150) : Math.max(rawCloseDuration, 260)
     }
     property real shown: open ? 1 : 0
     onOpenChanged: {
         if (open) {
             draggingOut = false
-            grid.reset()
+            syncActiveView()
             if (view === "grid") {
+                grid.reset()
                 gridKeys.forceActiveFocus()
             }
         } else {
@@ -78,33 +118,20 @@ PanelWindow {
         }
     }
 
-    // The window stays until the going-away motion is over, and then for a
-    // minute, empty and letting the pointer through: made anew, it took
-    // most of the time a folder needed to open (on an NVIDIA card, a grid's
-    // first frame came 110 to 180 ms after the click, against 50 to 90 ms
-    // with the window already made). warmUp() makes it ahead of time, when
-    // the pointer comes to rest on a folder.
-    //
-    // Keep this full-screen / 60s keptMade surface unblurred; the blurred
-    // FolderGrid lives in gridWindow below, which unmaps as soon as it closes.
+    // Once created (by warmUp() on hover or the first click), keep this empty,
+    // unblurred, click-through overlay surface alive for the session so stacks
+    // don't hit a cold-open delay again after sitting idle for a minute.
+    // The blurred FolderGrid lives in gridWindow below, which unmaps as soon
+    // as it closes.
     readonly property bool showing: open || shown > 0
     visible: (showing || keptMade) && keepShown.canShow
     KeepShown {
         id: keepShown
         target: overlay
     }
-    // Not the timer's `running`: restarting a running timer stops it first,
-    // which took the window down and made it anew at every pass of the
-    // pointer.
     property bool keptMade: false
     function warmUp() {
         keptMade = true
-        staysMade.restart()
-    }
-    Timer {
-        id: staysMade
-        interval: 60000
-        onTriggered: overlay.keptMade = false
     }
     mask: Region {
         item: overlay.showing ? pressesOutside : null
@@ -131,8 +158,9 @@ PanelWindow {
     // a fullscreen window (a film, a game) instead of drawing it over every
     // frame.
     WlrLayershell.layer: showing ? WlrLayer.Overlay : WlrLayer.Top
-    // The keys, while open as a fan, as a menu takes them.
-    WlrLayershell.keyboardFocus: open && view !== "grid" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // The keys, while open as a fan, as a menu takes them; released while dragging out.
+    WlrLayershell.keyboardFocus: open && view !== "grid" && !draggingOut
+        ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: "transparent"
 
     MouseArea {
@@ -156,15 +184,18 @@ PanelWindow {
     FolderFan {
         visible: overlay.view === "fan"
         settings: overlay.settings
-        entries: overlay.entries
-        openLabel: overlay.openLabel
-        moreLabel: overlay.moreLabel
+        sharedIcons: overlay.sharedIcons
+        entries: overlay.fanEntries
+        openLabel: overlay.fanOpenLabel
+        moreLabel: overlay.fanMoreLabel
+        resolveDragPath: overlay.resolveDragPath
         freeHeight: Math.max(200, overlay.anchorY - (overlay.settings.theme.panel?.height ?? 0) - 24)
         freeWidth: overlay.width
         anchorScreenX: overlay.anchorX
         x: overlay.anchorX
         y: overlay.anchorY
-        shown: overlay.draggingOut ? 0 : overlay.shown
+        shown: overlay.shown
+        opacity: overlay.draggingOut ? 0 : 1
 
         onFileChosen: path => overlay.fileChosen(path)
         onFolderChosen: overlay.folderChosen()
@@ -180,9 +211,12 @@ PanelWindow {
         screen: overlay.screen
         WlrLayershell.namespace: "desktop-folder"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: overlay.open && overlay.view === "grid"
+        WlrLayershell.keyboardFocus: overlay.open && overlay.view === "grid" && !overlay.draggingOut
             ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         visible: overlay.showing && overlay.view === "grid" && gridKeepShown.canShow
+        mask: Region {
+            item: overlay.draggingOut ? null : gridPressesOutside
+        }
         KeepShown {
             id: gridKeepShown
             target: gridWindow
@@ -220,6 +254,8 @@ PanelWindow {
         }
 
         MouseArea {
+            id: gridPressesOutside
+            visible: !overlay.draggingOut
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
             onPressed: overlay.dismissed()
@@ -242,10 +278,12 @@ PanelWindow {
             id: grid
             visible: true
             settings: overlay.settings
+            sharedIcons: overlay.sharedIcons
             plainBoxLooks: overlay.plainBoxLooks
-            title: overlay.title
-            entries: overlay.entries
-            openLabel: overlay.openLabel
+            title: overlay.gridTitle
+            entries: overlay.gridEntries
+            openLabel: overlay.gridOpenLabel
+            resolveDragPath: overlay.resolveDragPath
 
             x: gridWindow.gridScreenX - gridWindow.margins.left
             y: gridWindow.gridScreenY - gridWindow.margins.top
@@ -271,7 +309,7 @@ PanelWindow {
 
             DropArea {
                 anchors.fill: parent
-                enabled: overlay.open && !overlay.draggingOut && overlay.folderPath !== ""
+                enabled: overlay.open && !overlay.draggingOut && overlay.gridFolderPath !== ""
                 onEntered: drag => {
                     if (!DroppedFiles.canDrop(drag)) {
                         drag.accepted = false
@@ -279,8 +317,8 @@ PanelWindow {
                 }
                 onDropped: drop => {
                     const targetDir = grid.trail.length > 0
-                        ? (grid.trail[grid.trail.length - 1].folder.path ?? overlay.folderPath)
-                        : overlay.folderPath
+                        ? (grid.trail[grid.trail.length - 1].folder.path ?? overlay.gridFolderPath)
+                        : overlay.gridFolderPath
                     const paths = DroppedFiles.paths(drop).filter(p => p !== targetDir)
                     if (targetDir === "" || paths.length === 0) {
                         drop.accepted = false

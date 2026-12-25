@@ -730,9 +730,37 @@ static QString snowLeopardScrollBars(bool dark)
     return s;
 }
 
+static bool finderTransientScrollBars()
+{
+    QFile plain(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                + QStringLiteral("/darwinism/plain.json"));
+    if (plain.open(QIODevice::ReadOnly)) {
+        const QString mode = QJsonDocument::fromJson(plain.readAll()).object()
+                                 .value(QStringLiteral("interface")).toObject()
+                                 .value(QStringLiteral("scroll_bars")).toString();
+        if (mode == QLatin1String("always"))
+            return false;
+    }
+    return true;
+}
+
 QString Theme::styleSheet()
 {
     const FinderColors &k = c();
+    if (finderTransientScrollBars()) {
+        const QString thumbHover = k.dark ? QStringLiteral("rgba(255,255,255,0.48)") : QStringLiteral("rgba(0,0,0,0.42)");
+        const QString thumbPress = k.dark ? QStringLiteral("rgba(255,255,255,0.65)") : QStringLiteral("rgba(0,0,0,0.58)");
+        return QStringLiteral(
+                   "QScrollBar:vertical{background:transparent;width:9px;margin:0;border:none;}"
+                   "QScrollBar:horizontal{background:transparent;height:9px;margin:0;border:none;}"
+                   "QScrollBar::handle:vertical{background:transparent;min-height:28px;border-radius:3px;margin:2px;}"
+                   "QScrollBar::handle:horizontal{background:transparent;min-width:28px;border-radius:3px;margin:2px;}"
+                   "QScrollBar::handle:vertical:hover,QScrollBar::handle:horizontal:hover{background:%1;}"
+                   "QScrollBar::handle:vertical:pressed,QScrollBar::handle:horizontal:pressed{background:%2;}"
+                   "QScrollBar::add-line,QScrollBar::sub-line{width:0;height:0;border:none;background:none;}"
+                   "QScrollBar::add-page,QScrollBar::sub-page{background:none;}")
+            .arg(thumbHover, thumbPress);
+    }
     if (k.snowLeopard)
         return snowLeopardScrollBars(k.dark);
     return QStringLiteral(
@@ -754,6 +782,8 @@ void Theme::setMode(Mode m, bool persist)
     reevaluate();
 }
 
+static QString finderShellSettingsPath();
+
 bool Theme::refreshFont()
 {
     const QString oldFamily = m_family;
@@ -764,10 +794,10 @@ bool Theme::refreshFont()
         QFile plain(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/darwinism/plain.json"));
         if (plain.open(QIODevice::ReadOnly)) {
             const QJsonObject root = QJsonDocument::fromJson(plain.readAll()).object();
-            sysFont = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
+            sysFont = root.value(QStringLiteral("fonts")).toObject().value(QStringLiteral("family")).toString().trimmed();
         }
         if (sysFont.isEmpty()) {
-            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+            const QString cfgPath = finderShellSettingsPath();
             QFile cfg(cfgPath);
             if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
                 const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
@@ -866,6 +896,9 @@ static void adoptIconTheme(const QString &name)
 {
     QStringList paths = QIcon::themeSearchPaths();
     QStringList extra = {QDir::homePath() + QStringLiteral("/.icons")};
+    const QString themeDir = Theme::themeDirectory();
+    if (!themeDir.isEmpty())
+        extra.prepend(themeDir + QStringLiteral("/share/icons"));
     for (const QString &d : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
         extra << d + QStringLiteral("/icons");
     for (int i = extra.size() - 1; i >= 0; --i)
@@ -972,12 +1005,16 @@ void Theme::setListTextPx(int px)
 QString Theme::menuStyleSheet()
 {
     const bool d = dark();
+    const bool moj = mojave();
     const int radius = s_translucentMenus ? 5 : 0;
+    const QString selBg = moj
+        ? (d ? QStringLiteral("#1f5fc3") : QStringLiteral("#1268e0"))
+        : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #6492f4,stop:1 #2d63ec)");
     return QStringLiteral(
                "QMenu{background:%1;border:1px solid %2;border-radius:%3px;padding:4px 0px;color:%4;"
                "font-family:'%5';font-size:14px;}"
                "QMenu::item{padding:2px 24px 2px 21px;background:transparent;border:none;}"
-               "QMenu::item:selected{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #6492f4,stop:1 #2d63ec);color:white;}"
+               "QMenu::item:selected{background:%8;color:white;}"
                "QMenu::item:disabled{color:%6;}"
                "QMenu::item:disabled:selected{background:transparent;color:%6;}"
                "QMenu::separator{height:1px;background:%7;margin:5px 1px;}"
@@ -988,22 +1025,25 @@ QString Theme::menuStyleSheet()
              d ? QStringLiteral("rgba(0,0,0,200)") : QStringLiteral("rgba(0,0,0,60)"), QString::number(radius),
              d ? QStringLiteral("#e8e8e8") : QStringLiteral("#000000"), instance().m_family,
              d ? QStringLiteral("#7a7a7a") : QStringLiteral("#a8a8a8"),
-             d ? QStringLiteral("#535355") : QStringLiteral("#e3e3e3"));
+             d ? QStringLiteral("#535355") : QStringLiteral("#e3e3e3"), selBg);
 }
 
 QString Theme::menuBarStyleSheet(bool roundedTop)
 {
     const bool d = dark();
+    const bool moj = mojave();
+    const QString selBg = moj
+        ? (d ? QStringLiteral("#1f5fc3") : QStringLiteral("#1268e0"))
+        : QStringLiteral("qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #6492f4,stop:1 #2d63ec)");
     return QStringLiteral(
                "QMenuBar{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:1 %2);border-bottom:1px solid %3;"
                "border-top-left-radius:%5px;border-top-right-radius:%5px;color:%4;font-family:'%6';font-size:14px;"
                "padding:0px 8px;min-height:21px;}"
                "QMenuBar::item{padding:2px 10px;background:transparent;}"
-               "QMenuBar::item:selected,QMenuBar::item:pressed{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,"
-               "stop:0 #6492f4,stop:1 #2d63ec);color:white;}")
+               "QMenuBar::item:selected,QMenuBar::item:pressed{background:%7;color:white;}")
         .arg(d ? QStringLiteral("#3c3c3e") : QStringLiteral("#f9f9f9"), d ? QStringLiteral("#2c2c2e") : QStringLiteral("#e3e3e3"),
              d ? QStringLiteral("#151515") : QStringLiteral("#b4b4b4"), d ? QStringLiteral("#e8e8e8") : QStringLiteral("#000000"),
-             QString::number(roundedTop ? 5 : 0), instance().m_family);
+             QString::number(roundedTop ? 5 : 0), instance().m_family, selBg);
 }
 
 bool Theme::eventFilter(QObject *o, QEvent *e)
@@ -1020,6 +1060,64 @@ bool Theme::eventFilter(QObject *o, QEvent *e)
     if (o == qApp && e->type() == QEvent::ApplicationPaletteChange && !m_applying && m_mode == Auto)
         reevaluate();
     return QObject::eventFilter(o, e);
+}
+
+static QString finderShellSettingsPath()
+{
+    QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    if (cfgPath.isEmpty()) {
+        const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        if (!runtimeDir.isEmpty())
+            cfgPath = runtimeDir + QStringLiteral("/darwinism/shell.json");
+    }
+    return cfgPath;
+}
+
+static QJsonObject finderShellSettings()
+{
+    const QString cfgPath = finderShellSettingsPath();
+    if (cfgPath.isEmpty())
+        return {};
+    QFile f(cfgPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+
+QString Theme::themeDirectory()
+{
+    return finderShellSettings().value(QStringLiteral("theme_directory")).toString();
+}
+
+bool Theme::plain()
+{
+    const QJsonObject root = finderShellSettings();
+    const QString name = root.value(QStringLiteral("config")).toObject().value(QStringLiteral("theme")).toString();
+    if (name == QLatin1String("plain"))
+        return true;
+    const QString dir = root.value(QStringLiteral("theme_directory")).toString();
+    return dir.isEmpty() || dir.endsWith(QLatin1String("/plain"));
+}
+
+QString Theme::assetPath(const QString &relative)
+{
+    if (plain())
+        return QString();
+    const QString dir = themeDirectory();
+    if (dir.isEmpty())
+        return QString();
+    const QString p = dir + QStringLiteral("/app-assets/") + relative;
+    return QFile::exists(p) ? p : QString();
+}
+
+QString Theme::appDisplayName(const QString &appId, const QString &plainFallback)
+{
+    const QJsonObject names = finderShellSettings()
+                                  .value(QStringLiteral("theme")).toObject()
+                                  .value(QStringLiteral("apps")).toObject()
+                                  .value(QStringLiteral("names")).toObject();
+    const QString overrideName = names.value(appId).toString();
+    return overrideName.isEmpty() ? plainFallback : overrideName;
 }
 
 bool Theme::isActive(const QWidget *w)

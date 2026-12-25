@@ -18,7 +18,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPropertyAnimation>
+#include <QVariantAnimation>
 #include <QPushButton>
 #include <QStandardItemModel>
 #include <QToolTip>
@@ -1079,7 +1079,7 @@ void Sheet::place()
         frame = w->frameRect();
         top = frame.top() + w->titleBar()->height();
     }
-    m_shade->setGeometry(frame);
+    m_shade->setGeometry(frame.left(), top, frame.width(), qMax(0, frame.bottom() - top + 1));
     const QSize s = sizeHint().expandedTo(QSize(300, 60)).boundedTo(QSize(frame.width() - 20, frame.height()));
     setGeometry(frame.left() + (frame.width() - s.width()) / 2, top, s.width(), s.height());
 }
@@ -1088,15 +1088,43 @@ int Sheet::exec()
 {
     adjustSize();
     place();
+    const QRect end = geometry();
     m_shade->show();
     m_shade->raise();
-    show();
-    raise();
-    const QRect end = geometry();
-    auto *anim = new QPropertyAnimation(this, "geometry", this);
-    anim->setDuration(200);
-    anim->setStartValue(QRect(end.x(), end.y() - end.height(), end.width(), end.height()));
-    anim->setEndValue(end);
+    // Move off the title bar and keep hidden until the first >0px frame so
+    // an empty QRegion mask can never flash the full sheet over the title bar.
+    setGeometry(end.x(), end.y() - end.height(), end.width(), end.height());
+    auto *anim = new QVariantAnimation(this);
+    anim->setDuration(180);
+    anim->setStartValue(0.0);
+    anim->setEndValue(1.0);
+    anim->setEasingCurve(QEasingCurve::Linear);
+    connect(anim, &QVariantAnimation::valueChanged, this, [this, end](const QVariant &v) {
+        const qreal t = v.toReal();
+        const int hidden = qRound((1.0 - t) * end.height());
+        const int visH = end.height() - hidden;
+        if (visH <= 0) {
+            hide();
+            return;
+        }
+        move(end.x(), end.y() - hidden);
+        if (hidden > 0)
+            setMask(QRegion(0, hidden, end.width(), visH));
+        else
+            clearMask();
+        if (!isVisible()) {
+            show();
+            raise();
+        }
+    });
+    connect(anim, &QVariantAnimation::finished, this, [this, end]() {
+        setGeometry(end);
+        clearMask();
+        if (!isVisible()) {
+            show();
+            raise();
+        }
+    });
     anim->start(QAbstractAnimation::DeleteWhenStopped);
     for (QPushButton *b : findChildren<QPushButton *>())
         if (b->isDefault())

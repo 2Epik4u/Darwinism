@@ -11,6 +11,7 @@
 class CoverFlow;
 class QAction;
 class QMenuBar;
+class QVariantAnimation;
 class ViewOptions;
 class FinderColumnView;
 class FinderIconView;
@@ -114,7 +115,9 @@ private:
     void updateMargins();
     void applySurfaceMargins(bool keepSize);
     void saveSettings();
-    void applySort(int column, Qt::SortOrder order);
+    void applySort(int column, Qt::SortOrder order, bool persist = true);
+    void applyFolderViewSettings(const Location &loc);
+    static QString locationViewKey(const Location &loc);
 
     TabState &tab() { return m_tabs[m_tab]; }
     const TabState &tab() const { return m_tabs[m_tab]; }
@@ -138,6 +141,9 @@ private:
     void trashSelection();
     void deleteSelection();
     void toggleQuickLook();
+    QRect itemIconRectInWindow(const QModelIndex &idx, QAbstractItemView *view, QPixmap *outIcon = nullptr) const;
+    QRect selectedIconRectInWindow(QPixmap *outIcon = nullptr) const;
+    void playIconLaunchEffect(const QModelIndex &idx, QAbstractItemView *view);
     void showInfo();
     void selectAll();
     void selectPathsSoon(const QStringList &paths, bool rename);
@@ -228,10 +234,17 @@ private slots:
 #endif
 
 private:
+    void setFullscreenTitleShown(bool shown, int panelHeight, int durationMs, const QString &curve);
+    void sendFullscreenTitlebarHover(bool hovered);
     QMargins m_surfaceMargins;
     bool m_surfaceSet = false;
     bool m_fsBarShown = false;
     bool m_fsPendingHide = false;
     bool m_fsFilterInstalled = false;
+    bool m_fsTitleHidden = false;
+    bool m_fsHoverSent = false;
     int m_fsPanelHeight = 24;
+    int m_fsDurationMs = 220;
+    QString m_fsCurve = QStringLiteral("ease-in-out");
+    QVariantAnimation *m_fsAnim = nullptr;
 };

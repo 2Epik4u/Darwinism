@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=QuickTime Player
+Name=Media Player
 GenericName=Media Player
 Comment=Play movies and sound in nearly any format
 Exec=darwinism-quicktime %U

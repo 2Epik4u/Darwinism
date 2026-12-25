@@ -1,5 +1,24 @@
 # Settings, the Theme Installer, About This Computer and the App Store
 
+## Application display names
+
+Themes imported from a user-provided installer can override display names shown in the dock and apps; the plain theme uses neutral names.
+
+```toml
+[apps.names]
+# desktop-id = "Display Name"
+darwinism-finder = "Files"
+darwinism-itunes = "Music"
+darwinism-ical = "Calendar"
+darwinism-quicktime = "Media Player"
+darwinism-textedit = "Text Editor"
+darwinism-activity-monitor = "System Monitor"
+darwinism-font-book = "Fonts"
+darwinism-messages = "Chat"
+darwinism-preview = "Viewer"
+startup_disk = "Startup Disk"
+```
+
 ## Settings window
 
 The settings window (`src/apps/settings/`) is built from the toolkit's controls, so your theme's `[controls]` table dresses it. Its first page is its own, though. It shows the panes as icons with their names, in groups stacked as stripes one under the other. The config says which panes go in which group.
@@ -179,9 +198,16 @@ app_store_small   = { family = "DejaVu Sans", size = 11 }               # catego
 app_store_button  = { family = "DejaVu Sans", size = 10, bold = true }  # GET, OPEN and the like
 
 [app_store]
+layout = "toolbar"                   # optional: "toolbar" (default) or "sidebar" (Mojave)
 width = 960                          # the window's size when it opens
 height = 660
 background = "#ffffff"
+sidebar_bg = "#ececefb8"             # optional: sidebar fill for layout = "sidebar"
+sidebar_border = "#dcdcdc"           # optional: sidebar divider line
+sidebar_selection = "#00000016"      # optional: active sidebar row highlight
+card_bg = "#f6f6f8"                  # optional: tile/card fill for layout = "sidebar"
+card_border = "#dcdcdc"              # optional: tile/card border
+accent_color = "#0a60ff"             # optional: accent colour for active controls
 text_color = "#202020"
 heading_color = "#202020"            # the headings over parts of a page
 secondary_text_color = "#808080"     # categories, versions, the Information labels

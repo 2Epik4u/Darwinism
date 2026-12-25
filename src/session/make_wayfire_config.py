@@ -78,6 +78,7 @@ SIDEBAR_BLUR_SURFACES = (
     "darwinism-preview",
     "darwinism-font-book",
     "darwinism-ical",
+    "darwinism-app-store",
 )
 
 
@@ -105,7 +106,8 @@ def blur_section(config, theme):
     if method not in ("kawase", "gaussian", "box", "bokeh"):
         fail("blur.method must be kawase, gaussian, box or bokeh")
     ranges = {"iterations": (0, 10, 2), "degrade": (1, 10, 3), "offset": (0, 25, 1.7),
-              "saturation": (0, 3, 1.0), "alpha_threshold": (0.01, 1, 0.5)}
+              "saturation": (0, 3, 1.0), "alpha_threshold": (0.01, 1, 0.5),
+              "alpha_exponent": (0.1, 10, 1.0)}
     values = {}
     for key, (smallest, largest, fallback) in ranges.items():
         value = looks.get(key, fallback)
@@ -114,10 +116,15 @@ def blur_section(config, theme):
         if key in ("iterations", "degrade") and not isinstance(value, int):
             fail(f"blur.{key} must be a whole number")
         values[key] = value
+    # Pre-Yosemite Sea Lion should never inherit high-saturation vibrancy boosts.
+    theme_name = str(config.get("theme", "")).lower()
+    if theme_name.startswith("sea-lion"):
+        values["saturation"] = min(values["saturation"], 1.0)
     return ["[blur]", f"blur_by_default = {matcher}", "toggle = none", f"method = {method}",
             f"{method}_iterations = {values['iterations']}", f"{method}_degrade = {values['degrade']}",
             f"{method}_offset = {values['offset']}", f"saturation = {values['saturation']}",
-            f"alpha_threshold = {values['alpha_threshold']}"], ["blur"]
+            f"alpha_threshold = {values['alpha_threshold']}",
+            f"alpha_exponent = {values['alpha_exponent']}"], ["blur"]
 
 
 def fail(message):

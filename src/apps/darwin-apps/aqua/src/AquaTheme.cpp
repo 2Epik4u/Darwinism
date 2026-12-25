@@ -21,6 +21,17 @@
 #include <QWindow>
 
 namespace Aqua {
+static QString aquaShellSettingsPath()
+{
+    QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    if (cfgPath.isEmpty()) {
+        const QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        if (!runtimeDir.isEmpty())
+            cfgPath = runtimeDir + QStringLiteral("/darwinism/shell.json");
+    }
+    return cfgPath;
+}
+
 static QColor g(int v, int a = 255) { return QColor(v, v, v, a); }
 
 static Colors lightColors()
@@ -742,10 +753,10 @@ Theme::Theme()
         QFile plain(QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/darwinism/plain.json"));
         if (plain.open(QIODevice::ReadOnly)) {
             const QJsonObject root = QJsonDocument::fromJson(plain.readAll()).object();
-            sysFont = root.value(QStringLiteral("theme")).toObject().value(QStringLiteral("font_family")).toString().trimmed();
+            sysFont = root.value(QStringLiteral("fonts")).toObject().value(QStringLiteral("family")).toString().trimmed();
         }
         if (sysFont.isEmpty()) {
-            const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+            const QString cfgPath = aquaShellSettingsPath();
             QFile cfg(cfgPath);
             if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
                 const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
@@ -878,7 +889,7 @@ void Theme::reevaluate()
     const QString oldFamily = m_family;
     const QString oldSf = m_sfFamily;
     QString sysFont;
-    const QString cfgPath = qEnvironmentVariable("DESKTOP_SHELL_SETTINGS");
+    const QString cfgPath = aquaShellSettingsPath();
     QFile cfg(cfgPath);
     if (!cfgPath.isEmpty() && cfg.open(QIODevice::ReadOnly)) {
         const QJsonObject root = QJsonDocument::fromJson(cfg.readAll()).object();
@@ -1051,6 +1062,57 @@ bool Theme::startSystemMove(QWidget *w)
         return false;
     }
     return true;
+}
+
+static QJsonObject shellSettingsObject()
+{
+    const QString cfgPath = aquaShellSettingsPath();
+    if (cfgPath.isEmpty())
+        return {};
+    QFile f(cfgPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+
+QString Theme::themeDirectory()
+{
+    const QJsonObject root = shellSettingsObject();
+    const QString dir = root.value(QStringLiteral("theme_directory")).toString();
+    if (!dir.isEmpty())
+        return dir;
+    return QString();
+}
+
+bool Theme::plain()
+{
+    const QJsonObject root = shellSettingsObject();
+    const QString name = root.value(QStringLiteral("config")).toObject().value(QStringLiteral("theme")).toString();
+    if (name == QLatin1String("plain"))
+        return true;
+    const QString dir = root.value(QStringLiteral("theme_directory")).toString();
+    return dir.isEmpty() || dir.endsWith(QLatin1String("/plain"));
+}
+
+QString Theme::assetPath(const QString &relative)
+{
+    if (plain())
+        return QString();
+    const QString dir = themeDirectory();
+    if (dir.isEmpty())
+        return QString();
+    const QString p = dir + QStringLiteral("/app-assets/") + relative;
+    return QFile::exists(p) ? p : QString();
+}
+
+QString Theme::appDisplayName(const QString &appId, const QString &plainFallback)
+{
+    const QJsonObject names = shellSettingsObject()
+                                  .value(QStringLiteral("theme")).toObject()
+                                  .value(QStringLiteral("apps")).toObject()
+                                  .value(QStringLiteral("names")).toObject();
+    const QString overrideName = names.value(appId).toString();
+    return overrideName.isEmpty() ? plainFallback : overrideName;
 }
 
 bool Theme::eventFilter(QObject *o, QEvent *e)

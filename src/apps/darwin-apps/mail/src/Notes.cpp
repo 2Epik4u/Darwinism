@@ -590,7 +590,8 @@ static QString shortDate(const QDateTime &d)
 namespace {
 Segmented::Glyph artGlyph(const QString &name, Segmented::Glyph drawn)
 {
-    QImage art(QStringLiteral(":/mail-art/%1%2@2x.png").arg(Theme::mojave() ? QStringLiteral("moj-") : QString(), name));
+    const QString ap = Theme::assetPath(QStringLiteral("mail/%1%2@2x.png").arg(Theme::mojave() ? QStringLiteral("moj-") : QString(), name));
+    QImage art = ap.isEmpty() ? QImage() : QImage(ap);
     if (art.isNull())
         return drawn;
     art.setDevicePixelRatio(1);
@@ -800,7 +801,8 @@ void junkBoxGlyph(QPainter &p, const QRectF &r, const QColor &c)
 void moveToGlyph(QPainter &p, const QRectF &r, const QColor &c)
 {
     static QImage art = [] {
-        QImage i(QStringLiteral(":/mail-art/moj-tb-move@2x.png"));
+        const QString mp = Theme::assetPath(QStringLiteral("mail/moj-tb-move@2x.png"));
+        QImage i = mp.isEmpty() ? QImage() : QImage(mp);
         return i.isNull() ? i : i.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }();
     if (!art.isNull()) {

@@ -1,4 +1,5 @@
 #include "AquaArt.h"
+#include "AquaTheme.h"
 
 #include <QPainter>
 #include <QPixmap>
@@ -8,6 +9,8 @@
 namespace Aqua {
 static QImage load(const QString &file)
 {
+    if (file.isEmpty())
+        return {};
     QImage image(file);
     if (image.isNull())
         return image;
@@ -17,7 +20,7 @@ static QImage load(const QString &file)
 
 static QString file(const QString &name, bool twice)
 {
-    return QStringLiteral(":/art/%1%2.png").arg(name, twice ? QStringLiteral("@2x") : QString());
+    return Theme::assetPath(QStringLiteral("aqua/art/%1%2.png").arg(name, twice ? QStringLiteral("@2x") : QString()));
 }
 
 QImage artImage(const QString &name)

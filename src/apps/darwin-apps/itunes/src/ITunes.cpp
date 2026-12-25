@@ -593,8 +593,8 @@ protected:
         p.setRenderHint(QPainter::Antialiasing);
         const QColor text = dk ? QColor(223, 223, 225) : QColor(38, 38, 38);
         const QPen hair(dk ? QColor(0, 0, 0, 0) : QColor(200, 200, 200), 1);
-        m_back = QRectF(8.5, 5.5, 22, 20);
-        m_fwd = QRectF(31.5, 5.5, 22, 20);
+        m_back = QRectF(8.5, 4.5, 26, 22);
+        m_fwd = QRectF(35.5, 4.5, 26, 22);
         for (const QRectF &r : {m_back, m_fwd}) {
             p.setPen(dk ? QPen(Qt::NoPen) : hair);
             p.setBrush(dk ? QColor(255, 255, 255, 28) : QColor(255, 255, 255));
@@ -605,7 +605,7 @@ protected:
         p.drawPolyline(QPolygonF{b + QPointF(2, -5), b + QPointF(-2.5, 0), b + QPointF(2, 5)});
         p.drawPolyline(QPolygonF{f + QPointF(-2, -5), f + QPointF(2.5, 0), f + QPointF(-2, 5)});
         const QFont bf = Theme::font(14);
-        m_source = QRectF(63.5, 5.5, 124, 20);
+        m_source = QRectF(71.5, 5.5, 124, 20);
         p.setPen(dk ? QPen(Qt::NoPen) : hair);
         p.setBrush(dk ? QColor(106, 107, 109) : QColor(255, 255, 255));
         p.drawRoundedRect(m_source, 4, 4);
@@ -1103,7 +1103,8 @@ ITunesWindow::ITunesWindow()
     connect(&Theme::instance(), &Theme::changed, this, [this] { fillSources(); });
 
     fillSources();
-    setViewMode(ViewMode(QSettings().value(QStringLiteral("ViewMode"), int(List)).toInt()));
+    const ViewMode savedMode = ViewMode(QSettings().value(QStringLiteral("ViewMode"), int(List)).toInt());
+    setViewMode(savedMode);
     setLyricsVisible(QSettings().value(QStringLiteral("ShowLyrics"), false).toBool());
     showSource();
     updateModes();
@@ -1111,6 +1112,8 @@ ITunesWindow::ITunesWindow()
         m_modes->hide();
         m_search->setPlaceholder(tr("Search Library"));
         setTab(QSettings().value(QStringLiteral("Tab"), 1).toInt());
+        if (savedMode == Flow)
+            setViewMode(Flow);
     }
     m_view->setFocus();
 
@@ -2009,6 +2012,23 @@ void ITunesWindow::setViewMode(ViewMode m)
 {
     if (m != m_mode && m_album)
         m_album->hide();
+    if (m == Flow) {
+        if (m_catalog) {
+            m_catalog = false;
+            if (m_searchAll)
+                m_searchAll->setChecked(true);
+        }
+        if (m_moj && m_page != 0) {
+            m_page = 0;
+            m_nav->current = 0;
+            m_nav->update();
+        }
+        if (m_source.startsWith(QLatin1String("device:"))) {
+            m_source = QStringLiteral("music");
+            fillSources();
+            showSource();
+        }
+    }
     m_mode = m;
     m_modes->setSelected(int(m));
     if (QAction *a = m_act.value(QStringLiteral("mode%1").arg(int(m))))
@@ -2016,13 +2036,24 @@ void ITunesWindow::setViewMode(ViewMode m)
     m_model->setAlbumMode(m == AlbumList);
     m_view->setColumnHidden(TrackModel::AlbumArt, m != AlbumList);
     m_flow->setVisible(m == Flow);
-    m_stack->setCurrentIndex(m == Grid ? 1 : 0);
+    if (m == Grid)
+        m_stack->setCurrentIndex(1);
+    else
+        m_stack->setCurrentWidget(m_flowSplit);
     if (m == Grid)
         m_grid->setTracks(m_model->ids());
     if (m == Flow) {
         m_flow->setTracks(m_model->ids());
         if (!m_view->selectedIds().isEmpty())
             m_flow->showTrack(m_view->selectedIds().first());
+        m_flow->show();
+        const QList<int> sizes = m_flowSplit->sizes();
+        if (sizes.size() == 2 && sizes[0] < 120) {
+            const int total = qMax(500, m_flowSplit->height());
+            m_flowSplit->setSizes({total * 55 / 100, total * 45 / 100});
+        }
+        m_flow->update();
+        m_flow->setFocus();
     }
     QSettings().setValue(QStringLiteral("ViewMode"), int(m));
 }

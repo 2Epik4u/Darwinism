@@ -1008,7 +1008,7 @@ def change_icons(theme):
     theme.set("cursors", "theme", f'"{ICON_THEME}"', "Sea Lion's pointers, through the linked cursors folder.")
 
 
-LINKED = ["fonts", "wallpapers"]
+LINKED = ["fonts", "wallpapers", "app-assets"]
 
 
 def build(work_dir, light_dir, output_dir):
@@ -1027,6 +1027,8 @@ def build(work_dir, light_dir, output_dir):
             child.unlink()
     shutil.copytree(light_dir / "images", output_dir / "images")
     for name in LINKED:
+        if not (light_dir / name).exists():
+            continue
         # Relative, so the pair of themes can move together.
         (output_dir / name).symlink_to(Path("..") / light_dir.name / name)
 

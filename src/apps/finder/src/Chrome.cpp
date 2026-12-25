@@ -5,6 +5,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QDrag>
 #include <QFile>
 #include <QFileInfo>
 #include <QHelpEvent>
@@ -13,12 +14,14 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QPainterPath>
 #include <QToolTip>
+#include <QUrl>
 #include <QWindow>
 
 static QColor g118() { return QColor(118, 118, 118); }
@@ -69,7 +72,17 @@ SegButton::SegButton(const QVector<Glyph::Id> &glyphs, int segWidth, QWidget *pa
 
 QSize SegButton::sizeHint() const
 {
-    return QSize(m_glyphs.size() * m_segWidth + 1, 23);
+    const int gap = m_separated && m_glyphs.size() > 1 ? 1 : 0;
+    return QSize(m_glyphs.size() * m_segWidth + (m_glyphs.size() - 1) * gap + 1, 23);
+}
+
+void SegButton::setSeparated(bool on)
+{
+    if (m_separated == on)
+        return;
+    m_separated = on;
+    setFixedSize(sizeHint());
+    update();
 }
 
 void SegButton::setChecked(int seg)
@@ -100,7 +113,8 @@ void SegButton::setToolTips(const QStringList &tips)
 
 int SegButton::segmentAt(int x) const
 {
-    return qBound(0, x / m_segWidth, m_glyphs.size() - 1);
+    const int step = m_segWidth + (m_separated ? 1 : 0);
+    return qBound(0, x / qMax(1, step), m_glyphs.size() - 1);
 }
 
 bool SegButton::event(QEvent *e)
@@ -125,6 +139,54 @@ void SegButton::paintEvent(QPaintEvent *)
     const bool active = windowActive(this);
     const qreal radius = 3.5;
 
+    const int n = m_glyphs.size();
+    if (m_separated && n > 1) {
+        const int gap = 1;
+        for (int i = 0; i < n; ++i) {
+            const qreal bx = i * (m_segWidth + gap);
+            const QRectF bRect(bx, 0, m_segWidth, H);
+            const bool on = i == m_pressed || (m_exclusive && i == m_checked);
+            const bool drawBorder = (on ? c.btnPressedBorder.alpha() : qMax(c.btnBorderTop.alpha(), c.btnBorderBottom.alpha())) > 0;
+            p.fillPath(roundedRect(bRect.translated(0, 1), radius), c.btnUnderHighlight);
+            const QPainterPath bOuter = roundedRect(bRect, radius);
+            const QPainterPath bFill = drawBorder ? roundedRect(bRect.adjusted(1, 1, -1, -1), radius - 1) : bOuter;
+            if (on) {
+                if (drawBorder)
+                    p.fillPath(bOuter, c.btnPressedBorder);
+                QLinearGradient pressed(0, 1, 0, H - 1);
+                pressed.setColorAt(0, c.btnPressedTop);
+                pressed.setColorAt(1, c.btnPressedBottom);
+                p.fillPath(bFill, pressed);
+            } else {
+                if (drawBorder) {
+                    QLinearGradient border(0, 0, 0, H);
+                    border.setColorAt(0, c.btnBorderTop);
+                    border.setColorAt(1, c.btnBorderBottom);
+                    p.fillPath(bOuter, border);
+                }
+                QLinearGradient fill(0, 1, 0, H - 1);
+                fill.setColorAt(0, c.btnTop);
+                fill.setColorAt(1, c.btnBottom);
+                p.fillPath(bFill, fill);
+            }
+        }
+        if (!active)
+            p.setOpacity(0.55);
+        for (int i = 0; i < n; ++i) {
+            const qreal bx = i * (m_segWidth + gap);
+            const bool on = i == m_pressed || (m_exclusive && i == m_checked);
+            QColor col = on ? c.glyphOn : c.glyph;
+            QColor emb = on ? c.glyphOnEmboss : c.glyphEmboss;
+            if (!m_enabled[i]) {
+                col.setAlphaF(0.38);
+                emb.setAlphaF(emb.alphaF() * 0.5);
+            }
+            const qreal cx = bx + m_segWidth / 2.0 + 0.5;
+            Glyph::paintEmbossed(p, m_glyphs[i], QRectF(cx - 8, H / 2.0 - 8, 16, 16), col, emb);
+        }
+        return;
+    }
+
     p.fillPath(roundedRect(QRectF(0, 1, W, H), radius), c.btnUnderHighlight);
     QLinearGradient border(0, 0, 0, H);
     border.setColorAt(0, c.btnBorderTop);
@@ -137,7 +199,6 @@ void SegButton::paintEvent(QPaintEvent *)
     fill.setColorAt(1, c.btnBottom);
     p.fillPath(inner, fill);
 
-    const int n = m_glyphs.size();
     for (int i = 0; i < n; ++i) {
         const bool on = i == m_pressed || (m_exclusive && i == m_checked);
         if (!on)
@@ -369,6 +430,7 @@ TitleToolbar::TitleToolbar(QWidget *parent)
 {
     setMouseTracking(true);
     nav = new SegButton({Glyph::Back, Glyph::Forward}, 26, this);
+    nav->setSeparated(Theme::mojave());
     nav->setToolTips({tr("Back"), tr("Forward")});
     view = new SegButton({Glyph::ViewIcons, Glyph::ViewList, Glyph::ViewColumns, Glyph::ViewCoverFlow}, Theme::mojave() ? 27 : 28, this);
     view->setExclusive(true);
@@ -395,6 +457,11 @@ void TitleToolbar::setTitle(const QString &title, const QIcon &icon)
     m_title = title;
     m_icon = icon;
     update(QRect(0, 0, width(), m_titleHeight));
+}
+
+void TitleToolbar::setProxyPath(const QString &path)
+{
+    m_proxyPath = path;
 }
 
 void TitleToolbar::setTabsVisible(bool visible)
@@ -560,10 +627,15 @@ void TitleToolbar::paintEvent(QPaintEvent *)
     const int tw = fm.horizontalAdvance(text);
     const int total = (m_icon.isNull() ? 0 : 20) + tw;
     int x = (w - total) / 2;
+    const int titleStart = x;
     if (!m_icon.isNull()) {
-        m_icon.paint(&p, QRect(x, 3, 16, 16), Qt::AlignCenter, active ? QIcon::Normal : QIcon::Disabled);
+        m_iconRect = QRect(x, 3, 16, 16);
+        m_icon.paint(&p, m_iconRect, Qt::AlignCenter, active ? QIcon::Normal : QIcon::Disabled);
         x += 20;
+    } else {
+        m_iconRect = QRect();
     }
+    m_titleRect = QRect(titleStart, 0, total, m_titleHeight);
     p.setPen(active ? c.titleText : c.titleTextInactive);
     if (!c.dark && active) {
         p.save();
@@ -576,6 +648,21 @@ void TitleToolbar::paintEvent(QPaintEvent *)
 
 void TitleToolbar::mousePressEvent(QMouseEvent *e)
 {
+    const bool inTitle = !m_system && m_titleRect.isValid()
+        && m_titleRect.adjusted(-6, 0, 6, 0).contains(e->pos());
+    const bool contextClick = e->button() == Qt::RightButton
+        || (e->button() == Qt::LeftButton && (e->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)));
+    if (contextClick) {
+        if (inTitle) {
+            emit titlePathMenuRequested(mapToGlobal(QPoint(qMax(0, m_titleRect.left() - 22), 0)));
+            return;
+        }
+        if (e->button() == Qt::RightButton && lightAt(e->pos()) < 0) {
+            emit toolbarContextMenuRequested(mapToGlobal(e->pos()));
+            return;
+        }
+        return;
+    }
     if (e->button() != Qt::LeftButton)
         return;
     const int light = lightAt(e->pos());
@@ -585,6 +672,12 @@ void TitleToolbar::mousePressEvent(QMouseEvent *e)
         return;
     }
     m_pressPos = e->pos();
+    if (!m_proxyPath.isEmpty() && m_iconRect.isValid() && m_iconRect.adjusted(-2, -2, 2, 2).contains(e->pos())) {
+        m_proxyDragArmed = true;
+        m_dragArmed = false;
+        return;
+    }
+    m_proxyDragArmed = false;
     m_dragArmed = true;
 }
 
@@ -595,6 +688,18 @@ void TitleToolbar::mouseMoveEvent(QMouseEvent *e)
         m_hoverLights = hover;
         update(QRect(0, 0, 80, 22));
     }
+    if (m_proxyDragArmed && (e->buttons() & Qt::LeftButton)
+        && (e->pos() - m_pressPos).manhattanLength() >= QApplication::startDragDistance()) {
+        m_proxyDragArmed = false;
+        auto *drag = new QDrag(this);
+        auto *mime = new QMimeData;
+        mime->setUrls({QUrl::fromLocalFile(m_proxyPath)});
+        drag->setMimeData(mime);
+        if (!m_icon.isNull())
+            drag->setPixmap(m_icon.pixmap(16, 16));
+        drag->exec(Qt::CopyAction | Qt::MoveAction | Qt::LinkAction);
+        return;
+    }
     if (e->buttons() & Qt::LeftButton)
         startWindowMoveIfDragged(this, m_pressPos, e->pos(), m_dragArmed);
 }
@@ -602,6 +707,7 @@ void TitleToolbar::mouseMoveEvent(QMouseEvent *e)
 void TitleToolbar::mouseReleaseEvent(QMouseEvent *e)
 {
     m_dragArmed = false;
+    m_proxyDragArmed = false;
     const int pressed = m_pressedLight;
     m_pressedLight = -1;
     update(QRect(0, 0, 80, 22));

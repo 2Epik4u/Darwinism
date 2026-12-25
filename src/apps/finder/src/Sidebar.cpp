@@ -19,6 +19,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QSettings>
+#include <QScrollBar>
 #include <QStandardItemModel>
 #include <QStandardPaths>
 #include <QStyledItemDelegate>
@@ -214,6 +215,18 @@ Sidebar::Sidebar(QWidget *parent)
     setEditTriggers(NoEditTriggers);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollMode(ScrollPerPixel);
+    auto *sbTimer = new QTimer(this);
+    sbTimer->setSingleShot(true);
+    sbTimer->setInterval(900);
+    connect(sbTimer, &QTimer::timeout, this, [this] {
+        setProperty("_overlay_scrolling", false);
+        viewport()->update();
+    });
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this, sbTimer] {
+        setProperty("_overlay_scrolling", true);
+        viewport()->update();
+        sbTimer->start();
+    });
     setUniformItemSizes(false);
     setAcceptDrops(true);
     viewport()->setAcceptDrops(true);
@@ -260,6 +273,8 @@ void Sidebar::springAt(const QModelIndex &index)
 void Sidebar::applyTheme()
 {
     ViewKit::styleScrollBars(this);
+    const bool overlay = Theme::styleSheet().contains(QStringLiteral("background:transparent;"));
+    setVerticalScrollBarPolicy(overlay ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
     if (m_builtDesign != Theme::design())
         rebuild();
     viewport()->update();
@@ -577,6 +592,22 @@ void Sidebar::paintEvent(QPaintEvent *e)
         }
     }
     QListView::paintEvent(e);
+    if (verticalScrollBarPolicy() == Qt::ScrollBarAlwaysOff && verticalScrollBar()->maximum() > 0) {
+        const bool hoverNearEdge = underMouse() &&
+                                   viewport()->mapFromGlobal(QCursor::pos()).x() >= viewport()->width() - 16;
+        if (property("_overlay_scrolling").toBool() || hoverNearEdge) {
+            QScrollBar *sb = verticalScrollBar();
+            const qreal range = sb->maximum() + sb->pageStep();
+            const qreal h = qMax<qreal>(28.0, viewport()->height() * (sb->pageStep() / qMax<qreal>(1.0, range)));
+            const qreal maxY = qMax<qreal>(0.0, viewport()->height() - h - 4.0);
+            const qreal y = 2.0 + maxY * (sb->value() / qMax<qreal>(1.0, sb->maximum()));
+            QPainter p(viewport());
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setPen(Qt::NoPen);
+            p.setBrush(Theme::c().dark ? QColor(255, 255, 255, 115) : QColor(0, 0, 0, 100));
+            p.drawRoundedRect(QRectF(viewport()->width() - 7.0, y, 4.5, h), 2.25, 2.25);
+        }
+    }
     if (m_dropLine >= 0) {
         QPainter p(viewport());
         p.setRenderHint(QPainter::Antialiasing, true);

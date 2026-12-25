@@ -9,7 +9,6 @@ set(CMAKE_AUTORCC ON)
 find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets Network WebSockets)
 
 add_executable(darwinism-messages
-    data/caption.qrc
     src/main.cpp
     src/Store.cpp
     src/Gateway.cpp

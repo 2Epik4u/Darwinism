@@ -108,6 +108,17 @@ ShellRoot {
         }
     }
 
+    TouchIdDialog {
+        screen: shell.mainScreen
+        id: touchIdDialog
+        settings: shell.settings
+        onRequestChanged: {
+            if (request !== null) {
+                sounds.play("dialog-question")
+            }
+        }
+    }
+
     ForceQuitDialog {
         screen: shell.mainScreen
         id: forceQuitDialog
@@ -347,7 +358,7 @@ ShellRoot {
 
     Authentication {
         settings: shell.settings
-        dialog: confirmDialog
+        dialog: touchIdDialog
     }
 
     BluetoothPairing {
@@ -498,6 +509,19 @@ ShellRoot {
         raised: appGrid.open || notificationList.showing || windowOverview.showing
     }
 
+    property var pendingDockScreen: null
+    Timer {
+        id: dockScreenSwap
+        interval: Math.max(16, dock.hideMotion.duration_ms ?? 250)
+        onTriggered: {
+            if (shell.pendingDockScreen !== null) {
+                shell.dockScreen = shell.pendingDockScreen
+                shell.pendingDockScreen = null
+            }
+            dock.switchingScreen = false
+        }
+    }
+
     Variants {
         model: Quickshell.screens
         PanelWindow {
@@ -514,8 +538,10 @@ ShellRoot {
             Rectangle { anchors.fill: parent; color: "#01000000" }
             HoverHandler {
                 onHoveredChanged: {
-                    if (hovered && shell.dockScreen !== modelData) {
-                        shell.dockScreen = modelData
+                    if (hovered && shell.dockScreen !== modelData && shell.pendingDockScreen !== modelData) {
+                        shell.pendingDockScreen = modelData
+                        dock.switchingScreen = true
+                        dockScreenSwap.restart()
                     }
                 }
             }

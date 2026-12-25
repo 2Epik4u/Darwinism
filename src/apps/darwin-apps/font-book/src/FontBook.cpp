@@ -132,7 +132,8 @@ static QIcon artOr(const QString &name, const QIcon &fallback)
         return icon;
     QIcon tinted;
     for (const QString &suffix : {QString(), QStringLiteral("@2x")}) {
-        QImage art(QStringLiteral(":/art/%1%2.png").arg(name, suffix));
+        const QString fp = Theme::assetPath(QStringLiteral("aqua/art/%1%2.png").arg(name, suffix));
+        QImage art = fp.isEmpty() ? QImage() : QImage(fp);
         if (art.isNull())
             continue;
         art = art.convertToFormat(QImage::Format_ARGB32_Premultiplied);

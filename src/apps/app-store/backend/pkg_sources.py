@@ -133,8 +133,64 @@ def _find_cached_icon(icon_name, icon_roots):
     return ""
 
 
+def _preferred_langs():
+    """Returns ordered preferred AppStream language codes from the process locale."""
+    raw = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en").strip()
+    raw = raw.split(".", 1)[0].split("@", 1)[0]
+    if not raw or raw.upper() in ("C", "POSIX"):
+        return ["en"]
+    langs = [raw]
+    base = raw.split("_", 1)[0]
+    if base and base != raw:
+        langs.append(base)
+    if "en" not in langs:
+        langs.append("en")
+    return langs
+
+
+_XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+
+def _pick_localized(parent, tag, langs=None):
+    """Picks the best matching child element for `tag` respecting xml:lang."""
+    if parent is None:
+        return None
+    matches = parent.findall(tag)
+    if not matches:
+        return None
+    if len(matches) == 1:
+        return matches[0]
+    preferred = langs if langs is not None else _preferred_langs()
+    by_lang = {}
+    untagged = None
+    for el in matches:
+        lang = el.attrib.get(_XML_LANG, "")
+        if not lang:
+            if untagged is None:
+                untagged = el
+        elif lang not in by_lang:
+            by_lang[lang] = el
+    for lang in preferred:
+        if lang in by_lang:
+            return by_lang[lang]
+        # Match e.g. "en_US" against "en-US" or "en".
+        dash = lang.replace("_", "-")
+        if dash in by_lang:
+            return by_lang[dash]
+    # Untagged AppStream elements are always canonical English.
+    if untagged is not None:
+        return untagged
+    return matches[0]
+
+
+def _pick_text(parent, tag, langs=None):
+    el = _pick_localized(parent, tag, langs)
+    return (el.text or "").strip() if el is not None else ""
+
+
 def _parse_appstream_file(xml_path, source, source_label, icon_roots, installed_map, updates_map, is_flatpak=False):
     apps = []
+    langs = _preferred_langs()
     try:
         if str(xml_path).endswith(".gz"):
             with gzip.open(xml_path, "rb") as f:
@@ -171,15 +227,17 @@ def _parse_appstream_file(xml_path, source, source_label, icon_roots, installed_
             if not pkg_id:
                 continue
 
-        title = (comp.findtext("name") or clean_id).strip()
-        summary = (comp.findtext("summary") or "").strip()
-        description = _clean_description(comp.find("description"))
+        title = _pick_text(comp, "name", langs) or clean_id
+        summary = _pick_text(comp, "summary", langs)
+        description = _clean_description(_pick_localized(comp, "description", langs))
 
         cats = [c.text.strip() for c in comp.findall("categories/category") if c.text]
         category = _map_category(cats)
 
-        dev_elem = comp.find("developer/name")
-        developer = (dev_elem.text if dev_elem is not None and dev_elem.text else comp.findtext("developer_name") or "").strip()
+        dev_parent = comp.find("developer")
+        developer = _pick_text(dev_parent, "name", langs) if dev_parent is not None else ""
+        if not developer:
+            developer = _pick_text(comp, "developer_name", langs)
         license_str = (comp.findtext("project_license") or "").strip()
 
         icon_path = ""
@@ -217,7 +275,7 @@ def _parse_appstream_file(xml_path, source, source_label, icon_roots, installed_
             ts = rel.attrib.get("date", "").strip()
             if ts:
                 released = ts[:10]
-            whats_new = _clean_description(rel.find("description"))
+            whats_new = _clean_description(_pick_localized(rel, "description", langs))
 
         installed_ver = installed_map.get(pkg_id, "")
         update_ver = updates_map.get(pkg_id, "")
@@ -498,9 +556,12 @@ def search_aur(query, limit=25):
 
 
 def _run_with_progress(cmd, step_name, on_progress):
+    import sys
+    print(f"app-store: running {' '.join(cmd)}", file=sys.stderr, flush=True)
     on_progress(step_name, 0.1)
     proc = subprocess.Popen(
         cmd,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -552,6 +613,60 @@ def install_system_package(name, on_progress, origin="flathub"):
         _run_with_progress(["pkexec", "dnf", "install", "-y", pkg_id], "installing", on_progress)
     else:
         raise web.StoreProblem(f"Unsupported package source: {source}")
+
+
+def update_system_package(name, on_progress, origin="flathub"):
+    """Updates a single system package cleanly."""
+    source, _, pkg_id = name.partition(":")
+    if not pkg_id:
+        raise web.StoreProblem(f"Invalid system package identifier: {name}")
+
+    if source == "flatpak":
+        _run_with_progress(["flatpak", "update", "-y", "--noninteractive", pkg_id], "installing", on_progress)
+    elif source == "pacman":
+        # Avoid partial upgrades on Arch: sync and upgrade cleanly via pacman -Syu.
+        _run_with_progress(["pkexec", "pacman", "-Syu", "--noconfirm"], "installing", on_progress)
+    elif source == "aur":
+        helper = _aur_helper()
+        if not helper:
+            raise web.StoreProblem("No AUR helper (paru or yay) is installed.")
+        _run_with_progress([helper, "--sudo", "pkexec", "-Syu", "--noconfirm", pkg_id], "installing", on_progress)
+    elif source == "apt":
+        _run_with_progress(["pkexec", "apt-get", "install", "--only-upgrade", "-y", pkg_id], "installing", on_progress)
+    elif source == "dnf":
+        _run_with_progress(["pkexec", "dnf", "upgrade", "-y", pkg_id], "installing", on_progress)
+    else:
+        raise web.StoreProblem(f"Unsupported package source: {source}")
+
+
+def update_all_system(names, on_progress):
+    """Updates all pending system packages in a single command per backend."""
+    sources = {n.partition(":")[0] for n in names if ":" in n}
+    if not sources:
+        return
+    steps = []
+    if "flatpak" in sources:
+        steps.append(["flatpak", "update", "-y", "--noninteractive"])
+    if "aur" in sources:
+        helper = _aur_helper()
+        if helper:
+            steps.append([helper, "--sudo", "pkexec", "-Syu", "--noconfirm"])
+        elif "pacman" in sources:
+            steps.append(["pkexec", "pacman", "-Syu", "--noconfirm"])
+    elif "pacman" in sources:
+        steps.append(["pkexec", "pacman", "-Syu", "--noconfirm"])
+    if "apt" in sources:
+        steps.append(["pkexec", "apt-get", "upgrade", "-y"])
+    if "dnf" in sources:
+        steps.append(["pkexec", "dnf", "upgrade", "-y"])
+
+    if not steps:
+        raise web.StoreProblem("No supported package manager found for updates.")
+    count = len(steps)
+    for i, cmd in enumerate(steps):
+        def scaled(step, frac, idx=i):
+            on_progress(step, (idx + frac) / count)
+        _run_with_progress(cmd, "installing", scaled)
 
 
 def remove_system_package(name, on_progress):

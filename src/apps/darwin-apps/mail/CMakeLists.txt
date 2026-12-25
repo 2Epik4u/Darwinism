@@ -13,8 +13,7 @@ add_executable(darwinism-mail
     src/OAuth.cpp
     src/AccountSetup.cpp
     src/Compose.cpp
-    src/MailIcons.cpp
-    data/art.qrc)
+    src/MailIcons.cpp)
 darwinism_app(darwinism-mail)
 target_link_libraries(darwinism-mail PRIVATE Qt6::PrintSupport Qt6::Network)
 install(FILES data/darwinism-mail.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

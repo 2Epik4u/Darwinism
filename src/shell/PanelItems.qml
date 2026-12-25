@@ -56,7 +56,8 @@ Row {
     // The active window's application name, from its desktop entry if any.
     readonly property string activeApplicationName: {
         if (showsDesktopMenus) {
-            return panel.shell?.desktopName || desktopMenus?.name || (showsFinderDesktopMenus ? "Finder" : "")
+            const themeFinder = panel.settings?.theme?.apps?.names?.["darwinism-finder"]
+            return panel.shell?.desktopName || desktopMenus?.name || (showsFinderDesktopMenus ? (themeFinder || "Files") : "")
         }
         const window = ToplevelManager.activeToplevel
         if (window === null) {
@@ -137,7 +138,9 @@ Row {
             return null
         }
         const label = applicationMenus[0].label
-        if (showsDesktopMenus || label === activeApplicationName || label === activeEntry?.name) {
+        const isFinderOwnMenu = activeEntry?.id === "darwinism-finder"
+            && (label === "Finder" || label === "Files")
+        if (showsDesktopMenus || label === activeApplicationName || label === activeEntry?.name || isFinderOwnMenu) {
             return applicationMenus[0]
         }
         return null
@@ -475,7 +478,12 @@ Row {
                         itemRow: row
                         text: topMenu?.label ?? ""
                         menuItems: topMenu?.children ?? []
-                        onOpening: row.menuAboutToShow(topMenu.id)
+                        hasLazyMenu: Boolean(topMenu?.hasSubmenu ?? false)
+                        onOpening: {
+                            if (topMenu !== undefined) {
+                                row.menuAboutToShow(topMenu.id)
+                            }
+                        }
                         onChosen: id => row.chooseMenuEntry(id)
                     }
                 }

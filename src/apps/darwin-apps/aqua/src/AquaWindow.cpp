@@ -464,6 +464,22 @@ void BottomBar::paintEvent(QPaintEvent *)
     const Colors &c = Theme::c();
     const bool active = Theme::isActive(this);
     const QRectF r = rect();
+    const QWidget *win = window();
+    const bool square = !win || win->isFullScreen() ||
+                        (win->layout() && win->layout()->contentsMargins().isNull());
+    if (!square) {
+        const qreal rad = 5.0;
+        QPainterPath clip;
+        clip.moveTo(r.left(), r.top());
+        clip.lineTo(r.right() + 1, r.top());
+        clip.lineTo(r.right() + 1, r.bottom() + 1 - rad);
+        clip.quadTo(QPointF(r.right() + 1, r.bottom() + 1), QPointF(r.right() + 1 - rad, r.bottom() + 1));
+        clip.lineTo(r.left() + rad, r.bottom() + 1);
+        clip.quadTo(QPointF(r.left(), r.bottom() + 1), QPointF(r.left(), r.bottom() + 1 - rad));
+        clip.closeSubpath();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setClipPath(clip);
+    }
     if (m_top.isValid() && !c.dark) {
         vgradient(p, r, active ? m_top : m_top.lighter(104), active ? m_bottom : m_top);
         p.fillRect(QRectF(0, 0, r.width(), 1), active ? m_line : m_line.lighter(130));
@@ -542,6 +558,120 @@ protected:
     }
 };
 
+static QRegion bottomRoundedRegion(const QSize &sz, qreal rad)
+{
+    if (sz.isEmpty() || rad <= 0)
+        return {};
+    QPainterPath p;
+    const QRectF r(0, 0, sz.width(), sz.height());
+    p.moveTo(r.left(), r.top());
+    p.lineTo(r.right(), r.top());
+    p.lineTo(r.right(), r.bottom() - rad);
+    p.quadTo(r.bottomRight(), QPointF(r.right() - rad, r.bottom()));
+    p.lineTo(r.left() + rad, r.bottom());
+    p.quadTo(r.bottomLeft(), QPointF(r.left(), r.bottom() - rad));
+    p.closeSubpath();
+    return QRegion(p.toFillPolygon().toPolygon());
+}
+
+class InnerRimOverlay : public QWidget {
+public:
+    explicit InnerRimOverlay(QWidget *frame, bool shadowOn)
+        : QWidget(frame)
+        , m_frame(frame)
+        , m_shadowOn(shadowOn)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAttribute(Qt::WA_TranslucentBackground, true);
+        frame->installEventFilter(this);
+        connect(&Theme::instance(), &Theme::changed, this, [this] {
+            sync();
+            update();
+        });
+        sync();
+    }
+
+protected:
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (o == m_frame && (e->type() == QEvent::Resize || e->type() == QEvent::Show ||
+                             e->type() == QEvent::ChildAdded || e->type() == QEvent::LayoutRequest)) {
+            sync();
+        }
+        return false;
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        if (!m_shadowOn || !Theme::dark() || !Theme::mojave())
+            return;
+        const QWidget *win = window();
+        if (!win || win->isFullScreen())
+            return;
+        const bool active = Theme::isActive(this);
+        const QColor topCol = active ? QColor(255, 255, 255, 0x38) : QColor(255, 255, 255, 0x24);
+        const QColor sideCol = active ? QColor(255, 255, 255, 0x2e) : QColor(255, 255, 255, 0x1c);
+        const QColor botCol = active ? QColor(255, 255, 255, 0x29) : QColor(255, 255, 255, 0x18);
+
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setBrush(Qt::NoBrush);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        constexpr qreal rad = 4.5;
+
+        QPainterPath top;
+        top.moveTo(r.left(), r.top() + rad);
+        top.quadTo(r.topLeft(), QPointF(r.left() + rad, r.top()));
+        top.lineTo(r.right() - rad, r.top());
+        top.quadTo(r.topRight(), QPointF(r.right(), r.top() + rad));
+        p.setPen(QPen(topCol, 1));
+        p.drawPath(top);
+
+        if (r.bottom() - rad > r.top() + rad) {
+            p.setPen(QPen(sideCol, 1));
+            p.drawLine(QPointF(r.left(), r.top() + rad), QPointF(r.left(), r.bottom() - rad));
+            p.drawLine(QPointF(r.right(), r.top() + rad), QPointF(r.right(), r.bottom() - rad));
+        }
+
+        QPainterPath bot;
+        bot.moveTo(r.left(), r.bottom() - rad);
+        bot.quadTo(r.bottomLeft(), QPointF(r.left() + rad, r.bottom()));
+        bot.lineTo(r.right() - rad, r.bottom());
+        bot.quadTo(r.bottomRight(), QPointF(r.right(), r.bottom() - rad));
+        p.setPen(QPen(botCol, 1));
+        p.drawPath(bot);
+    }
+
+private:
+    void sync()
+    {
+        if (!m_frame)
+            return;
+        const bool square = !m_shadowOn || (window() && window()->isFullScreen());
+        for (QObject *child : m_frame->children()) {
+            auto *w = qobject_cast<QWidget *>(child);
+            if (!w || w == this || qobject_cast<TitleBar *>(w) || qobject_cast<QMenuBar *>(w) ||
+                qobject_cast<BottomBar *>(w) || dynamic_cast<ResizeGrip *>(w))
+                continue;
+            if (!square && w->isVisible() && w->geometry().bottom() >= m_frame->rect().bottom() - 1)
+                w->setMask(bottomRoundedRegion(w->size(), 5.0));
+            else if (!w->mask().isEmpty())
+                w->clearMask();
+        }
+        const bool show = m_shadowOn && Theme::dark() && Theme::mojave() &&
+                          (!window() || !window()->isFullScreen());
+        if (geometry() != m_frame->rect())
+            setGeometry(m_frame->rect());
+        setVisible(show);
+        if (show)
+            raise();
+    }
+
+    QWidget *m_frame;
+    bool m_shadowOn;
+};
+
 class Frame : public QWidget {
 public:
     using QWidget::QWidget;
@@ -553,15 +683,13 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
         QPainterPath path;
-        const QRectF r = rect();
+        const QRectF r(0, 0, width(), height());
         const qreal rad = square ? 0 : 5;
-        path.moveTo(r.left(), r.bottom() + 1);
-        path.lineTo(r.left(), r.top() + rad);
-        path.quadTo(r.topLeft(), QPointF(r.left() + rad, r.top()));
-        path.lineTo(r.right() + 1 - rad, r.top());
-        path.quadTo(QPointF(r.right() + 1, r.top()), QPointF(r.right() + 1, r.top() + rad));
-        path.lineTo(r.right() + 1, r.bottom() + 1);
-        path.closeSubpath();
+        if (rad > 0) {
+            path.addRoundedRect(r, rad, rad);
+        } else {
+            path.addRect(r);
+        }
         p.fillPath(path, Theme::c().window);
     }
 };
@@ -615,6 +743,7 @@ Window::Window(QWidget *parent)
     m_central = new QWidget(m_frame);
     m_frameLayout->addWidget(m_central, 1);
     new ResizeGrip(m_frame);
+    new InnerRimOverlay(m_frame, m_shadowOn);
     connect(&Theme::instance(), &Theme::changed, this, [this] {
         m_shadow = QImage();
         update();
@@ -769,6 +898,7 @@ void Window::updateMargins()
                 qApp->installEventFilter(this);
         }
     } else if (m_titleHiddenForFs) {
+        sendFullscreenTitlebarHover(false);
         m_titleHiddenForFs = false;
         m_fsBarShown = false;
         m_fsPendingHide = false;
@@ -810,8 +940,10 @@ void Window::paintEvent(QPaintEvent *)
     const qreal rad = 5.5;
     QPainterPath sides;
     sides.moveTo(fr.left(), fr.top() + rad);
-    sides.lineTo(fr.left(), fr.bottom());
-    sides.lineTo(fr.right(), fr.bottom());
+    sides.lineTo(fr.left(), fr.bottom() - rad);
+    sides.quadTo(fr.bottomLeft(), QPointF(fr.left() + rad, fr.bottom()));
+    sides.lineTo(fr.right() - rad, fr.bottom());
+    sides.quadTo(fr.bottomRight(), QPointF(fr.right(), fr.bottom() - rad));
     sides.lineTo(fr.right(), fr.top() + rad);
     QPainterPath top;
     top.moveTo(fr.left(), fr.top() + rad);
@@ -833,6 +965,8 @@ void Window::changeEvent(QEvent *e)
                 windowHandle()->setProperty("_darwinism_moving", false);
             releaseTitle();
             registerMenus();
+        } else {
+            sendFullscreenTitlebarHover(false);
         }
         update();
         for (QWidget *w : findChildren<QWidget *>())
@@ -862,6 +996,26 @@ void Window::showEvent(QShowEvent *e)
     QTimer::singleShot(1000, this, &Window::registerMenus);
 }
 
+void Window::sendFullscreenTitlebarHover(bool hovered)
+{
+#ifdef HAVE_DBUS
+    if (m_fsHoverSent == hovered)
+        return;
+    m_fsHoverSent = hovered;
+    const QString output = (windowHandle() && windowHandle()->screen())
+        ? windowHandle()->screen()->name()
+        : QString();
+    QDBusMessage sig = QDBusMessage::createSignal(
+        QStringLiteral("/org/darwinism/Shell/FullscreenBar"),
+        QStringLiteral("org.darwinism.Shell.FullscreenBar"),
+        QStringLiteral("TitlebarHover"));
+    sig << output << hovered;
+    QDBusConnection::sessionBus().send(sig);
+#else
+    Q_UNUSED(hovered);
+#endif
+}
+
 void Window::setFullscreenTitleShown(bool shown, int panelHeight, int durationMs, const QString &curve)
 {
     if (!isFullScreen() || !m_titleHiddenForFs || m_title->parent() != m_frame)
@@ -880,6 +1034,8 @@ void Window::setFullscreenTitleShown(bool shown, int panelHeight, int durationMs
             m_title->raise();
             m_title->show();
         }
+    } else {
+        sendFullscreenTitlebarHover(false);
     }
     if (m_fsDurationMs <= 0 || startY == endY) {
         m_fsAnim->stop();
@@ -915,6 +1071,7 @@ void Window::onFullscreenBarChanged(const QString &output, bool shown, int panel
         return;
     if (!shown && (m_title->underMouse() || QApplication::activePopupWidget())) {
         m_fsPendingHide = true;
+        sendFullscreenTitlebarHover(true);
         return;
     }
     setFullscreenTitleShown(shown, panelHeight, durationMs, curve);
@@ -933,7 +1090,10 @@ bool Window::eventFilter(QObject *o, QEvent *e)
                 : static_cast<QHoverEvent *>(e)->position().toPoint();
             const int y = w->mapTo(this, local).y();
             const int barH = m_title->sizeHint().height();
-            if (m_fsPendingHide && y > m_fsPanelHeight + barH + 8) {
+            const bool overTitle = m_fsBarShown && y >= 0 && y <= m_fsPanelHeight + barH + 2;
+            const bool keepOpen = overTitle || (m_fsBarShown && QApplication::activePopupWidget());
+            sendFullscreenTitlebarHover(keepOpen);
+            if (m_fsPendingHide && !keepOpen && y > m_fsPanelHeight + barH + 8) {
                 m_fsPendingHide = false;
                 setFullscreenTitleShown(false, m_fsPanelHeight, m_fsDurationMs, m_fsCurve);
             } else if (!m_fsBarShown && y <= 4) {
@@ -946,6 +1106,7 @@ bool Window::eventFilter(QObject *o, QEvent *e)
 
 void Window::closeEvent(QCloseEvent *e)
 {
+    sendFullscreenTitlebarHover(false);
 #ifdef HAVE_DBUS
     if (m_menuOnShell && testAttribute(Qt::WA_WState_Created) &&
         !QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {

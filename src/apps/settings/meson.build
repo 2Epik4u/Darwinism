@@ -80,4 +80,3 @@ executable(
     install_dir: darwinism_bindir,
 )
 
-install_data('Notifications.png', install_dir: darwinism_datadir / 'settings')

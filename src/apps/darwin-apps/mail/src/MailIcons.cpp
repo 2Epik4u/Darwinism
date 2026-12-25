@@ -258,7 +258,8 @@ static QIcon mailArt(const QString &name)
         file = QStringLiteral("flag-mavericks");
     const bool box = boxes.contains(file);
     if (Theme::mojave() && (box || file == QLatin1String("folder"))) {
-        QImage art(QStringLiteral(":/mail-art/moj-%1@2x.png").arg(file));
+        const QString mp = Theme::assetPath(QStringLiteral("mail/moj-%1@2x.png").arg(file));
+        QImage art = mp.isEmpty() ? QImage() : QImage(mp);
         if (!art.isNull()) {
             art = art.convertToFormat(QImage::Format_ARGB32);
             const QColor ink = Theme::dark() ? QColor(190, 190, 192) : QColor(100, 100, 100);
@@ -289,7 +290,8 @@ static QIcon mailArt(const QString &name)
         return QIcon();
     QIcon icon;
     for (const QString &suffix : {QString(), QStringLiteral("@2x")}) {
-        QImage art(QStringLiteral(":/mail-art/%1%2.png").arg(file, suffix));
+        const QString mp = Theme::assetPath(QStringLiteral("mail/%1%2.png").arg(file, suffix));
+        QImage art = mp.isEmpty() ? QImage() : QImage(mp);
         if (art.isNull())
             continue;
         const int scale = suffix.isEmpty() ? 1 : 2;

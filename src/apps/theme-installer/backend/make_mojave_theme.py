@@ -89,6 +89,12 @@ VARIANT_DEFAULTS = {
         "panel_fill": "#f4f4f6",
         "panel_separator": "#b4b4b8",
         "window_rim_top": "#00000026",
+        "window_rim_sides": "#00000042",
+        "window_rim_bottom": "#00000054",
+        "window_rim_inactive_top": "#0000001c",
+        "window_rim_inactive_sides": "#0000002b",
+        "window_rim_inactive_bottom": "#00000029",
+        "window_inner_rim_lines": "",
         "panel_highlight": "#ffffff59",
         "panel_text": "#000000",
         "menu_bg": "#f4f4f6cc",
@@ -167,15 +173,21 @@ VARIANT_DEFAULTS = {
         "toolbar_line_inactive": "#1e1f20",
         "panel_fill": "#1c1c1e",
         "panel_separator": "#0a0a0b",
-        "window_rim_top": "#00000059",
+        "window_rim_top": "#000000a8",
+        "window_rim_sides": "#00000099",
+        "window_rim_bottom": "#000000b3",
+        "window_rim_inactive_top": "#00000073",
+        "window_rim_inactive_sides": "#00000066",
+        "window_rim_inactive_bottom": "#00000080",
+        "window_inner_rim_lines": 'inner_rim          = ["#ffffff38", "#ffffff2e", "#ffffff29"]\ninner_rim_inactive = ["#ffffff24", "#ffffff1c", "#ffffff18"]\n',
         "panel_highlight": "#ffffff18",
         "panel_text": "#ffffff",
-        "menu_bg": "#28282acc",
+        "menu_bg": "#2a2a2ea8",
         "menu_rim": "#ffffff26",
         "menu_sep": "#ffffff1c",
         "menu_arrow": "#cccccc",
-        "dock_bg": "#1e1e20a8",
-        "dock_border": "#ffffff29",
+        "dock_bg": "#36363b96",
+        "dock_border": "#ffffff1f",
         "dock_indicator": "#ffffffd9",
         "dock_separator": "#ffffff40",
         "dock_grid_bg": "#262629cc",
@@ -849,6 +861,16 @@ def extract_status_and_dialog_icons(root, catalogs, palette, images_dir):
                 save_pair(pair[0], pair[1], dialog_dir / name)
                 dialog_icons[name] = f"images/dialog/{name}.png"
 
+    # Touch ID prompt icon from TouchID.prefPane (used directly by TouchIdDialog.qml).
+    touchid_pair = find_icon_asset(
+        root,
+        ["System/Library/PreferencePanes/TouchID.prefPane/Contents/Resources/touchid_icon.icns"],
+        64,
+    )
+    if touchid_pair is not None:
+        save_pair(touchid_pair[0], touchid_pair[1], dialog_dir / "touchid")
+        dialog_icons["touchid"] = "images/dialog/touchid.png"
+
     # Panel status icons at native menu-extra point sizes (1x and @2x).
     battery_dir = root / "System/Library/PrivateFrameworks/BatteryUIKit.framework/Versions/A/Resources"
     pdf_status_sources = {
@@ -1012,6 +1034,45 @@ def extract_dock_assets(root, catalogs, palette, images_dir, variant="light"):
             src = dock_dir / f"ecsb_group{suffix}.png"
             if src.is_file():
                 shutil.copyfile(src, app_grid_dir / f"folder-icon{suffix}.png")
+
+    # Open stack indicator (down arrow tile shown in the Dock while a stack is open).
+    arrow_pair = None
+    if (dock_dir / "pileArrow.png").is_file():
+        img1 = Image.open(dock_dir / "pileArrow.png").convert("RGBA")
+        p2 = dock_dir / "pileArrow@2x.png"
+        img2 = Image.open(p2).convert("RGBA") if p2.is_file() else img1.resize((img1.width * 2, img1.height * 2), Image.LANCZOS)
+        arrow_pair = (img1, img2)
+    elif "dock" in catalogs:
+        arrow_pair = catalogs["dock"].best_pair([r"pileArrow"])
+    if arrow_pair is None:
+        arrow_pair = make_stack_open_arrow_pair(variant)
+    save_pair(arrow_pair[0], arrow_pair[1], images_dir / "dock-folder-tile-open")
+
+
+def make_stack_open_arrow_pair(variant="light"):
+    """Draws a crisp macOS Mojave open-stack down-arrow tile at 128 and 256 px."""
+    imgs = []
+    stroke = (255, 255, 255, 190) if variant == "dark" else (0, 0, 0, 110)
+    fill_bg = (40, 40, 44, 150) if variant == "dark" else (255, 255, 255, 190)
+    tri_fill = (255, 255, 255, 210) if variant == "dark" else (96, 96, 102, 200)
+    for size in (128, 256):
+        # Render at 2x then downsample for clean antialiased edges.
+        scale = 2
+        s = size * scale
+        canvas = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        d = ImageDraw.Draw(canvas)
+        pad = round(s * 0.06)
+        radius = round(s * 0.14)
+        border = max(2, round(s * 0.02))
+        d.rounded_rectangle((pad, pad, s - pad, s - pad), radius=radius,
+                            fill=fill_bg, outline=stroke, width=border)
+        cx = s / 2
+        top = round(s * 0.43)
+        bot = round(s * 0.65)
+        half_w = round(s * 0.21)
+        d.polygon([(cx - half_w, top), (cx + half_w, top), (cx, bot)], fill=tri_fill)
+        imgs.append(canvas.resize((size, size), Image.LANCZOS))
+    return (imgs[0], imgs[1])
 
 
 def poof_from_frames(root):
@@ -1420,7 +1481,7 @@ app_store_text    = {{ family = "{font_family}", size = 12 }}
 app_store_small   = {{ family = "{font_family}", size = 10 }}
 app_store_button  = {{ family = "{font_family}", size = 9, bold = true }}
 program_switcher = {{ family = "{font_family}", size = 12, bold = true }}
-desktop_icon = {{ family = "{font_family}", size = 12, bold = true }}
+desktop_icon = {{ family = "{font_family}", size = 12, bold = false }}
 banner_title = {{ family = "{font_family}", size = 13, bold = true }}
 banner_text  = {{ family = "{font_family}", size = 11 }}
 app_grid_label = {{ family = "{font_family}", size = 13, bold = false }}
@@ -1466,8 +1527,9 @@ resize_grip_in_title_bar = 3
 resize_corner = 15
 corner_radius = 6
 bottom_corner_radius = 5
-rim          = ["{palette["window_rim_top"]}", "#00000042", "#00000054"]
-rim_inactive = ["#ffffff14", "#00000028", "#00000028"]
+rim          = ["{palette["window_rim_top"]}", "{palette["window_rim_sides"]}", "{palette["window_rim_bottom"]}"]
+rim_inactive = ["{palette["window_rim_inactive_top"]}", "{palette["window_rim_inactive_sides"]}", "{palette["window_rim_inactive_bottom"]}"]
+{palette["window_inner_rim_lines"]}
 
 [window.snap_preview]
 color = "#0a60ff33"
@@ -1483,15 +1545,15 @@ blur_radius_inactive = 14
 offset_inactive = [0, 6]
 
 [panel]
-height = 24
+height = 22
 background = {{ image = "images/panel-background.png" }}
 separator = ["{palette["panel_separator"]}"]
 highlight = ["{palette["panel_highlight"]}"]
 logo = "images/panel-logo.png"
 text_color = "{panel_text}"
-edge_padding = 16
-logo_spacing = 16
-item_spacing = 18
+edge_padding = 18
+logo_spacing = 18
+item_spacing = 20
 app_name_bold = true
 shadow = {{ color = "#00000060", blur = 12 }}
 title_highlight = {{ image = "images/panel-title-highlight.png" }}
@@ -1500,7 +1562,7 @@ logo_highlighted = "images/panel-logo-highlighted.png"
 logo_highlight_overhang = 7
 
 [panel.status]
-spacing = 14
+spacing = 18
 text_gap = 4
 
 [panel.status.gaps]
@@ -1515,24 +1577,24 @@ title_bar = true
 background = "{palette["window_bg"]}"
 text_color = "{palette["text"]}"
 icon_size = 64
-icon_inset = [14, 14]
-text_left = 94
-text_width = 308
-title_top = 20
+icon_inset = [20, 20]
+text_left = 104
+text_width = 296
+title_top = 24
 title_line_height = 17
 text_gap = 6
 text_line_height = 14
-button_gap_above = 10
-button_inset = [14, 14]
+button_gap_above = 16
+button_inset = [20, 18]
 button_padding = 18
-button_min_width = 88
-button_height = 26
+button_min_width = 78
+button_height = 22
 button = {{ image = "images/controls/button.png", slice = [5, 5, 5, 5] }}
 button_pressed = {{ image = "images/controls/button-pressed.png", slice = [5, 5, 5, 5] }}
 button_default = {{ image = "images/controls/button-default.png", slice = [5, 5, 5, 5] }}
 button_default_pressed = {{ image = "images/controls/button-default-pressed.png", slice = [5, 5, 5, 5] }}
 button_default_text_color = "{palette["accent_text"]}"
-button_text_baseline_row = 17
+button_text_baseline_row = 15
 top_share = 0.22
 
 [dialog.icons]
@@ -1578,27 +1640,47 @@ button_disabled = {{ image = "images/controls/button-small-disabled.png", slice 
 button_disabled_text_color = "{palette["disabled_text"]}"
 
 [app_store]
-width = 1000
-height = 650
+layout = "sidebar"
+width = 1040
+height = 680
 background = "{palette["window_bg"]}"
+sidebar_bg = "{"#26262ab8" if is_dark else "#ececefb8"}"
+sidebar_border = "{palette["border"]}"
+sidebar_selection = "{"#ffffff1e" if is_dark else "#00000016"}"
+card_bg = "{"#2a2a2e" if is_dark else "#f6f6f8"}"
+card_border = "{palette["border"]}"
+accent_color = "{accent}"
 text_color = "{palette["text"]}"
 heading_color = "{palette["secondary_text"]}"
 secondary_text_color = "{palette["secondary_text"]}"
 failure_text_color = "#c03030"
 separator_color = "{palette["border"]}"
-side_margin = 20
+side_margin = 24
 toolbar = {{ gradient = ["{palette["toolbar_top"]}", "{palette["toolbar_bottom"]}"] }}
 toolbar_inactive = {{ gradient = ["{palette["toolbar_inactive_top"]}", "{palette["toolbar_inactive_bottom"]}"] }}
 toolbar_border_color = "{palette["toolbar_line"]}"
 toolbar_border_color_inactive = "{palette["toolbar_line_inactive"]}"
 toolbar_margin = 8
+toolbar_height = 33
+toolbar_controls_top = 2
+tab_height = 22
+tab_padding = 10
+tab_selected_text_color = "{palette["text"]}"
+tab_selected = {{ color = "{"#ffffff1e" if is_dark else "#00000018"}", radius = 4 }}
 back_forward_size = [53, 23]
+back_forward = {{ color = "{palette["button_bg"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
+back_forward_pressed = {{ color = "{palette["button_pressed"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
+back_forward_inactive = {{ color = "{palette["control_fill"]}", radius = 4, border = {{ color = "{palette["border"]}", width = 1 }} }}
+back_forward_separator = {{ color = "{palette["button_border"]}" }}
+back_forward_separator_width = 1
+back_forward_separator_inset = [2, 2]
 arrow_color = "{palette["text"]}"
-search_field_size = [148, 23]
+search_field_size = [180, 26]
+search_field = {{ color = "{palette["control_fill"]}", radius = 6, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
 search_text_color = "{palette["text"]}"
 tab_text_color = "{palette["text"]}"
-badge = {{ color = "#00000000" }}
-badge_text_color = "{accent}"
+badge = {{ color = "{accent}", radius = 9 }}
+badge_text_color = "#ffffff"
 heading_height = 30
 tile_width = 245
 tile_height = 108
@@ -1606,11 +1688,11 @@ tile_icon_size = 64
 page_icon_size = 128
 information_width = 190
 screenshot_height = 340
-row_height = 64
-row_icon_size = 40
-button_height = 22
-small_button_height = 15
-button_padding = 10
+row_height = 68
+row_icon_size = 44
+button_height = 24
+small_button_height = 22
+button_padding = 12
 button = {{ color = "{palette["button_bg"]}", radius = 4, border = {{ color = "{palette["button_border"]}", width = 1 }} }}
 button_pressed = {{ color = "{palette["button_pressed"]}", radius = 4 }}
 button_text_color = "{palette["text"]}"
@@ -1618,8 +1700,7 @@ button_confirm = {{ color = "{accent}", radius = 4 }}
 button_confirm_pressed = {{ color = "{accent}", radius = 4 }}
 button_confirm_text_color = "{palette["accent_text"]}"
 progress_track = {{ color = "{palette["control_fill"]}", radius = 3 }}
-progress_bar = {{ color = "{accent}", radius = 3 }}
-{make_theme.APP_STORE_STAND_INS}{app_store_extra}
+progress_bar = {{ color = "{accent}", radius = 3 }}{app_store_extra}
 
 [theme_installer]
 width = 640
@@ -1836,7 +1917,6 @@ color = "#ffffff"
 other_color = "#ffffff38"
 
 [app_grid.folder]
-icon_background = {{ image = "images/app_grid/folder-icon.png" }}
 
 [window_overview]
 drawn_by = "shell"
@@ -1922,8 +2002,8 @@ compact_icon_size = 52
 compact_up_to_height = 800
 tile_margin = 1
 headroom = 1
-base = [0.0, 5]
-end_padding = [0.0, 3]
+base = [0.0, 6]
+end_padding = [0.0, 4]
 row_shift = 0
 end_trim = 0
 fit_spare_tiles = 2
@@ -1940,7 +2020,7 @@ tile_appear_scale = 0.1
 [dock.shelf]
 shape = "box"
 flat_bottom = true
-height_above_base = [1.0, 1]
+height_above_base = [1.0, 2]
 background = {dock_shelf_bg}
 
 [dock.indicator]
@@ -1950,9 +2030,9 @@ height = 4
 center_height = 3
 
 [dock.separator]
-width = 0.5
-bottom = 5
-top_gap = 4
+width = 0.45
+bottom = 7
+top_gap = 7
 color = "{palette["dock_separator"]}"
 line_width = 1
 
@@ -2001,6 +2081,9 @@ icon_item_height = 21
 scroll_arrow_height = 19
 scroll_speed = 100
 top_margin = 5
+
+[dock.folder]
+open_image = "images/dock-folder-tile-open.png"
 
 [dock.folder.grid]
 side_padding = 16
@@ -2207,7 +2290,7 @@ duration_ms = 0
 curve = "ease-out"
 
 [animation.window_resize]
-kind = "blend"
+kind = "none"
 duration_ms = 260
 curve = "ease-in-out"
 
@@ -2236,8 +2319,8 @@ close_duration_ms = 220
 
 [animation.dock_folder]
 kind = "grow"
-duration_ms = 220
-close_duration_ms = 150
+duration_ms = 380
+close_duration_ms = 260
 
 [animation.dock_folder_fan]
 kind = "rise"
@@ -2266,7 +2349,7 @@ edge_to_icon_middle = 62
 bottom_room = 110
 picked = {{ color = "#0000004f", radius = 5, border = {{ color = "#ffffff3b", width = 2 }} }}
 picked_reach = 4
-name = {{ color = "#ffffff", shadow_color = "#000000a0", height = 18, padding = 7, gap = 5, most_width = 110, picked_background = {{ color = "{accent}", radius = 9 }} }}
+name = {{ color = "#ffffff", shadow_color = "#000000a0", height = 18, padding = 6, gap = 5, most_width = 110, picked_background = {{ color = "{accent}", radius = 4 }} }}
 preview_frame = {{ color = "#ffffff", width = 3, share = 0.86, shadow_color = "#00000080", shadow_blur = 4, shadow_drop = 1 }}
 band = {{ color = "#ffffff26", border_color = "#ffffff91", border_width = 1 }}
 """
@@ -2407,11 +2490,33 @@ def main():
 
     extract_login_assets(root, output, images_dir, wallpaper_name)
     copy_user_pictures(root, output)
+    import make_app_assets
+    app_asset_count = make_app_assets.populate_app_assets(
+        root, images_dir, output,
+        design_prefix="moj",
+        is_dark=(variant == "dark"),
+        extract_icns_fn=extract_icns_image,
+    )
+    print(f"wrote {app_asset_count} app-assets into {output / 'app-assets'}")
     theme_text = build_theme_text(
         variant, palette, font_family, button_size, status_icons, dialog_icons, wallpaper_name,
         has_volume_pictures=has_volume_pictures, display_font_family=display_font_family,
         has_app_store_assets=has_app_store_assets,
     )
+    if "[apps.names]" not in theme_text:
+        theme_text = theme_text.rstrip() + "\n" + """
+[apps.names]
+darwinism-finder = "Finder"
+darwinism-itunes = "iTunes"
+darwinism-ical = "iCal"
+darwinism-quicktime = "QuickTime Player"
+darwinism-textedit = "TextEdit"
+darwinism-activity-monitor = "Activity Monitor"
+darwinism-font-book = "Font Book"
+darwinism-messages = "Messages"
+darwinism-preview = "Preview"
+startup_disk = "Macintosh HD"
+"""
     (output / "theme.toml").write_text(theme_text)
     print(f"wrote Mojave {variant} theme into {output}")
 

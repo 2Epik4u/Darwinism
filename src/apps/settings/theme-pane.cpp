@@ -352,4 +352,46 @@ ThemePane::ThemePane(Choices& choices, QWidget* parent) : QWidget(parent)
     form->addRow(word("theme_schedule", "Schedule:"), night_row);
     form->addRow(QString(), hours_row);
     form->addRow(QString(), night_note);
+
+    auto* scroll_bars = new QComboBox;
+    scroll_bars->addItem(word("scroll_bars_when_scrolling", "When scrolling"), QStringLiteral("when_scrolling"));
+    scroll_bars->addItem(word("scroll_bars_always", "Always"), QStringLiteral("always"));
+    const QString cur_scroll = choices.value(QStringLiteral("interface"), QStringLiteral("scroll_bars")).toString();
+    scroll_bars->setCurrentIndex(cur_scroll == QLatin1String("always") ? 1 : 0);
+    connect(scroll_bars, QOverload<int>::of(&QComboBox::activated), this,
+        [&choices, scroll_bars](int index) {
+            choices.set(QStringLiteral("interface"), QStringLiteral("scroll_bars"),
+                        scroll_bars->itemData(index).toString());
+        });
+    auto* scroll_note = new QLabel;
+    scroll_note->setText(in_lines_of(
+        word("scroll_bars_note", "When scrolling hides scroll bars until you scroll or hover over them. Applies to newly opened windows."),
+        scroll_note->fontMetrics(), note_width));
+    form->addRow(word("scroll_bars", "Show scroll bars:"), scroll_bars);
+    form->addRow(QString(), scroll_note);
+
+    const QString grid_title = choices.themeTable(QStringLiteral("app_grid")).value(QStringLiteral("title")).toString();
+    const QString grid_label = grid_title.isEmpty() ? QStringLiteral("App Grid") : grid_title;
+    auto* show_grid_search = new QCheckBox(
+        word("app_grid_show_search", "Show search bar in %1").arg(grid_label));
+    const QVariant cur_show_search = choices.value(QStringLiteral("app_grid"), QStringLiteral("show_search"));
+    show_grid_search->setChecked(cur_show_search.isValid() ? cur_show_search.toBool() : true);
+    connect(show_grid_search, &QCheckBox::toggled, this,
+        [&choices](bool checked) {
+            choices.set(QStringLiteral("app_grid"), QStringLiteral("show_search"), checked);
+        });
+    form->addRow(QString(), show_grid_search);
+
+    if (choices.themeDirectory().section(QLatin1Char('/'), -1).toLower().startsWith(QLatin1String("sea-lion")))
+    {
+        auto* linen_folders = new QCheckBox(
+            word("app_grid_linen_folders", "Use linen backdrop for %1 folders (Mountain Lion)").arg(grid_label));
+        const QVariant cur_linen = choices.value(QStringLiteral("app_grid"), QStringLiteral("linen_folders"));
+        linen_folders->setChecked(cur_linen.isValid() ? cur_linen.toBool() : false);
+        connect(linen_folders, &QCheckBox::toggled, this,
+            [&choices](bool checked) {
+                choices.set(QStringLiteral("app_grid"), QStringLiteral("linen_folders"), checked);
+            });
+        form->addRow(QString(), linen_folders);
+    }
 }

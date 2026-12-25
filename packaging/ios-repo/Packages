@@ -1,14 +1,14 @@
 Package: com.darwinism.iossync
 Name: Darwinism iOS Sync Import
-Version: 0.1.0
+Version: 0.1.1
 Architecture: iphoneos-arm
 Maintainer: Darwinism
 Author: Darwinism
 Section: Utilities
 Depends: firmware (>= 5.0), com.julioverne.mimport, mobilesubstrate
-Filename: debs/com.darwinism.iossync_0.1.0_iphoneos-arm.deb
-Size: 21840
-MD5sum: e9577d6e29283b072b785a7bc76a2f86
-SHA1: 378581a6b586e2603c49def30eed4ea57c7c2bd7
-SHA256: da788495e924f9708f615e2a4ffc3012c859076b99e568f5668c10a4ef9f0d9f
-Description: Zero-tap bulk importer for music staged by Darwinism iTunes into Apple's Music app via MImport (includes CLI trigger and MobileSubstrate tweak).
+Filename: debs/com.darwinism.iossync_0.1.1_iphoneos-arm.deb
+Size: 23890
+MD5sum: 64b8f812c41366169678da0ba4911596
+SHA1: 123cc5c65872abe17efdb23f7f106d9214e06b6c
+SHA256: 493f4139086d45041dec7419bc5112b5f568984c75a740b9c4f3fe5d92cc7edb
+Description: Zero-tap bulk importer for music staged by Darwinism iTunes into Apple's Music app via MImport (includes CLI trigger, MobileSubstrate tweak, and optional pruning of removed songs).

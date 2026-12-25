@@ -164,6 +164,7 @@ private:
     void updateMargins();
     void applySurfaceMargins(bool keepSize);
     void setFullscreenTitleShown(bool shown, int panelHeight, int durationMs, const QString &curve);
+    void sendFullscreenTitlebarHover(bool hovered);
     void registerMenus();
     void setMenusOnShell(bool on);
 
@@ -194,6 +195,7 @@ private:
     bool m_titleHiddenForFs = false;
     bool m_fsBarShown = false;
     bool m_fsPendingHide = false;
+    bool m_fsHoverSent = false;
     int m_fsPanelHeight = 24;
     int m_fsDurationMs = 220;
     QString m_fsCurve = QStringLiteral("ease-in-out");

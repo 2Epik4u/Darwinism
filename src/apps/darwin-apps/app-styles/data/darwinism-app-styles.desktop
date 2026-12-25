@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=App Styles
-Comment=Choose how each Darwinism app looks: Snow Leopard, Mavericks or Mojave
+Comment=Choose how each Darwinism app looks
 Exec=darwinism-app-styles
 Icon=preferences-desktop-theme
 Terminal=false
