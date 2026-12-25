@@ -198,9 +198,16 @@ app_store_small   = { family = "DejaVu Sans", size = 11 }               # catego
 app_store_button  = { family = "DejaVu Sans", size = 10, bold = true }  # GET, OPEN and the like
 
 [app_store]
+layout = "toolbar"                   # optional: "toolbar" (default) or "sidebar" (Mojave)
 width = 960                          # the window's size when it opens
 height = 660
 background = "#ffffff"
+sidebar_bg = "#ececefb8"             # optional: sidebar fill for layout = "sidebar"
+sidebar_border = "#dcdcdc"           # optional: sidebar divider line
+sidebar_selection = "#00000016"      # optional: active sidebar row highlight
+card_bg = "#f6f6f8"                  # optional: tile/card fill for layout = "sidebar"
+card_border = "#dcdcdc"              # optional: tile/card border
+accent_color = "#0a60ff"             # optional: accent colour for active controls
 text_color = "#202020"
 heading_color = "#202020"            # the headings over parts of a page
 secondary_text_color = "#808080"     # categories, versions, the Information labels
